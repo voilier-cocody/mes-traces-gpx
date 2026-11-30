@@ -14,6 +14,8 @@ Règles appliquées :
   la class "galerie-item" ; la légende d'une image (cellule tr-caption)
   est restituée en paragraphe <p> sous la galerie
 - les images consécutives sont regroupées dans <div class="galerie-grille">
+  (avec la classe "galerie-seule" en plus quand la grille ne contient qu'une
+  photo, pour centrer la photo à l'écran via le CSS du thème)
 - chaque image est encapsulée dans <figure class="galerie-item"> ;
   sa légende, s'il y en a une, devient un <figcaption> sous la photo
 - les iframes YouTube sont normalisées dans <div class="video-container">
@@ -325,8 +327,10 @@ def render(blocks):
 
     def flush_gallery():
         if gallery:
+            # grille à photo unique : classe galerie-seule pour le centrage
+            cls = "galerie-grille galerie-seule" if len(gallery) == 1 else "galerie-grille"
             chunks.append(
-                '<div class="galerie-grille">\n'
+                f'<div class="{cls}">\n'
                 + "\n".join(item_markup(g) for g in gallery)
                 + "\n</div>"
             )
