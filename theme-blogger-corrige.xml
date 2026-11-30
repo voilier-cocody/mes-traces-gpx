@@ -2341,7 +2341,7 @@ z-index:32
   align-items: start;
 }
 /* Grille a photo unique : la photo est centree a l'ecran */
-.galerie-grille:has(> figure.galerie-item:only-child) {
+.galerie-grille.galerie-seule {
   grid-template-columns: min(100%, 640px);
   justify-content: center;
 }
