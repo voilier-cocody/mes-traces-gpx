@@ -2340,6 +2340,11 @@ z-index:32
   margin: 0 auto;
   align-items: start;
 }
+/* Grille a photo unique : la photo est centree a l'ecran */
+.galerie-grille:has(> figure.galerie-item:only-child) {
+  grid-template-columns: min(100%, 640px);
+  justify-content: center;
+}
 .galerie-grille > figure.galerie-item {
   width: 100%;
   margin: 0;
@@ -2358,11 +2363,6 @@ z-index:32
   object-fit: cover;
   display: block;
   margin: 0 auto;
-}
-@media (min-width: 915px) {
-  .galerie-grille figure.galerie-item img {
-    aspect-ratio: 4 / 3;
-  }
 }
 .galerie-grille figcaption {
   font-size: 0.85em;
