@@ -2359,11 +2359,6 @@ z-index:32
   display: block;
   margin: 0 auto;
 }
-@media (min-width: 915px) {
-  .galerie-grille figure.galerie-item img {
-    aspect-ratio: 4 / 3;
-  }
-}
 .galerie-grille figcaption {
   font-size: 0.85em;
   text-align: center;
