@@ -1,0 +1,10 @@
+{
+  "updatedAt": "2026-12-02T21:13:42.960Z",
+  "fenetreHeures": 24,
+  "active": false,
+  "risques": [],
+  "position": {
+    "latitude": 43.40022145200273,
+    "longitude": 5.03229944569878
+  }
+}
