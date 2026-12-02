@@ -46,6 +46,8 @@
 
   // URL brute de votre fichier de position sur GitHub
   var urlJsonPosition = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/position.json";
+  // URL brute du fichier météo (généré par le workflow meteo.yml)
+  var urlJsonMeteo = "https://raw.githubusercontent.com/voilier-cocody/mes-traces-gpx/refs/heads/main/meteo.json";
 
   // Libellés lisibles des mois
   var nomsMois = { "01":"Janvier","02":"Février","03":"Mars","04":"Avril",
@@ -116,6 +118,34 @@
   }
 
   // --- POSITION ACTUELLE DU VOILIER ---
+  // Bloc météo ajouté dans le popup du voilier (chaîne vide si meteo.json indisponible)
+  function blocMeteoPopup(meteo) {
+    if (!meteo || !meteo.current) return "";
+    var c = meteo.current;
+    var html = '<hr style="border:none; border-top:1px solid #ddd; margin:6px 0;">';
+
+    if (typeof c.wind_speed_kn === "number") {
+      var fleche = "";
+      if (typeof c.wind_direction === "number") {
+        // La direction du vent indique d'où il vient : la flèche montre où il va
+        fleche = '<span style="display:inline-block; transform: rotate(' + (c.wind_direction + 90) + 'deg);">➤</span> ';
+      }
+      html += '🌬️ Vent : ' + fleche + c.wind_speed_kn + ' nd';
+      if (typeof c.wind_gusts_kn === "number") html += ' (rafales ' + c.wind_gusts_kn + ' nd)';
+      if (typeof c.wind_direction === "number") html += ' de ' + c.wind_direction + '°';
+      html += '<br>';
+    }
+    if (typeof c.wave_height_m === "number") {
+      html += '🌊 Vagues : ' + c.wave_height_m + ' m';
+      if (typeof c.wave_direction === "number") html += ' de ' + c.wave_direction + '°';
+      html += '<br>';
+    }
+    if (typeof c.swell_height_m === "number") html += '🌊 Houle : ' + c.swell_height_m + ' m<br>';
+    if (typeof c.sea_surface_temperature_c === "number") html += '🌡️ Eau : ' + c.sea_surface_temperature_c + ' °C<br>';
+    if (c.time) html += '🕐 Prévision : ' + String(c.time).replace('T', ' ').slice(0, 16) + ' UTC';
+    return html;
+  }
+
   function chargerPositionVoilier() {
     if (!carte) return;
 
@@ -124,12 +154,22 @@
     if (!estPageAccueil) return;
 
     // L'ajout de '?t=' force le navigateur à contourner le cache GitHub
-    fetch(urlJsonPosition + "?t=" + new Date().getTime())
-      .then(function(response) {
+    var cacheBuster = "?t=" + new Date().getTime();
+    Promise.all([
+      fetch(urlJsonPosition + cacheBuster).then(function(response) {
         if (!response.ok) throw new Error("Fichier position.json introuvable");
         return response.json();
-      })
-      .then(function(data) {
+      }),
+      fetch(urlJsonMeteo + cacheBuster)
+        .then(function(response) {
+          if (!response.ok) throw new Error("Fichier meteo.json introuvable");
+          return response.json();
+        })
+        .catch(function() { return null; })
+    ])
+      .then(function(resultats) {
+        var data = resultats[0];
+        var meteo = resultats[1];
         var latLng = [data.latitude, data.longitude];
 
         // Icône personnalisée (marqueur + onde radar)
@@ -153,6 +193,7 @@
                            '<b style="font-size: 15px; color: #2c3e50;">📍 Nous sommes ici</b><br>' +
                            '📡 Source : ' + data.source + '<br>' +
                            '📅 Le ' + dateSeule + ' à ' + heureSeule +
+                           blocMeteoPopup(meteo) +
                            '</div>';
 
         if (boatMarker) {
