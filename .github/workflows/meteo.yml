@@ -21,11 +21,17 @@ jobs:
       - name: Récupérer la météo
         run: node .github/scripts/meteo.js
 
+      - name: Vérifier les dangers météo (24 h) et alerter par e-mail
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+        run: node .github/scripts/alertes.js
+
       - name: Commit si changement
         run: |
           git config user.name "meteo-bot"
           git config user.email "actions@github.com"
-          git add meteo.json
+          git add meteo.json alertes.json
           git diff --cached --quiet && echo "Pas de changement" && exit 0
-          git commit -m "Météo $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          git commit -m "Météo et alertes $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
           git push
