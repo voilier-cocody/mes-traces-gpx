@@ -1,0 +1,151 @@
+const fs = require("fs");
+const path = require("path");
+
+const meteoFile = path.join(__dirname, "../../meteo.json");
+const positionFile = path.join(__dirname, "../../position.json");
+const alertesFile = path.join(__dirname, "../../alertes.json");
+
+// Fenêtre de surveillance et seuils de danger
+const FENETRE_HEURES = 24;
+const SEUILS = [
+  { code: "vent_fort",  label: "Vent fort",             variable: "wind_speed_kn",  seuil: 34, unite: "nd" },
+  { code: "rafales",    label: "Rafales violentes",     variable: "wind_gusts_kn",  seuil: 40, unite: "nd" },
+  { code: "vagues",     label: "Mer très forte",        variable: "wave_height_m",  seuil: 5,  unite: "m"  },
+  { code: "houle",      label: "Forte houle",           variable: "swell_height_m", seuil: 4,  unite: "m"  }
+];
+
+if (!fs.existsSync(meteoFile)) {
+  console.error("Erreur : meteo.json introuvable (lancer meteo.js d'abord).");
+  process.exit(1);
+}
+
+const meteo = JSON.parse(fs.readFileSync(meteoFile, "utf-8"));
+
+let position = null;
+if (fs.existsSync(positionFile)) {
+  position = JSON.parse(fs.readFileSync(positionFile, "utf-8"));
+}
+
+function heureFr(isoUtc) {
+  return new Date(isoUtc + "Z").toLocaleString("fr-FR", {
+    day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "UTC"
+  }) + " UTC";
+}
+
+async function envoyerEmail(sujet, html) {
+  const key = process.env.RESEND_API_KEY;
+  const to = process.env.ALERT_EMAIL;
+  if (!key || !to) {
+    console.log("Secrets RESEND_API_KEY / ALERT_EMAIL absents : e-mail non envoyé (état quand même enregistré).");
+    return false;
+  }
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + key,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        from: "Alerte météo <onboarding@resend.dev>",
+        to: [to],
+        subject: sujet,
+        html: html
+      })
+    });
+    if (!response.ok) {
+      throw new Error("Erreur API Resend: " + response.status + " " + (await response.text()));
+    }
+    console.log("E-mail envoyé : " + sujet);
+    return true;
+  } catch (error) {
+    console.error("Impossible d'envoyer l'e-mail :", error.message);
+    return false;
+  }
+}
+
+function htmlRisques(risques) {
+  return risques.map(function(r) {
+    return "<li><b>" + r.label + "</b> : " + r.max + " " + r.unite +
+           " (pic prévu le " + heureFr(r.heureMax) + ")</li>";
+  }).join("");
+}
+
+async function verifierAlertes() {
+  const maintenant = new Date();
+  const limite = new Date(maintenant.getTime() + FENETRE_HEURES * 3600 * 1000);
+
+  // Pour chaque seuil : valeur max atteinte dans la fenêtre et heure de ce max
+  const risques = [];
+  for (const s of SEUILS) {
+    let max = null;
+    let heureMax = null;
+    for (const h of meteo.hourly || []) {
+      const t = new Date(h.time + "Z");
+      if (t < maintenant || t > limite) continue;
+      const v = h[s.variable];
+      if (typeof v !== "number") continue;
+      if (max === null || v > max) {
+        max = v;
+        heureMax = h.time;
+      }
+    }
+    if (max !== null && max >= s.seuil) {
+      risques.push({ code: s.code, label: s.label, max: max, unite: s.unite, heureMax: heureMax });
+    }
+  }
+
+  const active = risques.length > 0;
+
+  let ancienne = { active: false };
+  if (fs.existsSync(alertesFile)) {
+    try {
+      ancienne = JSON.parse(fs.readFileSync(alertesFile, "utf-8"));
+    } catch (e) {
+      console.warn("alertes.json illisible, reparti de zéro.");
+    }
+  }
+
+  const coordonnees = position && typeof position.latitude === "number"
+    ? position.latitude.toFixed(3) + ", " + position.longitude.toFixed(3)
+    : "inconnue";
+
+  if (active && !ancienne.active) {
+    console.log("DANGER détecté dans les " + FENETRE_HEURES + " h : " + risques.map(r => r.label).join(", "));
+    await envoyerEmail(
+      "⛔ Alerte météo dans les " + FENETRE_HEURES + " h — position " + coordonnees,
+      "<h2>⛔ Alerte météo</h2>" +
+      "<p>Au moins un seuil de danger est prévu dans les prochaines " + FENETRE_HEURES + " h " +
+      "autour de la position (" + coordonnees + ") :</p>" +
+      "<ul>" + htmlRisques(risques) + "</ul>" +
+      "<p>Données : Open-Meteo, " + (meteo.updatedAt || "") + ".</p>"
+    );
+  } else if (!active && ancienne.active) {
+    console.log("Fin d'alerte : plus de danger prévu dans les " + FENETRE_HEURES + " h.");
+    await envoyerEmail(
+      "✅ Fin d'alerte météo — position " + coordonnees,
+      "<h2>✅ Fin d'alerte météo</h2><p>Plus aucun seuil de danger n'est prévu dans les prochaines " +
+      FENETRE_HEURES + " h autour de la position (" + coordonnees + ").</p>"
+    );
+  } else if (active) {
+    console.log("Alerte déjà active, pas de nouvel e-mail. Risques : " + risques.map(r => r.label).join(", "));
+  } else {
+    console.log("Aucun danger prévu dans les " + FENETRE_HEURES + " h.");
+  }
+
+  const out = {
+    updatedAt: new Date().toISOString(),
+    fenetreHeures: FENETRE_HEURES,
+    active: active,
+    risques: risques,
+    position: position ? { latitude: position.latitude, longitude: position.longitude } : null
+  };
+  fs.writeFileSync(alertesFile, JSON.stringify(out, null, 2));
+  console.log("Fichier alertes.json mis à jour (active=" + active + ").");
+  process.exit(0);
+}
+
+verifierAlertes().catch(function(error) {
+  console.error("Erreur lors de la vérification des alertes :", error.message);
+  process.exit(1);
+});
