@@ -1,8 +1,9 @@
 {
-  "updatedAt": "2026-12-03T13:13:00.927Z",
+  "updatedAt": "2026-12-03T14:29:47.682Z",
   "fenetreHeures": 24,
   "active": false,
   "risques": [],
+  "dangersRoute": [],
   "position": {
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
