@@ -205,7 +205,9 @@ async function getJson(url, tentative) {
     return getJson(url, tentative + 1);
   }
   if (!response.ok) {
-    throw new Error(`Erreur API (${response.status}) : ${url.slice(0, 120)}...`);
+    // URL complète : une URL tronquée avec "..." copiée depuis les logs
+    // provoquerait une erreur 400 "invalid String value" côté API
+    throw new Error(`Erreur API (${response.status}) : ${url}`);
   }
   return response.json();
 }
