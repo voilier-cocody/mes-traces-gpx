@@ -16,6 +16,10 @@ const ECHANTILLONS_ROUTE = 25;
 const PAS_SIMULATION_H = 1;
 const ECHANTILLON_TRAJECTOIRE_H = 3; // un point de trajectoire tous les N pas de simulation
 const HORIZON_SIMULATION_H = 20 * 24;
+// Masque de terre (API elevation Open-Meteo) pour le contournement des terres
+const RESOLUTION_MASQUE_DEG = 0.2;
+const MAX_CELLULES_MASQUE = 4000;
+const LOT_ELEVATION = 100; // coordonnées par appel API elevation
 
 // --- LECTURE DES FICHIERS DE CONFIGURATION ---
 // destination.json : waypoint d'arrivée édité à la main (jamais affiché sur la carte).
@@ -145,10 +149,61 @@ function penaliteMer(polaire, hauteurMer, twa) {
   return Math.max(min, 1 - coef * (hauteurMer - seuil));
 }
 
+// --- MASQUE DE TERRE (API elevation : altitude > 0 = terre, 0 = mer) ---
+
+async function construireMasqueTerre(depart, arrivee) {
+  const marge = 1.5;
+  const latMin = Math.min(depart.latitude, arrivee.latitude) - marge;
+  const latMax = Math.max(depart.latitude, arrivee.latitude) + marge;
+  const lonMin = Math.min(depart.longitude, arrivee.longitude) - marge;
+  const lonMax = Math.max(depart.longitude, arrivee.longitude) + marge;
+  const spanLat = latMax - latMin;
+  const spanLon = lonMax - lonMin;
+  const res = Math.max(RESOLUTION_MASQUE_DEG, Math.sqrt((spanLat * spanLon) / MAX_CELLULES_MASQUE));
+  const nLat = Math.max(2, Math.ceil(spanLat / res) + 1);
+  const nLon = Math.max(2, Math.ceil(spanLon / res) + 1);
+
+  const pts = [];
+  for (let i = 0; i < nLat; i++) {
+    for (let j = 0; j < nLon; j++) {
+      pts.push([+(latMin + i * res).toFixed(4), +(lonMin + j * res).toFixed(4)]);
+    }
+  }
+
+  const terre = new Array(pts.length).fill(false);
+  for (let b = 0; b < pts.length; b += LOT_ELEVATION) {
+    const chunk = pts.slice(b, b + LOT_ELEVATION);
+    const url = "https://api.open-meteo.com/v1/elevation?latitude=" +
+      chunk.map(function(p) { return p[0]; }).join(",") +
+      "&longitude=" + chunk.map(function(p) { return p[1]; }).join(",");
+    const j = await getJson(url);
+    if (j && j.error) throw new Error("API elevation : " + (j.reason || "erreur inconnue"));
+    const elev = (j && j.elevation) || [];
+    for (let k = 0; k < chunk.length; k++) terre[b + k] = (elev[k] || 0) > 0;
+  }
+
+  return {
+    latMin: latMin, lonMin: lonMin, res: res, nLat: nLat, nLon: nLon, terre: terre,
+    estSurTerre: function(lat, lon) {
+      const i = Math.min(nLat - 1, Math.max(0, Math.round((lat - latMin) / res)));
+      const j = Math.min(nLon - 1, Math.max(0, Math.round((lon - lonMin) / res)));
+      return terre[i * nLon + j];
+    }
+  };
+}
+
 // --- PRÉVISIONS OPEN-METEO LE LONG DE LA ROUTE (un appel multi-coordonnées) ---
 
-async function getJson(url) {
+async function getJson(url, tentative) {
+  tentative = tentative || 1;
   const response = await fetch(url);
+  // Retry avec backoff sur les 429 (rate limit) et 5xx
+  if ((response.status === 429 || response.status >= 500) && tentative < 4) {
+    const attente = tentative * 5000;
+    console.warn(`API ${response.status}, nouvelle tentative dans ${attente / 1000} s...`);
+    await new Promise(function(r) { setTimeout(r, attente); });
+    return getJson(url, tentative + 1);
+  }
   if (!response.ok) {
     throw new Error(`Erreur API (${response.status}) : ${url.slice(0, 120)}...`);
   }
@@ -243,7 +298,7 @@ function previsionsAuPoint(prev, nbPoints, pasMn, s, tMs) {
 // --- SIMULATION DE LA ROUTE (pas d'une heure, cap recalculé à chaque pas) ---
 // La trajectoire simulée (track) sert aussi à détecter les dangers météo sur la route.
 
-function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn) {
+function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn, masque) {
   const maintenant = Date.now();
   const limite = maintenant + HORIZON_SIMULATION_H * 3600000;
   let pos = { latitude: depart.latitude, longitude: depart.longitude };
@@ -266,8 +321,38 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
     }
 
     const vitesse = vitesseFn(m, twa);
-    track.push({ t: t, s: s, lat: pos.latitude, lon: pos.longitude, cap: cap, twa: twa, tws: m.tws, vitesse: vitesse });
-    pos = avancer(pos.latitude, pos.longitude, cap, vitesse * PAS_SIMULATION_H);
+    let nextPos = avancer(pos.latitude, pos.longitude, cap, vitesse * PAS_SIMULATION_H);
+    let contournement = false;
+
+    // Contournement des terres : hors de la zone d'arrivée, le prochain pas doit
+    // rester à l'eau ; sinon on vire (±15°, ±30°…) vers la route la plus directe.
+    // Si la position courante est en cellule terre (départ au port), on laisse passer.
+    const zoneArrivee = Math.max(rayonArriveeMn * 2, 15);
+    if (masque && restant > zoneArrivee && !masque.estSurTerre(pos.latitude, pos.longitude)) {
+      const milieu = avancer(pos.latitude, pos.longitude, cap, (vitesse * PAS_SIMULATION_H) / 2);
+      if (masque.estSurTerre(nextPos.latitude, nextPos.longitude) ||
+          masque.estSurTerre(milieu.latitude, milieu.longitude)) {
+        contournement = true;
+        let best = null;      // meilleur candidat à l'eau
+        let bestSecours = null; // à défaut : candidat le plus proche de la destination, même sur terre
+        for (let k = 1; k <= 6; k++) {
+          for (const side of [1, -1]) {
+            const c = cap + side * k * 15;
+            const p = avancer(pos.latitude, pos.longitude, c, vitesse * PAS_SIMULATION_H);
+            const d = distanceMn(p.latitude, p.longitude, arrivee.latitude, arrivee.longitude);
+            if (!bestSecours || d < bestSecours.d) bestSecours = { cap: c, pos: p, d: d };
+            if (masque.estSurTerre(p.latitude, p.longitude)) continue;
+            if (!best || d < best.d) best = { cap: c, pos: p, d: d };
+          }
+        }
+        const choix = best || bestSecours;
+        if (choix) { cap = choix.cap; nextPos = choix.pos; }
+        else { nextPos = pos; } // aucun candidat : on n'avance pas ce pas
+      }
+    }
+
+    track.push({ t: t, s: s, lat: pos.latitude, lon: pos.longitude, cap: cap, twa: twa, tws: m.tws, vitesse: vitesse, contournement: contournement });
+    pos = nextPos;
     t += PAS_SIMULATION_H * 3600000;
   }
 
@@ -362,6 +447,7 @@ function fabriquerGpx(titre, segments) {
       '<rtx:twa>' + Math.round(e.twa) + '</rtx:twa>' +
       '<rtx:vent_nd>' + (Math.round(e.tws * 10) / 10) + '</rtx:vent_nd>' +
       '<rtx:vitesse_nd>' + (Math.round(e.vitesse * 100) / 100) + '</rtx:vitesse_nd>' +
+      (e.contournement ? '<rtx:contournement>1</rtx:contournement>' : '') +
       '</extensions></trkpt>';
   }).join("\n");
   return '<?xml version="1.0" encoding="UTF-8"?>\n' +
@@ -439,7 +525,17 @@ async function calculerRoutage() {
     console.warn("polaire.json absente ou invalide : ETA à vitesse constante (" + v + " nd).");
   }
 
-  const sim = simulerRoute(depart, arrivee, prev, ECHANTILLONS_ROUTE, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn);
+  // Masque de terre pour le contournement ; s'il échoue, le routage continue sans
+  let masque = null;
+  try {
+    masque = await construireMasqueTerre(depart, arrivee);
+    const nbTerre = masque.terre.filter(Boolean).length;
+    console.log(`Masque terre : ${masque.nLat}x${masque.nLon} cellules (${masque.res.toFixed(2)}°), ${nbTerre} cellules terre.`);
+  } catch (error) {
+    console.warn("Masque terre indisponible (" + error.message + ") : routage sans contournement d'obstacles.");
+  }
+
+  const sim = simulerRoute(depart, arrivee, prev, ECHANTILLONS_ROUTE, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn, masque);
   const eta = sim.eta;
   const duree_h = sim.duree_h;
   const vitesse_moyenne_nd = sim.vitesse_moyenne_nd;
@@ -480,7 +576,8 @@ async function calculerRoutage() {
     `Routage [${mode}] vers ${out.destination.nom || "waypoint"} : ` +
     `${out.distance_mn} mn, cap ${out.cap_deg}°, ` +
     (eta ? `ETA ${out.eta} (${out.duree_h} h à ${out.vitesse_moyenne_nd} nd en moyenne)` : "ETA hors horizon de simulation") +
-    (dangersRoute.length > 0 ? ` — ${dangersRoute.length} danger(s) détecté(s) sur la route` : "")
+    (dangersRoute.length > 0 ? ` — ${dangersRoute.length} danger(s) détecté(s) sur la route` : "") +
+    (sim.track.some(function(e) { return e.contournement; }) ? " — contournement de terre effectué" : "")
   );
   process.exit(0);
 }
