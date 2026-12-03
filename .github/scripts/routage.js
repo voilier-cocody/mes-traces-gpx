@@ -197,25 +197,28 @@ function previsionsAuPoint(prev, nbPoints, pasMn, s, tMs) {
   return {
     tws: valeurPoint(prev.forecast.wind_speed_10m, i, f, j, g),
     wdir: anglePoint(prev.forecast.wind_direction_10m, i, f, j, g),
+    gusts: valeurPoint(prev.forecast.wind_gusts_10m, i, f, j, g),
     wave: valeurPoint(prev.marine.wind_wave_height, i, f, j, g),
     swell: valeurPoint(prev.marine.swell_wave_height, i, f, j, g)
   };
 }
 
 // --- SIMULATION DE LA ROUTE (pas d'une heure, cap recalculé à chaque pas) ---
+// La trajectoire simulée (track) sert aussi à détecter les dangers météo sur la route.
 
-function simulerPolaire(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, polaire, rayonArriveeMn) {
+function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn) {
   const maintenant = Date.now();
-  const twaMin = typeof polaire.twaMinimum_deg === "number" ? polaire.twaMinimum_deg : 30;
   const limite = maintenant + HORIZON_SIMULATION_H * 3600000;
   let pos = { latitude: depart.latitude, longitude: depart.longitude };
   let t = maintenant;
   let eta = null;
+  const track = [];
 
   while (t <= limite) {
     const restant = distanceMn(pos.latitude, pos.longitude, arrivee.latitude, arrivee.longitude);
     if (restant <= rayonArriveeMn) { eta = new Date(t); break; }
     const s = distanceTotale - restant;
+    track.push({ t: t, s: s, lat: pos.latitude, lon: pos.longitude });
     const m = previsionsAuPoint(prev, nbPoints, pasMn, s, t);
 
     let cap = capDeg(pos.latitude, pos.longitude, arrivee.latitude, arrivee.longitude);
@@ -226,8 +229,7 @@ function simulerPolaire(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, 
       twa = twaMin;
     }
 
-    const vitesse = polarVitesse(polaire, m.tws, twa) *
-      penaliteMer(polaire, Math.max(m.wave, m.swell), twa);
+    const vitesse = vitesseFn(m, twa);
     pos = avancer(pos.latitude, pos.longitude, cap, vitesse * PAS_SIMULATION_H);
     t += PAS_SIMULATION_H * 3600000;
   }
@@ -235,8 +237,49 @@ function simulerPolaire(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, 
   return {
     eta: eta,
     duree_h: eta ? (eta.getTime() - maintenant) / 3600000 : null,
-    vitesse_moyenne_nd: eta ? distanceTotale / ((eta.getTime() - maintenant) / 3600000) : null
+    vitesse_moyenne_nd: eta ? distanceTotale / ((eta.getTime() - maintenant) / 3600000) : null,
+    track: track
   };
+}
+
+// --- DANGERS MÉTÉO SUR LA ROUTE ---
+// Mêmes seuils que alertes.js (à la position du bateau) ; ici évalués le long de
+// la trajectoire simulée, uniquement dans la fenêtre de prévision disponible.
+
+const SEUILS = [
+  { code: "vent_fort", label: "Vent fort",         variable: "tws",   seuil: 34, unite: "nd" },
+  { code: "rafales",   label: "Rafales violentes", variable: "gusts", seuil: 40, unite: "nd" },
+  { code: "vagues",    label: "Mer très forte",    variable: "wave",  seuil: 5,  unite: "m"  },
+  { code: "houle",     label: "Forte houle",       variable: "swell", seuil: 4,  unite: "m"  }
+];
+
+function dangersSurRoute(prev, nbPoints, pasMn, track, tHorizonMs) {
+  const episodes = {};
+  for (const etape of track) {
+    if (etape.t > tHorizonMs) continue;
+    const m = previsionsAuPoint(prev, nbPoints, pasMn, etape.s, etape.t);
+    const heure = new Date(etape.t).toISOString().slice(0, 16);
+    for (const s of SEUILS) {
+      const v = m[s.variable];
+      if (typeof v !== "number" || v < s.seuil) continue;
+      const e = episodes[s.code];
+      if (!e) {
+        episodes[s.code] = { code: s.code, label: s.label, unite: s.unite, max: v, heureMax: heure,
+          latitude: etape.lat, longitude: etape.lon, distance_mn: etape.s };
+      } else if (v > e.max) {
+        e.max = v; e.heureMax = heure;
+        e.latitude = etape.lat; e.longitude = etape.lon; e.distance_mn = etape.s;
+      }
+    }
+  }
+  return Object.values(episodes).map(function(e) {
+    return {
+      code: e.code, label: e.label, unite: e.unite,
+      max: round(e.max, 1), heureMax: e.heureMax,
+      latitude: round(e.latitude, 3), longitude: round(e.longitude, 3),
+      distance_mn: round(e.distance_mn, 0)
+    };
+  });
 }
 
 // Prévision horaire au waypoint (dernier point de la route) à l'heure la plus proche de l'ETA
@@ -307,25 +350,31 @@ async function calculerRoutage() {
   }
 
   const polaire = lirePolaire();
-  let mode, eta, duree_h, vitesse_moyenne_nd;
+  const tHorizonMs = new Date(prev.times[prev.times.length - 1] + "Z").getTime();
+  const twaMin = polaire && typeof polaire.twaMinimum_deg === "number" ? polaire.twaMinimum_deg : 30;
+  let mode, vitesseFn;
   if (polaire) {
     mode = "polaire";
-    const sim = simulerPolaire(depart, arrivee, prev, ECHANTILLONS_ROUTE, pasMn, distanceTotale, polaire, rayonArriveeMn);
-    eta = sim.eta;
-    duree_h = sim.duree_h;
-    vitesse_moyenne_nd = sim.vitesse_moyenne_nd;
+    vitesseFn = function(m, twa) {
+      return polarVitesse(polaire, m.tws, twa) *
+        penaliteMer(polaire, Math.max(m.wave, m.swell), twa);
+    };
   } else {
     // Repli : vitesse constante (destination.vitesseEstimee_nd)
     mode = "vitesse_constante";
     const v = typeof destination.vitesseEstimee_nd === "number" && destination.vitesseEstimee_nd > 0
       ? destination.vitesseEstimee_nd : VITESSE_CONSTANTE_DEFAUT_ND;
-    duree_h = distanceTotale / v;
-    eta = new Date(Date.now() + duree_h * 3600000);
-    vitesse_moyenne_nd = v;
+    vitesseFn = function() { return v; };
     console.warn("polaire.json absente ou invalide : ETA à vitesse constante (" + v + " nd).");
   }
 
-  const dernierHorizon = new Date(prev.times[prev.times.length - 1] + "Z");
+  const sim = simulerRoute(depart, arrivee, prev, ECHANTILLONS_ROUTE, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn);
+  const eta = sim.eta;
+  const duree_h = sim.duree_h;
+  const vitesse_moyenne_nd = sim.vitesse_moyenne_nd;
+  const dangersRoute = dangersSurRoute(prev, ECHANTILLONS_ROUTE, pasMn, sim.track, tHorizonMs);
+
+  const dernierHorizon = new Date(tHorizonMs);
 
   const out = {
     updatedAt: new Date().toISOString(),
@@ -344,6 +393,7 @@ async function calculerRoutage() {
     eta_dans_prevision: eta ? eta <= dernierHorizon : false,
     duree_h: round(duree_h, 1),
     vitesse_moyenne_nd: round(vitesse_moyenne_nd, 2),
+    dangersRoute: dangersRoute,
     previsionArrivee: previsionAuWaypoint(prev, ECHANTILLONS_ROUTE, eta)
   };
 
@@ -351,7 +401,8 @@ async function calculerRoutage() {
   console.log(
     `Routage [${mode}] vers ${out.destination.nom || "waypoint"} : ` +
     `${out.distance_mn} mn, cap ${out.cap_deg}°, ` +
-    (eta ? `ETA ${out.eta} (${out.duree_h} h à ${out.vitesse_moyenne_nd} nd en moyenne)` : "ETA hors horizon de simulation")
+    (eta ? `ETA ${out.eta} (${out.duree_h} h à ${out.vitesse_moyenne_nd} nd en moyenne)` : "ETA hors horizon de simulation") +
+    (dangersRoute.length > 0 ? ` — ${dangersRoute.length} danger(s) détecté(s) sur la route` : "")
   );
   process.exit(0);
 }
