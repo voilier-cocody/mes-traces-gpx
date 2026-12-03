@@ -6,7 +6,7 @@ const destinationFile = path.join(__dirname, "../../destination.json");
 const polaireFile = path.join(__dirname, "../../polaire.json");
 const routageFile = path.join(__dirname, "../../routage.json");
 
-const FORECAST_DAYS = 3;
+const FORECAST_DAYS = 7; // maximum de l'API marine Open-Meteo
 const RAYON_TERRE_MN = 3440.065;
 const VITESSE_CONSTANTE_DEFAUT_ND = 5;
 const ECHANTILLONS_ROUTE = 25;
