@@ -10,7 +10,7 @@ const routageFile = path.join(__dirname, "../../routage.json");
 const gpxFile = path.join(__dirname, "../../routage/routage.gpx");
 // Côtes du monde embarquées (Natural Earth 110m) : masque de terre statique,
 // zéro appel API en CI (l'API elevation est trop souvent en 429 sur les runners).
-const terreFile = path.join(__dirname, "../../routage/terre.geojson");
+const masqueFile = path.join(__dirname, "../../routage/masque-terre.json");
 
 const FORECAST_DAYS = 7; // maximum de l'API marine Open-Meteo
 const RAYON_TERRE_MN = 3440.065;
@@ -19,7 +19,9 @@ const ECHANTILLONS_ROUTE = 25;
 const PAS_SIMULATION_H = 1;
 const ECHANTILLON_TRAJECTOIRE_H = 3; // un point de trajectoire tous les N pas de simulation
 const HORIZON_SIMULATION_H = 20 * 24;
-// Masque de terre statique (routage/terre.geojson) pour le contournement des terres
+// Masque de terre rasterisé (routage/masque-terre.json, construit hors ligne à
+// partir de Natural Earth 10m par outils/build_masque_raster.js) : lecture O(1)
+// par cellule, aucun appel API ni géométrie en CI.
 const MARGE_TERRE_DEFAUT_MN = 5; // marge de sécurité autour des côtes, en milles nautiques
 
 // --- LECTURE DES FICHIERS DE CONFIGURATION ---
@@ -150,70 +152,40 @@ function penaliteMer(polaire, hauteurMer, twa) {
   return Math.max(min, 1 - coef * (hauteurMer - seuil));
 }
 
-// --- MASQUE DE TERRE STATIQUE (routage/terre.geojson, Natural Earth 110m) ---
-
-function pointDansAnneaux(lat, lon, rings) {
-  let dedans = false;
-  for (const ring of rings) {
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const xi = ring[i][0], yi = ring[i][1];
-      const xj = ring[j][0], yj = ring[j][1];
-      if ((yi > lat) !== (yj > lat) &&
-          lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) dedans = !dedans;
-    }
-  }
-  return dedans;
-}
-
-// Déroule un anneau pour le rendre continu (gestion de l'antiméridien)
-function deroulerAnneau(ring) {
-  const out = [[ring[0][0], ring[0][1]]];
-  for (let i = 1; i < ring.length; i++) {
-    let lon = ring[i][0];
-    const prev = out[out.length - 1][0];
-    while (lon - prev > 180) lon -= 360;
-    while (lon - prev < -180) lon += 360;
-    out.push([lon, ring[i][1]]);
-  }
-  return out;
-}
+// --- MASQUE DE TERRE RASTERISÉ (routage/masque-terre.json, grille RLE) ---
 
 function construireMasqueTerre() {
-  const data = lireJson(terreFile);
-  if (!data || !Array.isArray(data.features)) return null;
-  const polygones = [];
-  for (const f of data.features) {
-    const g = f && f.geometry;
-    if (!g || (g.type !== "Polygon" && g.type !== "MultiPolygon")) continue;
-    const liste = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
-    for (const rings0 of liste) {
-      const rings = rings0.map(deroulerAnneau);
-      let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
-      for (const ring of rings) for (const c of ring) {
-        if (c[1] < minLat) minLat = c[1];
-        if (c[1] > maxLat) maxLat = c[1];
-        if (c[0] < minLon) minLon = c[0];
-        if (c[0] > maxLon) maxLon = c[0];
-      }
-      polygones.push({ rings: rings, minLat: minLat, maxLat: maxLat, minLon: minLon, maxLon: maxLon });
-    }
+  const data = lireJson(masqueFile);
+  if (!data || !Array.isArray(data.runs) ||
+      typeof data.minLat !== "number" || typeof data.resDeg !== "number" ||
+      typeof data.nLat !== "number" || typeof data.nLon !== "number") return null;
+
+  // Décoder le RLE en grille 0/1 (une seule fois au chargement)
+  const grid = new Uint8Array(data.nLat * data.nLon);
+  let pos = 0, val = 0;
+  for (const count of data.runs) {
+    if (val === 1) grid.fill(1, pos, pos + count);
+    pos += count;
+    val = 1 - val;
   }
+
+  function cellule(lat, lon) {
+    if (lat < data.minLat || lat > data.maxLat || lon < data.minLon || lon > data.maxLon) return 0; // hors région : mer
+    const i = Math.min(data.nLat - 1, Math.max(0, Math.floor((lat - data.minLat) / data.resDeg)));
+    const j = Math.min(data.nLon - 1, Math.max(0, Math.floor((lon - data.minLon) / data.resDeg)));
+    return grid[i * data.nLon + j];
+  }
+
   return {
-    nbPolygones: polygones.length,
+    resDeg: data.resDeg,
     // margeMn > 0 : le point est "terre" si le disque de rayon margeMn autour
-    // touche un polygone (8 directions + le centre) → marge de sécurité côtière
+    // touche une cellule terre (8 directions + le centre) → marge de sécurité côtière
     estSurTerre: function(lat, lon, margeMn) {
-      const points = [[lat, lon]];
+      if (cellule(lat, lon)) return true;
       if (margeMn > 0) {
         for (let k = 0; k < 8; k++) {
           const p = avancer(lat, lon, k * 45, margeMn);
-          points.push([p.latitude, p.longitude]);
-        }
-      }
-      for (const p of polygones) {
-        for (const [la, lo] of points) {
-          if (la < p.minLat || la > p.maxLat || lo < p.minLon || lo > p.maxLon) continue;
-          if (pointDansAnneaux(la, lo, p.rings)) return true;
+          if (cellule(p.latitude, p.longitude)) return true;
         }
       }
       return false;
@@ -559,9 +531,9 @@ async function calculerRoutage() {
   const margeTerreMn = typeof destination.margeTerre_mn === "number" && destination.margeTerre_mn >= 0
     ? destination.margeTerre_mn : MARGE_TERRE_DEFAUT_MN;
   if (masque) {
-    console.log(`Masque terre : ${masque.nbPolygones} polygones (Natural Earth 50m embarqué), marge de sécurité ${margeTerreMn} mn.`);
+    console.log(`Masque terre : grille raster ${masque.resDeg}° (Natural Earth 10m), marge de sécurité ${margeTerreMn} mn.`);
   } else {
-    console.warn("routage/terre.geojson absent : routage sans contournement d'obstacles.");
+    console.warn("routage/masque-terre.json absent : routage sans contournement d'obstacles.");
   }
 
   const sim = simulerRoute(depart, arrivee, prev, ECHANTILLONS_ROUTE, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn, masque, margeTerreMn);
