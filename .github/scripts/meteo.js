@@ -4,7 +4,7 @@ const path = require("path");
 const positionFile = path.join(__dirname, "../../position.json");
 const meteoFile = path.join(__dirname, "../../meteo.json");
 
-const FORECAST_DAYS = 3;
+const FORECAST_DAYS = 7; // maximum de l'API marine Open-Meteo
 const FORECAST_HOURS = FORECAST_DAYS * 24;
 
 if (!fs.existsSync(positionFile)) {

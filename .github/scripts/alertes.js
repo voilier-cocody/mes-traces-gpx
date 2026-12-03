@@ -126,7 +126,26 @@ function htmlDangersRoute(dangers) {
 
 async function verifierAlertes() {
   const maintenant = new Date();
-  const limite = new Date(maintenant.getTime() + FENETRE_HEURES * 3600 * 1000);
+  const routage = lireRoutage();
+  // En mode routage (destination active) : on exploite l'horizon de prévision
+  // disponible dans meteo.json, mais borné par l'ETA — au-delà de l'arrivée,
+  // l'alerte locale ne sert plus (le bateau est à la destination, couvert par
+  // sa position courante). Hors routage : fenêtre de 24 h.
+  let fenetreHeures = FENETRE_HEURES;
+  if (routage) {
+    let horizonHeures = Infinity;
+    if (Array.isArray(meteo.hourly) && meteo.hourly.length > 0) {
+      const dernier = new Date(meteo.hourly[meteo.hourly.length - 1].time + "Z");
+      horizonHeures = (dernier.getTime() - maintenant.getTime()) / 3600000;
+    }
+    if (routage.eta) {
+      const etaMs = new Date(routage.eta).getTime();
+      fenetreHeures = Math.max(0, Math.min(horizonHeures, (etaMs - maintenant.getTime()) / 3600000));
+    } else {
+      fenetreHeures = Math.max(FENETRE_HEURES, horizonHeures);
+    }
+  }
+  const limite = new Date(maintenant.getTime() + fenetreHeures * 3600 * 1000);
 
   // Pour chaque seuil : valeur max atteinte dans la fenêtre et heure de ce max
   const risques = [];
@@ -148,7 +167,6 @@ async function verifierAlertes() {
     }
   }
 
-  const routage = lireRoutage();
   const dangersRoute = routage && Array.isArray(routage.dangersRoute) ? routage.dangersRoute : [];
   const active = risques.length > 0 || dangersRoute.length > 0;
 
@@ -167,15 +185,15 @@ async function verifierAlertes() {
 
   if (active && !ancienne.active) {
     const sujet = risques.length > 0
-      ? "⛔ Alerte météo dans les " + FENETRE_HEURES + " h — position " + coordonnees
+      ? "⛔ Alerte météo dans les " + Math.round(fenetreHeures) + " h — position " + coordonnees
       : "⛔ Danger météo prévu sur la route" +
         (routage && routage.destination && routage.destination.nom ? " vers " + routage.destination.nom : "");
     console.log("DANGER détecté" +
-      (risques.length > 0 ? " dans les " + FENETRE_HEURES + " h : " + risques.map(r => r.label).join(", ") : "") +
+      (risques.length > 0 ? " dans les " + Math.round(fenetreHeures) + " h : " + risques.map(r => r.label).join(", ") : "") +
       (dangersRoute.length > 0 ? " sur la route : " + dangersRoute.map(d => d.label).join(", ") : ""));
     let html = "<h2>⛔ Alerte météo</h2>";
     if (risques.length > 0) {
-      html += "<p>Au moins un seuil de danger est prévu dans les prochaines " + FENETRE_HEURES + " h " +
+      html += "<p>Au moins un seuil de danger est prévu dans les prochaines " + Math.round(fenetreHeures) + " h " +
         "autour de la position (" + coordonnees + ") :</p>" +
         "<ul>" + htmlRisques(risques) + "</ul>";
     }
@@ -184,23 +202,23 @@ async function verifierAlertes() {
       "<p>Données : Open-Meteo, " + (meteo.updatedAt || "") + ".</p>";
     await envoyerEmail(sujet, html);
   } else if (!active && ancienne.active) {
-    console.log("Fin d'alerte : plus de danger prévu dans les " + FENETRE_HEURES + " h.");
+    console.log("Fin d'alerte : plus de danger prévu dans les " + Math.round(fenetreHeures) + " h.");
     await envoyerEmail(
       "✅ Fin d'alerte météo — position " + coordonnees,
       "<h2>✅ Fin d'alerte météo</h2><p>Plus aucun seuil de danger n'est prévu dans les prochaines " +
-      FENETRE_HEURES + " h autour de la position (" + coordonnees + ").</p>" +
+      Math.round(fenetreHeures) + " h autour de la position (" + coordonnees + ").</p>" +
       htmlRoutage(routage)
     );
   } else if (active) {
     console.log("Alerte déjà active, pas de nouvel e-mail. Risques : " +
       risques.map(r => r.label).concat(dangersRoute.map(d => d.label + " (route)")).join(", "));
   } else {
-    console.log("Aucun danger prévu dans les " + FENETRE_HEURES + " h.");
+    console.log("Aucun danger prévu dans les " + Math.round(fenetreHeures) + " h.");
   }
 
   const out = {
     updatedAt: new Date().toISOString(),
-    fenetreHeures: FENETRE_HEURES,
+    fenetreHeures: Math.round(fenetreHeures * 10) / 10,
     active: active,
     risques: risques,
     dangersRoute: dangersRoute,
