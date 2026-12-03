@@ -1,30 +1,30 @@
 {
-  "updatedAt": "2026-12-03T17:01:38.983Z",
+  "updatedAt": "2026-12-03T17:06:09.709Z",
   "active": true,
   "mode": "polaire",
   "destination": {
-    "nom": "Bizerte",
-    "latitude": 37.27,
-    "longitude": 9.913,
+    "nom": "Sicile",
+    "latitude": 38.147896,
+    "longitude": 12.704426,
     "rayonArrivee_mn": 5
   },
   "depuis": {
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "distance_mn": 430.4,
-  "cap_deg": 147,
-  "eta": "2026-12-09T10:01:38.979Z",
+  "distance_mn": 469.9,
+  "cap_deg": 130,
+  "eta": "2026-12-09T05:06:09.701Z",
   "eta_dans_prevision": true,
-  "duree_h": 137,
-  "vitesse_moyenne_nd": 3.14,
+  "duree_h": 132,
+  "vitesse_moyenne_nd": 3.56,
   "dangersRoute": [],
   "previsionArrivee": {
-    "time": "2026-12-09T10:00",
-    "wind_speed_kn": 3.5,
-    "wind_direction": 264,
-    "wind_gusts_kn": 11.3,
-    "wave_height_m": 0,
-    "swell_height_m": 0.22
+    "time": "2026-12-09T05:00",
+    "wind_speed_kn": 3.9,
+    "wind_direction": 160,
+    "wind_gusts_kn": 8.7,
+    "wave_height_m": 0.04,
+    "swell_height_m": 0.08
   }
 }
