@@ -20,6 +20,7 @@ const PAS_SIMULATION_H = 1;
 const ECHANTILLON_TRAJECTOIRE_H = 3; // un point de trajectoire tous les N pas de simulation
 const HORIZON_SIMULATION_H = 20 * 24;
 // Masque de terre statique (routage/terre.geojson) pour le contournement des terres
+const MARGE_TERRE_DEFAUT_MN = 5; // marge de sécurité autour des côtes, en milles nautiques
 
 // --- LECTURE DES FICHIERS DE CONFIGURATION ---
 // destination.json : waypoint d'arrivée édité à la main (jamais affiché sur la carte).
@@ -199,10 +200,21 @@ function construireMasqueTerre() {
   }
   return {
     nbPolygones: polygones.length,
-    estSurTerre: function(lat, lon) {
+    // margeMn > 0 : le point est "terre" si le disque de rayon margeMn autour
+    // touche un polygone (8 directions + le centre) → marge de sécurité côtière
+    estSurTerre: function(lat, lon, margeMn) {
+      const points = [[lat, lon]];
+      if (margeMn > 0) {
+        for (let k = 0; k < 8; k++) {
+          const p = avancer(lat, lon, k * 45, margeMn);
+          points.push([p.latitude, p.longitude]);
+        }
+      }
       for (const p of polygones) {
-        if (lat < p.minLat || lat > p.maxLat || lon < p.minLon || lon > p.maxLon) continue;
-        if (pointDansAnneaux(lat, lon, p.rings)) return true;
+        for (const [la, lo] of points) {
+          if (la < p.minLat || la > p.maxLat || lo < p.minLon || lo > p.maxLon) continue;
+          if (pointDansAnneaux(la, lo, p.rings)) return true;
+        }
       }
       return false;
     }
@@ -315,7 +327,7 @@ function previsionsAuPoint(prev, nbPoints, pasMn, s, tMs) {
 // --- SIMULATION DE LA ROUTE (pas d'une heure, cap recalculé à chaque pas) ---
 // La trajectoire simulée (track) sert aussi à détecter les dangers météo sur la route.
 
-function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn, masque) {
+function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn, masque, margeTerreMn) {
   const maintenant = Date.now();
   const limite = maintenant + HORIZON_SIMULATION_H * 3600000;
   let pos = { latitude: depart.latitude, longitude: depart.longitude };
@@ -345,10 +357,10 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
     // rester à l'eau ; sinon on vire (±15°, ±30°…) vers la route la plus directe.
     // Si la position courante est en cellule terre (départ au port), on laisse passer.
     const zoneArrivee = Math.max(rayonArriveeMn * 2, 15);
-    if (masque && restant > zoneArrivee && !masque.estSurTerre(pos.latitude, pos.longitude)) {
+    if (masque && restant > zoneArrivee && !masque.estSurTerre(pos.latitude, pos.longitude, 0)) {
       const milieu = avancer(pos.latitude, pos.longitude, cap, (vitesse * PAS_SIMULATION_H) / 2);
-      if (masque.estSurTerre(nextPos.latitude, nextPos.longitude) ||
-          masque.estSurTerre(milieu.latitude, milieu.longitude)) {
+      if (masque.estSurTerre(nextPos.latitude, nextPos.longitude, margeTerreMn) ||
+          masque.estSurTerre(milieu.latitude, milieu.longitude, margeTerreMn)) {
         contournement = true;
         let best = null;      // meilleur candidat à l'eau
         let bestSecours = null; // à défaut : candidat le plus proche de la destination, même sur terre
@@ -358,7 +370,7 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
             const p = avancer(pos.latitude, pos.longitude, c, vitesse * PAS_SIMULATION_H);
             const d = distanceMn(p.latitude, p.longitude, arrivee.latitude, arrivee.longitude);
             if (!bestSecours || d < bestSecours.d) bestSecours = { cap: c, pos: p, d: d };
-            if (masque.estSurTerre(p.latitude, p.longitude)) continue;
+            if (masque.estSurTerre(p.latitude, p.longitude, margeTerreMn)) continue;
             if (!best || d < best.d) best = { cap: c, pos: p, d: d };
           }
         }
@@ -544,13 +556,15 @@ async function calculerRoutage() {
 
   // Masque de terre statique embarqué ; s'il manque, le routage continue sans contournement
   const masque = construireMasqueTerre();
+  const margeTerreMn = typeof destination.margeTerre_mn === "number" && destination.margeTerre_mn >= 0
+    ? destination.margeTerre_mn : MARGE_TERRE_DEFAUT_MN;
   if (masque) {
-    console.log(`Masque terre : ${masque.nbPolygones} polygones (Natural Earth 50m embarqué).`);
+    console.log(`Masque terre : ${masque.nbPolygones} polygones (Natural Earth 50m embarqué), marge de sécurité ${margeTerreMn} mn.`);
   } else {
     console.warn("routage/terre.geojson absent : routage sans contournement d'obstacles.");
   }
 
-  const sim = simulerRoute(depart, arrivee, prev, ECHANTILLONS_ROUTE, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn, masque);
+  const sim = simulerRoute(depart, arrivee, prev, ECHANTILLONS_ROUTE, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn, masque, margeTerreMn);
   const eta = sim.eta;
   const duree_h = sim.duree_h;
   const vitesse_moyenne_nd = sim.vitesse_moyenne_nd;
