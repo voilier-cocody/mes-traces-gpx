@@ -1,7 +1,7 @@
 {
-  "nom": Horta,
-  "latitude": 38.5333,
-  "longitude": -28.6333,
+  "nom": Bizerte,
+  "latitude": 37.270,
+  "longitude": 9.913,
   "rayonArrivee_mn": 5,
   "vitesseEstimee_nd": 5,
   "active": true,
