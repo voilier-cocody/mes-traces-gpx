@@ -5,6 +5,9 @@ const positionFile = path.join(__dirname, "../../position.json");
 const destinationFile = path.join(__dirname, "../../destination.json");
 const polaireFile = path.join(__dirname, "../../polaire.json");
 const routageFile = path.join(__dirname, "../../routage.json");
+// GPX de la trajectoire simulée, dans un sous-dossier : la carte publique ne
+// charge que les .gpx à la racine du dépôt, le routage reste donc privé.
+const gpxFile = path.join(__dirname, "../../routage/routage.gpx");
 
 const FORECAST_DAYS = 7; // maximum de l'API marine Open-Meteo
 const RAYON_TERRE_MN = 3440.065;
@@ -343,6 +346,39 @@ function round(value, digits) {
   return Math.round(value * factor) / factor;
 }
 
+// --- GPX DE LA TRAJECTOIRE SIMULÉE ---
+
+function xmlEscape(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function fabriquerGpx(titre, segments) {
+  const pts = segments.map(function(e) {
+    const cap = ((e.cap % 360) + 360) % 360;
+    return '    <trkpt lat="' + e.lat.toFixed(4) + '" lon="' + e.lon.toFixed(4) + '">' +
+      '<time>' + new Date(e.t).toISOString() + '</time>' +
+      '<extensions>' +
+      '<rtx:cap>' + Math.round(cap) + '</rtx:cap>' +
+      '<rtx:twa>' + Math.round(e.twa) + '</rtx:twa>' +
+      '<rtx:vent_nd>' + (Math.round(e.tws * 10) / 10) + '</rtx:vent_nd>' +
+      '<rtx:vitesse_nd>' + (Math.round(e.vitesse * 100) / 100) + '</rtx:vitesse_nd>' +
+      '</extensions></trkpt>';
+  }).join("\n");
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<gpx version="1.1" creator="routage.js (voilier-cocody/mes-traces-gpx)" ' +
+    'xmlns="http://www.topografix.com/GPX/1/1" ' +
+    'xmlns:rtx="https://github.com/voilier-cocody/mes-traces-gpx/routage" ' +
+    'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ' +
+    'xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">\n' +
+    '<metadata><name>' + xmlEscape(titre) + '</name><time>' + new Date().toISOString() + '</time></metadata>\n' +
+    '<trk><name>' + xmlEscape(titre) + '</name><trkseg>\n' + (pts || '    <!-- aucun segment -->') + '\n  </trkseg></trk>\n</gpx>\n';
+}
+
+function ecrireGpx(titre, segments) {
+  fs.mkdirSync(path.dirname(gpxFile), { recursive: true });
+  fs.writeFileSync(gpxFile, fabriquerGpx(titre, segments));
+}
+
 // --- PROGRAMME PRINCIPAL ---
 
 async function calculerRoutage() {
@@ -358,6 +394,7 @@ async function calculerRoutage() {
       updatedAt: new Date().toISOString(),
       active: false
     }, null, 2));
+    ecrireGpx("Aucun routage actif", []);
     console.log("Aucun waypoint d'arrivée actif : routage.json marqué inactif.");
     process.exit(0);
   }
@@ -428,23 +465,15 @@ async function calculerRoutage() {
     duree_h: round(duree_h, 1),
     vitesse_moyenne_nd: round(vitesse_moyenne_nd, 2),
     dangersRoute: dangersRoute,
-    // Segments de la route simulée (tous les ECHANTILLON_TRAJECTOIRE_H pas) :
-    // permet de visualiser la trajectoire réelle (déviations au près) hors carte publique
-    trajectoire: sim.track
-      .filter(function(_, k) { return k % ECHANTILLON_TRAJECTOIRE_H === 0; })
-      .map(function(e) {
-        return {
-          heure: new Date(e.t).toISOString(),
-          latitude: round(e.lat, 4),
-          longitude: round(e.lon, 4),
-          cap_deg: round(((e.cap % 360) + 360) % 360, 0),
-          twa_deg: round(e.twa, 0),
-          vent_nd: round(e.tws, 1),
-          vitesse_nd: round(e.vitesse, 2)
-        };
-      }),
     previsionArrivee: previsionAuWaypoint(prev, ECHANTILLONS_ROUTE, eta)
   };
+
+  // Trajectoire simulée en GPX (un point tous les ECHANTILLON_TRAJECTOIRE_H pas)
+  const segments = sim.track.filter(function(_, k) { return k % ECHANTILLON_TRAJECTOIRE_H === 0; });
+  ecrireGpx(
+    "Routage vers " + (out.destination.nom || "waypoint") + " — ETA " + (out.eta || "inconnue"),
+    segments
+  );
 
   fs.writeFileSync(routageFile, JSON.stringify(out, null, 2));
   console.log(
