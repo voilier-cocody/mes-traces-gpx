@@ -21,6 +21,9 @@ jobs:
       - name: Récupérer la météo
         run: node .github/scripts/meteo.js
 
+      - name: Calculer le routage vers le waypoint d'arrivée (polaire du voilier)
+        run: node .github/scripts/routage.js
+
       - name: Vérifier les dangers météo (24 h) et alerter par e-mail
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
@@ -31,7 +34,7 @@ jobs:
         run: |
           git config user.name "meteo-bot"
           git config user.email "actions@github.com"
-          git add meteo.json alertes.json
+          git add meteo.json alertes.json routage.json
           git diff --cached --quiet && echo "Pas de changement" && exit 0
           git commit -m "Météo et alertes $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
           git push
