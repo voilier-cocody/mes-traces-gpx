@@ -127,12 +127,23 @@ function htmlDangersRoute(dangers) {
 async function verifierAlertes() {
   const maintenant = new Date();
   const routage = lireRoutage();
-  // En mode routage (destination active) : on exploite tout l'horizon de prévision
-  // disponible dans meteo.json, pas seulement les 24 h. Hors routage : 24 h.
+  // En mode routage (destination active) : on exploite l'horizon de prévision
+  // disponible dans meteo.json, mais borné par l'ETA — au-delà de l'arrivée,
+  // l'alerte locale ne sert plus (le bateau est à la destination, couvert par
+  // sa position courante). Hors routage : fenêtre de 24 h.
   let fenetreHeures = FENETRE_HEURES;
-  if (routage && Array.isArray(meteo.hourly) && meteo.hourly.length > 0) {
-    const dernier = new Date(meteo.hourly[meteo.hourly.length - 1].time + "Z");
-    fenetreHeures = Math.max(FENETRE_HEURES, (dernier.getTime() - maintenant.getTime()) / 3600000);
+  if (routage) {
+    let horizonHeures = Infinity;
+    if (Array.isArray(meteo.hourly) && meteo.hourly.length > 0) {
+      const dernier = new Date(meteo.hourly[meteo.hourly.length - 1].time + "Z");
+      horizonHeures = (dernier.getTime() - maintenant.getTime()) / 3600000;
+    }
+    if (routage.eta) {
+      const etaMs = new Date(routage.eta).getTime();
+      fenetreHeures = Math.max(0, Math.min(horizonHeures, (etaMs - maintenant.getTime()) / 3600000));
+    } else {
+      fenetreHeures = Math.max(FENETRE_HEURES, horizonHeures);
+    }
   }
   const limite = new Date(maintenant.getTime() + fenetreHeures * 3600 * 1000);
 
