@@ -1,17 +1,17 @@
 {
   "latitude": 43.40022145200273,
   "longitude": 5.03229944569878,
-  "updatedAt": "2026-12-03T14:56:56.388Z",
+  "updatedAt": "2026-12-03T15:10:58.942Z",
   "source": "Open-Meteo",
   "current": {
-    "time": "2026-12-03T14:45",
-    "wind_speed_kn": 2.5,
-    "wind_direction": 67,
+    "time": "2026-12-03T15:00",
+    "wind_speed_kn": 2.9,
+    "wind_direction": 53,
     "wind_gusts_kn": 5.2,
     "wave_height_m": 0,
-    "wave_direction": 10,
+    "wave_direction": 8,
     "swell_height_m": 0.08,
-    "swell_direction": 218,
+    "swell_direction": 226,
     "sea_surface_temperature_c": 15.6
   },
   "hourly": [
