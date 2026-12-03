@@ -8,6 +8,9 @@ const routageFile = path.join(__dirname, "../../routage.json");
 // GPX de la trajectoire simulée, dans un sous-dossier : la carte publique ne
 // charge que les .gpx à la racine du dépôt, le routage reste donc privé.
 const gpxFile = path.join(__dirname, "../../routage/routage.gpx");
+// Côtes du monde embarquées (Natural Earth 110m) : masque de terre statique,
+// zéro appel API en CI (l'API elevation est trop souvent en 429 sur les runners).
+const terreFile = path.join(__dirname, "../../routage/terre.geojson");
 
 const FORECAST_DAYS = 7; // maximum de l'API marine Open-Meteo
 const RAYON_TERRE_MN = 3440.065;
@@ -16,10 +19,7 @@ const ECHANTILLONS_ROUTE = 25;
 const PAS_SIMULATION_H = 1;
 const ECHANTILLON_TRAJECTOIRE_H = 3; // un point de trajectoire tous les N pas de simulation
 const HORIZON_SIMULATION_H = 20 * 24;
-// Masque de terre (API elevation Open-Meteo) pour le contournement des terres
-const RESOLUTION_MASQUE_DEG = 0.2;
-const MAX_CELLULES_MASQUE = 4000;
-const LOT_ELEVATION = 100; // coordonnées par appel API elevation
+// Masque de terre statique (routage/terre.geojson) pour le contournement des terres
 
 // --- LECTURE DES FICHIERS DE CONFIGURATION ---
 // destination.json : waypoint d'arrivée édité à la main (jamais affiché sur la carte).
@@ -149,45 +149,62 @@ function penaliteMer(polaire, hauteurMer, twa) {
   return Math.max(min, 1 - coef * (hauteurMer - seuil));
 }
 
-// --- MASQUE DE TERRE (API elevation : altitude > 0 = terre, 0 = mer) ---
+// --- MASQUE DE TERRE STATIQUE (routage/terre.geojson, Natural Earth 110m) ---
 
-async function construireMasqueTerre(depart, arrivee) {
-  const marge = 1.5;
-  const latMin = Math.min(depart.latitude, arrivee.latitude) - marge;
-  const latMax = Math.max(depart.latitude, arrivee.latitude) + marge;
-  const lonMin = Math.min(depart.longitude, arrivee.longitude) - marge;
-  const lonMax = Math.max(depart.longitude, arrivee.longitude) + marge;
-  const spanLat = latMax - latMin;
-  const spanLon = lonMax - lonMin;
-  const res = Math.max(RESOLUTION_MASQUE_DEG, Math.sqrt((spanLat * spanLon) / MAX_CELLULES_MASQUE));
-  const nLat = Math.max(2, Math.ceil(spanLat / res) + 1);
-  const nLon = Math.max(2, Math.ceil(spanLon / res) + 1);
-
-  const pts = [];
-  for (let i = 0; i < nLat; i++) {
-    for (let j = 0; j < nLon; j++) {
-      pts.push([+(latMin + i * res).toFixed(4), +(lonMin + j * res).toFixed(4)]);
+function pointDansAnneaux(lat, lon, rings) {
+  let dedans = false;
+  for (const ring of rings) {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const xi = ring[i][0], yi = ring[i][1];
+      const xj = ring[j][0], yj = ring[j][1];
+      if ((yi > lat) !== (yj > lat) &&
+          lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) dedans = !dedans;
     }
   }
+  return dedans;
+}
 
-  const terre = new Array(pts.length).fill(false);
-  for (let b = 0; b < pts.length; b += LOT_ELEVATION) {
-    const chunk = pts.slice(b, b + LOT_ELEVATION);
-    const url = "https://api.open-meteo.com/v1/elevation?latitude=" +
-      chunk.map(function(p) { return p[0]; }).join(",") +
-      "&longitude=" + chunk.map(function(p) { return p[1]; }).join(",");
-    const j = await getJson(url);
-    if (j && j.error) throw new Error("API elevation : " + (j.reason || "erreur inconnue"));
-    const elev = (j && j.elevation) || [];
-    for (let k = 0; k < chunk.length; k++) terre[b + k] = (elev[k] || 0) > 0;
+// Déroule un anneau pour le rendre continu (gestion de l'antiméridien)
+function deroulerAnneau(ring) {
+  const out = [[ring[0][0], ring[0][1]]];
+  for (let i = 1; i < ring.length; i++) {
+    let lon = ring[i][0];
+    const prev = out[out.length - 1][0];
+    while (lon - prev > 180) lon -= 360;
+    while (lon - prev < -180) lon += 360;
+    out.push([lon, ring[i][1]]);
   }
+  return out;
+}
 
+function construireMasqueTerre() {
+  const data = lireJson(terreFile);
+  if (!data || !Array.isArray(data.features)) return null;
+  const polygones = [];
+  for (const f of data.features) {
+    const g = f && f.geometry;
+    if (!g || (g.type !== "Polygon" && g.type !== "MultiPolygon")) continue;
+    const liste = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+    for (const rings0 of liste) {
+      const rings = rings0.map(deroulerAnneau);
+      let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
+      for (const ring of rings) for (const c of ring) {
+        if (c[1] < minLat) minLat = c[1];
+        if (c[1] > maxLat) maxLat = c[1];
+        if (c[0] < minLon) minLon = c[0];
+        if (c[0] > maxLon) maxLon = c[0];
+      }
+      polygones.push({ rings: rings, minLat: minLat, maxLat: maxLat, minLon: minLon, maxLon: maxLon });
+    }
+  }
   return {
-    latMin: latMin, lonMin: lonMin, res: res, nLat: nLat, nLon: nLon, terre: terre,
+    nbPolygones: polygones.length,
     estSurTerre: function(lat, lon) {
-      const i = Math.min(nLat - 1, Math.max(0, Math.round((lat - latMin) / res)));
-      const j = Math.min(nLon - 1, Math.max(0, Math.round((lon - lonMin) / res)));
-      return terre[i * nLon + j];
+      for (const p of polygones) {
+        if (lat < p.minLat || lat > p.maxLat || lon < p.minLon || lon > p.maxLon) continue;
+        if (pointDansAnneaux(lat, lon, p.rings)) return true;
+      }
+      return false;
     }
   };
 }
@@ -525,14 +542,12 @@ async function calculerRoutage() {
     console.warn("polaire.json absente ou invalide : ETA à vitesse constante (" + v + " nd).");
   }
 
-  // Masque de terre pour le contournement ; s'il échoue, le routage continue sans
-  let masque = null;
-  try {
-    masque = await construireMasqueTerre(depart, arrivee);
-    const nbTerre = masque.terre.filter(Boolean).length;
-    console.log(`Masque terre : ${masque.nLat}x${masque.nLon} cellules (${masque.res.toFixed(2)}°), ${nbTerre} cellules terre.`);
-  } catch (error) {
-    console.warn("Masque terre indisponible (" + error.message + ") : routage sans contournement d'obstacles.");
+  // Masque de terre statique embarqué ; s'il manque, le routage continue sans contournement
+  const masque = construireMasqueTerre();
+  if (masque) {
+    console.log(`Masque terre : ${masque.nbPolygones} polygones (Natural Earth 50m embarqué).`);
+  } else {
+    console.warn("routage/terre.geojson absent : routage sans contournement d'obstacles.");
   }
 
   const sim = simulerRoute(depart, arrivee, prev, ECHANTILLONS_ROUTE, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn, masque);
@@ -564,8 +579,14 @@ async function calculerRoutage() {
     previsionArrivee: previsionAuWaypoint(prev, ECHANTILLONS_ROUTE, eta)
   };
 
-  // Trajectoire simulée en GPX (un point tous les ECHANTILLON_TRAJECTOIRE_H pas)
-  const segments = sim.track.filter(function(_, k) { return k % ECHANTILLON_TRAJECTOIRE_H === 0; });
+  // Trajectoire simulée en GPX (un point tous les ECHANTILLON_TRAJECTOIRE_H pas ;
+  // le drapeau contournement est vrai si l'un des pas du groupe a contourné)
+  const segments = [];
+  for (let k = 0; k < sim.track.length; k += ECHANTILLON_TRAJECTOIRE_H) {
+    const groupe = sim.track.slice(k, k + ECHANTILLON_TRAJECTOIRE_H);
+    const e = groupe[0];
+    segments.push(Object.assign({}, e, { contournement: groupe.some(function(g) { return g.contournement; }) }));
+  }
   ecrireGpx(
     "Routage vers " + (out.destination.nom || "waypoint") + " — ETA " + (out.eta || "inconnue"),
     segments
