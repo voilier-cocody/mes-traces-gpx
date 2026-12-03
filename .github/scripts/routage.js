@@ -1,0 +1,362 @@
+const fs = require("fs");
+const path = require("path");
+
+const positionFile = path.join(__dirname, "../../position.json");
+const destinationFile = path.join(__dirname, "../../destination.json");
+const polaireFile = path.join(__dirname, "../../polaire.json");
+const routageFile = path.join(__dirname, "../../routage.json");
+
+const FORECAST_DAYS = 3;
+const RAYON_TERRE_MN = 3440.065;
+const VITESSE_CONSTANTE_DEFAUT_ND = 5;
+const ECHANTILLONS_ROUTE = 25;
+const PAS_SIMULATION_H = 1;
+const HORIZON_SIMULATION_H = 20 * 24;
+
+// --- LECTURE DES FICHIERS DE CONFIGURATION ---
+// destination.json : waypoint d'arrivée édité à la main (jamais affiché sur la carte).
+// polaire.json : polaire du voilier (vitesse selon vent et TWA) + pénalité d'état de la mer.
+// Le courant n'est pas fourni par l'API Open-Meteo : non pris en compte pour l'instant.
+
+function lireJson(fichier) {
+  if (!fs.existsSync(fichier)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(fichier, "utf-8"));
+  } catch (e) {
+    console.warn(path.basename(fichier) + " illisible :", e.message);
+    return null;
+  }
+}
+
+function lireDestination() {
+  const d = lireJson(destinationFile);
+  if (!d || d.active !== true) return null;
+  if (typeof d.latitude !== "number" || typeof d.longitude !== "number") return null;
+  return d;
+}
+
+function lirePolaire() {
+  const p = lireJson(polaireFile);
+  if (!p || !Array.isArray(p.vents_nd) || !Array.isArray(p.twa_deg) || !Array.isArray(p.vitesses_nd)) return null;
+  if (p.vents_nd.length < 2 || p.twa_deg.length < 2) return null;
+  if (p.vitesses_nd.length !== p.vents_nd.length) return null;
+  if (!p.vitesses_nd.every(function(r) { return Array.isArray(r) && r.length === p.twa_deg.length; })) return null;
+  return p;
+}
+
+// --- GÉOMÉTRIE ---
+
+function toRad(d) { return d * Math.PI / 180; }
+function toDeg(r) { return r * 180 / Math.PI; }
+
+function distanceMn(lat1, lon1, lat2, lon2) {
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * RAYON_TERRE_MN * Math.asin(Math.sqrt(a));
+}
+
+function capDeg(lat1, lon1, lat2, lon2) {
+  const dLon = toRad(lon2 - lon1);
+  const y = Math.sin(dLon) * Math.cos(toRad(lat2));
+  const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+    Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+  return (toDeg(Math.atan2(y, x)) + 360) % 360;
+}
+
+// Écart signé a - b ramené dans ]-180, 180]
+function ecartCap(a, b) {
+  let d = (a - b) % 360;
+  if (d > 180) d -= 360;
+  if (d <= -180) d += 360;
+  return d;
+}
+
+function avancer(lat, lon, cap, distMn) {
+  const d = distMn / RAYON_TERRE_MN;
+  const lat2 = Math.asin(
+    Math.sin(toRad(lat)) * Math.cos(d) +
+    Math.cos(toRad(lat)) * Math.sin(d) * Math.cos(toRad(cap))
+  );
+  const lon2 = toRad(lon) + Math.atan2(
+    Math.sin(toRad(cap)) * Math.sin(d) * Math.cos(toRad(lat)),
+    Math.cos(d) - Math.sin(toRad(lat)) * Math.sin(lat2)
+  );
+  return { latitude: toDeg(lat2), longitude: toDeg(lon2) };
+}
+
+// Point à la fraction f de la route orthodromique entre deux positions
+function pointRoute(depart, arrivee, f) {
+  const lat1 = toRad(depart.latitude), lon1 = toRad(depart.longitude);
+  const lat2 = toRad(arrivee.latitude), lon2 = toRad(arrivee.longitude);
+  const d = 2 * Math.asin(Math.sqrt(
+    Math.sin((lat2 - lat1) / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin((lon2 - lon1) / 2) ** 2
+  ));
+  if (d === 0) return { latitude: depart.latitude, longitude: depart.longitude };
+  const A = Math.sin((1 - f) * d) / Math.sin(d);
+  const B = Math.sin(f * d) / Math.sin(d);
+  const x = A * Math.cos(lat1) * Math.cos(lon1) + B * Math.cos(lat2) * Math.cos(lon2);
+  const y = A * Math.cos(lat1) * Math.sin(lon1) + B * Math.cos(lat2) * Math.sin(lon2);
+  const z = A * Math.sin(lat1) + B * Math.sin(lat2);
+  return { latitude: toDeg(Math.atan2(z, Math.sqrt(x * x + y * y))), longitude: toDeg(Math.atan2(y, x)) };
+}
+
+// --- POLAIRE ET ÉTAT DE LA MER ---
+
+function lerp(a, b, f) { return a + (b - a) * f; }
+
+function indiceBorne(v, table) {
+  if (v <= table[0]) return 0;
+  if (v >= table[table.length - 1]) return table.length - 2;
+  for (let i = 0; i < table.length - 1; i++) {
+    if (v >= table[i] && v <= table[i + 1]) return i;
+  }
+  return table.length - 2;
+}
+
+// Interpolation bilinéaire dans la polaire (TWS en lignes, TWA en colonnes)
+function polarVitesse(polaire, tws, twa) {
+  const vi = indiceBorne(tws, polaire.vents_nd);
+  const ti = indiceBorne(twa, polaire.twa_deg);
+  const fv = (tws - polaire.vents_nd[vi]) / ((polaire.vents_nd[vi + 1] - polaire.vents_nd[vi]) || 1);
+  const ft = (twa - polaire.twa_deg[ti]) / ((polaire.twa_deg[ti + 1] - polaire.twa_deg[ti]) || 1);
+  const v00 = polaire.vitesses_nd[vi][ti];
+  const v01 = polaire.vitesses_nd[vi][ti + 1];
+  const v10 = polaire.vitesses_nd[vi + 1][ti];
+  const v11 = polaire.vitesses_nd[vi + 1][ti + 1];
+  return lerp(lerp(v00, v01, ft), lerp(v10, v11, ft), fv);
+}
+
+// Pénalité de vitesse selon l'état de la mer : plus forte au près (TWA < 90°)
+function penaliteMer(polaire, hauteurMer, twa) {
+  const conf = polaire.penaliteMer || {};
+  const coef = twa < 90
+    ? (typeof conf.auPres_par_m === "number" ? conf.auPres_par_m : 0.12)
+    : (typeof conf.autre_par_m === "number" ? conf.autre_par_m : 0.04);
+  const seuil = typeof conf.seuil_m === "number" ? conf.seuil_m : 0.5;
+  const min = typeof conf.min === "number" ? conf.min : 0.5;
+  if (hauteurMer <= seuil) return 1;
+  return Math.max(min, 1 - coef * (hauteurMer - seuil));
+}
+
+// --- PRÉVISIONS OPEN-METEO LE LONG DE LA ROUTE (un appel multi-coordonnées) ---
+
+async function getJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Erreur API (${response.status}) : ${url.slice(0, 120)}...`);
+  }
+  return response.json();
+}
+
+async function previsionsRoute(points) {
+  const lats = points.map(function(p) { return p.latitude.toFixed(4); }).join(",");
+  const lons = points.map(function(p) { return p.longitude.toFixed(4); }).join(",");
+  const common = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}`;
+  const forecast = await getJson(
+    `https://api.open-meteo.com/v1/forecast?${common}` +
+    `&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn`
+  );
+  const marine = await getJson(
+    `https://marine-api.open-meteo.com/v1/marine?${common}` +
+    `&hourly=wind_wave_height,swell_wave_height`
+  );
+  return { times: forecast.hourly.time, forecast: forecast.hourly, marine: marine.hourly };
+}
+
+// --- INTERPOLATION SPATIO-TEMPORELLE LE LONG DE LA ROUTE ---
+
+function valeurPoint(table, i, f, j, g) {
+  const a = lerp(table[i][j], table[i + 1][j], f);
+  const b = lerp(table[i][j + 1], table[i + 1][j + 1], f);
+  return lerp(a, b, g);
+}
+
+function anglePoint(table, i, f, j, g) {
+  const a = lerpAngle(table[i][j], table[i + 1][j], f);
+  const b = lerpAngle(table[i][j + 1], table[i + 1][j + 1], f);
+  return lerpAngle(a, b, g);
+}
+
+function lerpAngle(a, b, f) {
+  return (a + ecartCap(b, a) * f + 360) % 360;
+}
+
+function previsionsAuPoint(prev, nbPoints, pasMn, s, tMs) {
+  const t0 = new Date(prev.times[0] + "Z").getTime();
+  const H = prev.times.length;
+  const x = Math.min(Math.max(s / pasMn, 0), nbPoints - 1.001);
+  const i = Math.floor(x);
+  const f = x - i;
+  let j = Math.floor((tMs - t0) / 3600000);
+  let g = (tMs - t0) / 3600000 - j;
+  if (j >= H - 1) { j = H - 2; g = 1; } // au-delà de l'horizon : on fige la dernière heure
+  else if (j < 0) { j = 0; g = 0; }
+  return {
+    tws: valeurPoint(prev.forecast.wind_speed_10m, i, f, j, g),
+    wdir: anglePoint(prev.forecast.wind_direction_10m, i, f, j, g),
+    wave: valeurPoint(prev.marine.wind_wave_height, i, f, j, g),
+    swell: valeurPoint(prev.marine.swell_wave_height, i, f, j, g)
+  };
+}
+
+// --- SIMULATION DE LA ROUTE (pas d'une heure, cap recalculé à chaque pas) ---
+
+function simulerPolaire(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, polaire, rayonArriveeMn) {
+  const maintenant = Date.now();
+  const twaMin = typeof polaire.twaMinimum_deg === "number" ? polaire.twaMinimum_deg : 30;
+  const limite = maintenant + HORIZON_SIMULATION_H * 3600000;
+  let pos = { latitude: depart.latitude, longitude: depart.longitude };
+  let t = maintenant;
+  let eta = null;
+
+  while (t <= limite) {
+    const restant = distanceMn(pos.latitude, pos.longitude, arrivee.latitude, arrivee.longitude);
+    if (restant <= rayonArriveeMn) { eta = new Date(t); break; }
+    const s = distanceTotale - restant;
+    const m = previsionsAuPoint(prev, nbPoints, pasMn, s, t);
+
+    let cap = capDeg(pos.latitude, pos.longitude, arrivee.latitude, arrivee.longitude);
+    let twa = Math.abs(ecartCap(m.wdir, cap));
+    if (twa < twaMin) {
+      // Zone "dans le vent" : on navigue au plus près sur le bord le plus favorable
+      cap = m.wdir + (ecartCap(cap, m.wdir) > 0 ? twaMin : -twaMin);
+      twa = twaMin;
+    }
+
+    const vitesse = polarVitesse(polaire, m.tws, twa) *
+      penaliteMer(polaire, Math.max(m.wave, m.swell), twa);
+    pos = avancer(pos.latitude, pos.longitude, cap, vitesse * PAS_SIMULATION_H);
+    t += PAS_SIMULATION_H * 3600000;
+  }
+
+  return {
+    eta: eta,
+    duree_h: eta ? (eta.getTime() - maintenant) / 3600000 : null,
+    vitesse_moyenne_nd: eta ? distanceTotale / ((eta.getTime() - maintenant) / 3600000) : null
+  };
+}
+
+// Prévision horaire au waypoint (dernier point de la route) à l'heure la plus proche de l'ETA
+function previsionAuWaypoint(prev, nbPoints, eta) {
+  const i = nbPoints - 1;
+  const cible = eta ? eta.getTime() : Date.now();
+  let j = 0;
+  let ecartMin = Infinity;
+  for (let k = 0; k < prev.times.length; k++) {
+    const t = new Date(prev.times[k] + "Z").getTime();
+    const ecart = Math.abs(t - cible);
+    if (ecart < ecartMin) { ecartMin = ecart; j = k; }
+  }
+  return {
+    time: prev.times[j],
+    wind_speed_kn: prev.forecast.wind_speed_10m[i][j],
+    wind_direction: prev.forecast.wind_direction_10m[i][j],
+    wind_gusts_kn: prev.forecast.wind_gusts_10m[i][j],
+    wave_height_m: prev.marine.wind_wave_height[i][j],
+    swell_height_m: prev.marine.swell_wave_height[i][j]
+  };
+}
+
+function round(value, digits) {
+  if (typeof value !== "number" || Number.isNaN(value)) return null;
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+}
+
+// --- PROGRAMME PRINCIPAL ---
+
+async function calculerRoutage() {
+  const position = lireJson(positionFile);
+  if (!position || typeof position.latitude !== "number" || typeof position.longitude !== "number") {
+    console.error("Erreur : position.json ne contient pas de coordonnées valides.");
+    process.exit(1);
+  }
+
+  const destination = lireDestination();
+  if (!destination) {
+    fs.writeFileSync(routageFile, JSON.stringify({
+      updatedAt: new Date().toISOString(),
+      active: false
+    }, null, 2));
+    console.log("Aucun waypoint d'arrivée actif : routage.json marqué inactif.");
+    process.exit(0);
+  }
+
+  const depart = { latitude: position.latitude, longitude: position.longitude };
+  const arrivee = { latitude: destination.latitude, longitude: destination.longitude };
+  const rayonArriveeMn = typeof destination.rayonArrivee_mn === "number" && destination.rayonArrivee_mn > 0
+    ? destination.rayonArrivee_mn : 5;
+  const distanceTotale = distanceMn(depart.latitude, depart.longitude, arrivee.latitude, arrivee.longitude);
+  const capInitial = capDeg(depart.latitude, depart.longitude, arrivee.latitude, arrivee.longitude);
+
+  const route = [];
+  for (let k = 0; k < ECHANTILLONS_ROUTE; k++) {
+    route.push(pointRoute(depart, arrivee, k / (ECHANTILLONS_ROUTE - 1)));
+  }
+  const pasMn = distanceTotale / (ECHANTILLONS_ROUTE - 1);
+
+  let prev;
+  try {
+    prev = await previsionsRoute(route);
+  } catch (error) {
+    console.error("Impossible de récupérer les prévisions sur la route :", error.message);
+    process.exit(1);
+  }
+
+  const polaire = lirePolaire();
+  let mode, eta, duree_h, vitesse_moyenne_nd;
+  if (polaire) {
+    mode = "polaire";
+    const sim = simulerPolaire(depart, arrivee, prev, ECHANTILLONS_ROUTE, pasMn, distanceTotale, polaire, rayonArriveeMn);
+    eta = sim.eta;
+    duree_h = sim.duree_h;
+    vitesse_moyenne_nd = sim.vitesse_moyenne_nd;
+  } else {
+    // Repli : vitesse constante (destination.vitesseEstimee_nd)
+    mode = "vitesse_constante";
+    const v = typeof destination.vitesseEstimee_nd === "number" && destination.vitesseEstimee_nd > 0
+      ? destination.vitesseEstimee_nd : VITESSE_CONSTANTE_DEFAUT_ND;
+    duree_h = distanceTotale / v;
+    eta = new Date(Date.now() + duree_h * 3600000);
+    vitesse_moyenne_nd = v;
+    console.warn("polaire.json absente ou invalide : ETA à vitesse constante (" + v + " nd).");
+  }
+
+  const dernierHorizon = new Date(prev.times[prev.times.length - 1] + "Z");
+
+  const out = {
+    updatedAt: new Date().toISOString(),
+    active: true,
+    mode: mode,
+    destination: {
+      nom: typeof destination.nom === "string" ? destination.nom : null,
+      latitude: arrivee.latitude,
+      longitude: arrivee.longitude,
+      rayonArrivee_mn: rayonArriveeMn
+    },
+    depuis: { latitude: depart.latitude, longitude: depart.longitude },
+    distance_mn: round(distanceTotale, 1),
+    cap_deg: round(capInitial, 0),
+    eta: eta ? eta.toISOString() : null,
+    eta_dans_prevision: eta ? eta <= dernierHorizon : false,
+    duree_h: round(duree_h, 1),
+    vitesse_moyenne_nd: round(vitesse_moyenne_nd, 2),
+    previsionArrivee: previsionAuWaypoint(prev, ECHANTILLONS_ROUTE, eta)
+  };
+
+  fs.writeFileSync(routageFile, JSON.stringify(out, null, 2));
+  console.log(
+    `Routage [${mode}] vers ${out.destination.nom || "waypoint"} : ` +
+    `${out.distance_mn} mn, cap ${out.cap_deg}°, ` +
+    (eta ? `ETA ${out.eta} (${out.duree_h} h à ${out.vitesse_moyenne_nd} nd en moyenne)` : "ETA hors horizon de simulation")
+  );
+  process.exit(0);
+}
+
+calculerRoutage().catch(function(error) {
+  console.error("Erreur lors du calcul de routage :", error.message);
+  process.exit(1);
+});

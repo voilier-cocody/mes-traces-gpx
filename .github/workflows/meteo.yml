@@ -21,6 +21,9 @@ jobs:
       - name: Récupérer la météo
         run: node .github/scripts/meteo.js
 
+      - name: Calculer le routage vers le waypoint d'arrivée (polaire du voilier)
+        run: node .github/scripts/routage.js
+
       - name: Vérifier les dangers météo (24 h) et alerter par e-mail
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}

@@ -96,7 +96,8 @@ function htmlRoutage(routage) {
   var d = routage.destination || {};
   var html = "<h3>🎯 Waypoint d'arrivée" + (d.nom ? " : " + d.nom : "") + "</h3><ul>" +
     "<li>Distance : " + routage.distance_mn + " mn — cap " + routage.cap_deg + "°</li>" +
-    "<li>ETA (vitesse estimée " + routage.vitesse_estimee_nd + " nd) : " + heureFrIso(routage.eta) +
+    "<li>ETA (" + (typeof routage.vitesse_moyenne_nd === "number" ? routage.vitesse_moyenne_nd + " nd en moyenne, " : "") +
+    "durée " + routage.duree_h + " h) : " + heureFrIso(routage.eta) +
     (routage.eta_dans_prevision === false ? " (hors fenêtre de prévision)" : "") + "</li>";
   var p = routage.previsionArrivee;
   if (p) {
