@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-03T17:06:09.709Z",
+  "updatedAt": "2026-12-03T17:07:58.612Z",
   "active": true,
   "mode": "polaire",
   "destination": {
@@ -14,7 +14,7 @@
   },
   "distance_mn": 469.9,
   "cap_deg": 130,
-  "eta": "2026-12-09T05:06:09.701Z",
+  "eta": "2026-12-09T05:07:58.605Z",
   "eta_dans_prevision": true,
   "duree_h": 132,
   "vitesse_moyenne_nd": 3.56,
