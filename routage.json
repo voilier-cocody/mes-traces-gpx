@@ -1,4 +1,30 @@
 {
-  "updatedAt": "2026-12-03T14:44:01.536Z",
-  "active": false
+  "updatedAt": "2026-12-03T14:56:56.975Z",
+  "active": true,
+  "mode": "polaire",
+  "destination": {
+    "nom": "Bizerte",
+    "latitude": 37.27,
+    "longitude": 9.913,
+    "rayonArrivee_mn": 5
+  },
+  "depuis": {
+    "latitude": 43.40022145200273,
+    "longitude": 5.03229944569878
+  },
+  "distance_mn": 430.4,
+  "cap_deg": 147,
+  "eta": "2026-12-07T14:56:56.973Z",
+  "eta_dans_prevision": true,
+  "duree_h": 96,
+  "vitesse_moyenne_nd": 4.48,
+  "dangersRoute": [],
+  "previsionArrivee": {
+    "time": "2026-12-07T15:00",
+    "wind_speed_kn": 4,
+    "wind_direction": 29,
+    "wind_gusts_kn": 6.6,
+    "wave_height_m": 0.22,
+    "swell_height_m": 0.52
+  }
 }
