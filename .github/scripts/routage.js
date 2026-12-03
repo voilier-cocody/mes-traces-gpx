@@ -163,7 +163,40 @@ async function previsionsRoute(points) {
     `https://marine-api.open-meteo.com/v1/marine?${common}` +
     `&hourly=wind_wave_height,swell_wave_height`
   );
-  return { times: forecast.hourly.time, forecast: forecast.hourly, marine: marine.hourly };
+
+  // En multi-coordonnées, Open-Meteo renvoie un TABLEAU (un objet par point,
+  // chacun avec son propre "hourly") ; en mono-point, un objet unique.
+  // On normalise dans les deux cas en tableaux indexés par point.
+  function normaliser(reponse, variables) {
+    if (reponse && reponse.error) {
+      throw new Error("API Open-Meteo : " + (reponse.reason || "erreur inconnue"));
+    }
+    const parPoint = Array.isArray(reponse) ? reponse : [reponse];
+    if (!parPoint[0] || !parPoint[0].hourly || !Array.isArray(parPoint[0].hourly.time)) {
+      throw new Error("Réponse API Open-Meteo sans prévisions horaires (hourly)");
+    }
+    const out = { time: parPoint[0].hourly.time };
+    for (const v of variables) {
+      out[v] = parPoint.map(function(p) { return p.hourly ? p.hourly[v] : null; });
+    }
+    return out;
+  }
+
+  const f = normaliser(forecast, ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m"]);
+  const m = normaliser(marine, ["wind_wave_height", "swell_wave_height"]);
+
+  return {
+    times: f.time,
+    forecast: {
+      wind_speed_10m: f.wind_speed_10m,
+      wind_direction_10m: f.wind_direction_10m,
+      wind_gusts_10m: f.wind_gusts_10m
+    },
+    marine: {
+      wind_wave_height: m.wind_wave_height,
+      swell_wave_height: m.swell_wave_height
+    }
+  };
 }
 
 // --- INTERPOLATION SPATIO-TEMPORELLE LE LONG DE LA ROUTE ---
