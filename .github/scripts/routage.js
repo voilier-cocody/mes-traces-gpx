@@ -11,6 +11,7 @@ const RAYON_TERRE_MN = 3440.065;
 const VITESSE_CONSTANTE_DEFAUT_ND = 5;
 const ECHANTILLONS_ROUTE = 25;
 const PAS_SIMULATION_H = 1;
+const ECHANTILLON_TRAJECTOIRE_H = 3; // un point de trajectoire tous les N pas de simulation
 const HORIZON_SIMULATION_H = 20 * 24;
 
 // --- LECTURE DES FICHIERS DE CONFIGURATION ---
@@ -251,7 +252,6 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
     const restant = distanceMn(pos.latitude, pos.longitude, arrivee.latitude, arrivee.longitude);
     if (restant <= rayonArriveeMn) { eta = new Date(t); break; }
     const s = distanceTotale - restant;
-    track.push({ t: t, s: s, lat: pos.latitude, lon: pos.longitude });
     const m = previsionsAuPoint(prev, nbPoints, pasMn, s, t);
 
     let cap = capDeg(pos.latitude, pos.longitude, arrivee.latitude, arrivee.longitude);
@@ -263,6 +263,7 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
     }
 
     const vitesse = vitesseFn(m, twa);
+    track.push({ t: t, s: s, lat: pos.latitude, lon: pos.longitude, cap: cap, twa: twa, tws: m.tws, vitesse: vitesse });
     pos = avancer(pos.latitude, pos.longitude, cap, vitesse * PAS_SIMULATION_H);
     t += PAS_SIMULATION_H * 3600000;
   }
@@ -427,6 +428,21 @@ async function calculerRoutage() {
     duree_h: round(duree_h, 1),
     vitesse_moyenne_nd: round(vitesse_moyenne_nd, 2),
     dangersRoute: dangersRoute,
+    // Segments de la route simulée (tous les ECHANTILLON_TRAJECTOIRE_H pas) :
+    // permet de visualiser la trajectoire réelle (déviations au près) hors carte publique
+    trajectoire: sim.track
+      .filter(function(_, k) { return k % ECHANTILLON_TRAJECTOIRE_H === 0; })
+      .map(function(e) {
+        return {
+          heure: new Date(e.t).toISOString(),
+          latitude: round(e.lat, 4),
+          longitude: round(e.lon, 4),
+          cap_deg: round(((e.cap % 360) + 360) % 360, 0),
+          twa_deg: round(e.twa, 0),
+          vent_nd: round(e.tws, 1),
+          vitesse_nd: round(e.vitesse, 2)
+        };
+      }),
     previsionArrivee: previsionAuWaypoint(prev, ECHANTILLONS_ROUTE, eta)
   };
 
