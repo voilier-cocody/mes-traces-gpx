@@ -4,6 +4,7 @@ const path = require("path");
 const meteoFile = path.join(__dirname, "../../meteo.json");
 const positionFile = path.join(__dirname, "../../position.json");
 const alertesFile = path.join(__dirname, "../../alertes.json");
+const routageFile = path.join(__dirname, "../../routage.json");
 
 // Fenêtre de surveillance et seuils de danger
 const FENETRE_HEURES = 24;
@@ -71,6 +72,42 @@ function htmlRisques(risques) {
   }).join("");
 }
 
+// Waypoint d'arrivée (calculé par meteo.js dans routage.json). Reste privé :
+// repris uniquement dans les e-mails d'alerte, jamais affiché sur la carte.
+function lireRoutage() {
+  if (!fs.existsSync(routageFile)) return null;
+  try {
+    const r = JSON.parse(fs.readFileSync(routageFile, "utf-8"));
+    return r && r.active === true ? r : null;
+  } catch (e) {
+    console.warn("routage.json illisible, bloc routage ignoré dans l'e-mail.");
+    return null;
+  }
+}
+
+function heureFrIso(iso) {
+  return new Date(iso).toLocaleString("fr-FR", {
+    day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "UTC"
+  }) + " UTC";
+}
+
+function htmlRoutage(routage) {
+  if (!routage) return "";
+  var d = routage.destination || {};
+  var html = "<h3>🎯 Waypoint d'arrivée" + (d.nom ? " : " + d.nom : "") + "</h3><ul>" +
+    "<li>Distance : " + routage.distance_mn + " mn — cap " + routage.cap_deg + "°</li>" +
+    "<li>ETA (vitesse estimée " + routage.vitesse_estimee_nd + " nd) : " + heureFrIso(routage.eta) +
+    (routage.eta_dans_prevision === false ? " (hors fenêtre de prévision)" : "") + "</li>";
+  var p = routage.previsionArrivee;
+  if (p) {
+    html += "<li>Prévu à l'arrivée (" + heureFr(p.time) + ") : vent " + p.wind_speed_kn + " nd de " + p.wind_direction + "°";
+    if (typeof p.wind_gusts_kn === "number") html += ", rafales " + p.wind_gusts_kn + " nd";
+    if (typeof p.wave_height_m === "number") html += ", vagues " + p.wave_height_m + " m";
+    html += "</li>";
+  }
+  return html + "</ul>";
+}
+
 async function verifierAlertes() {
   const maintenant = new Date();
   const limite = new Date(maintenant.getTime() + FENETRE_HEURES * 3600 * 1000);
@@ -96,6 +133,7 @@ async function verifierAlertes() {
   }
 
   const active = risques.length > 0;
+  const routage = lireRoutage();
 
   let ancienne = { active: false };
   if (fs.existsSync(alertesFile)) {
@@ -118,6 +156,7 @@ async function verifierAlertes() {
       "<p>Au moins un seuil de danger est prévu dans les prochaines " + FENETRE_HEURES + " h " +
       "autour de la position (" + coordonnees + ") :</p>" +
       "<ul>" + htmlRisques(risques) + "</ul>" +
+      htmlRoutage(routage) +
       "<p>Données : Open-Meteo, " + (meteo.updatedAt || "") + ".</p>"
     );
   } else if (!active && ancienne.active) {
@@ -125,7 +164,8 @@ async function verifierAlertes() {
     await envoyerEmail(
       "✅ Fin d'alerte météo — position " + coordonnees,
       "<h2>✅ Fin d'alerte météo</h2><p>Plus aucun seuil de danger n'est prévu dans les prochaines " +
-      FENETRE_HEURES + " h autour de la position (" + coordonnees + ").</p>"
+      FENETRE_HEURES + " h autour de la position (" + coordonnees + ").</p>" +
+      htmlRoutage(routage)
     );
   } else if (active) {
     console.log("Alerte déjà active, pas de nouvel e-mail. Risques : " + risques.map(r => r.label).join(", "));

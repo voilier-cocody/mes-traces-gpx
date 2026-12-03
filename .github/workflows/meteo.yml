@@ -31,7 +31,7 @@ jobs:
         run: |
           git config user.name "meteo-bot"
           git config user.email "actions@github.com"
-          git add meteo.json alertes.json
+          git add meteo.json alertes.json routage.json
           git diff --cached --quiet && echo "Pas de changement" && exit 0
           git commit -m "Météo et alertes $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
           git push

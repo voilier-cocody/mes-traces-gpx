@@ -1,0 +1,9 @@
+{
+  "nom": null,
+  "latitude": null,
+  "longitude": null,
+  "rayonArrivee_mn": 5,
+  "vitesseEstimee_nd": 5,
+  "active": false,
+  "updatedAt": "2026-12-03T14:00:00Z"
+}
