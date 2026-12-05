@@ -1,30 +1,4 @@
 {
-  "updatedAt": "2026-12-03T17:07:58.612Z",
-  "active": true,
-  "mode": "polaire",
-  "destination": {
-    "nom": "Sicile",
-    "latitude": 38.147896,
-    "longitude": 12.704426,
-    "rayonArrivee_mn": 5
-  },
-  "depuis": {
-    "latitude": 43.40022145200273,
-    "longitude": 5.03229944569878
-  },
-  "distance_mn": 469.9,
-  "cap_deg": 130,
-  "eta": "2026-12-09T05:07:58.605Z",
-  "eta_dans_prevision": true,
-  "duree_h": 132,
-  "vitesse_moyenne_nd": 3.56,
-  "dangersRoute": [],
-  "previsionArrivee": {
-    "time": "2026-12-09T05:00",
-    "wind_speed_kn": 3.9,
-    "wind_direction": 160,
-    "wind_gusts_kn": 8.7,
-    "wave_height_m": 0.04,
-    "swell_height_m": 0.08
-  }
+  "updatedAt": "2026-12-05T00:56:19.632Z",
+  "active": false
 }
