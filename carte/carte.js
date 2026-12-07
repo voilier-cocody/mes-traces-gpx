@@ -853,6 +853,23 @@
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initCarteAutonome); } else { initCarteAutonome(); }
   window.addEventListener('load', initCarteAutonome);
 
+  // Activation automatique du mode écran partagé à l'arrivée sur le blog :
+  // grand écran uniquement (sinon le split reste activable à la main), et
+  // seulement si l'utilisateur ne l'a pas fermé volontairement (bouton ✕).
+  function activerSplitAutomatiquement() {
+    if (!carte || splitActif) return;
+    if (window.innerWidth < 1024) return;
+    var desactive = null;
+    try { desactive = localStorage.getItem('gpx-split-auto'); } catch (e) {}
+    if (desactive === 'non') return;
+    demarrerLectureImmersive();
+  }
+  if (document.readyState === 'complete') {
+    activerSplitAutomatiquement();
+  } else {
+    window.addEventListener('load', activerSplitAutomatiquement);
+  }
+
   // Échap quitte le mode page entière (en plein écran natif, l'OS gère Échap)
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape' && pageEntiereActif && !document.fullscreenElement) quitterPageEntiere();
@@ -1215,6 +1232,8 @@
 
       // Sortie du mode split : le bouton rouge du panneau
       panneauLecture.querySelector('.btn-split-exit').addEventListener('click', function() {
+        // L'utilisateur a quitté le split manuellement : ne plus le rouvrir automatiquement
+        try { localStorage.setItem('gpx-split-auto', 'non'); } catch (e) {}
         basculerSplit();
       });
 
