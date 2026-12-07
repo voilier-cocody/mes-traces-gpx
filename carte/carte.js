@@ -760,15 +760,17 @@
       // qu'ils soient prêts (polling toutes les 200 ms, ~10 s maximum).
       var tentatives = 0;
       function ouvrirDernierRecit() {
+        // Ouvrir l'écran partagé tout de suite (le panneau affiche
+        // "Chargement du récit..."), puis remplir quand les données sont là :
+        // évite d'afficher la page du blog en attendant
+        if (!splitActif) basculerSplit();
         if (liensArticles.length === 0 || registrePoints.length === 0) {
           tentatives++;
           if (tentatives <= 50) {
             setTimeout(ouvrirDernierRecit, 200);
             return;
           }
-          // Table injoignable : on ouvre quand même l'écran partagé
-          if (!splitActif) basculerSplit();
-          return;
+          return; // table injoignable : le panneau reste sur "Chargement..."
         }
 
         // Récit le plus récent = date de fin la plus tardive (champ fin valide)
@@ -870,10 +872,12 @@
     appliquerPageEntiere();
     demarrerLectureImmersive();
   }
-  if (document.readyState === 'complete') {
-    activerSplitAutomatiquement();
+  // Dès que la carte est initialisée (pas à window.load : la home ne doit
+  // pas rester visible pendant le chargement des images de la page)
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', activerSplitAutomatiquement);
   } else {
-    window.addEventListener('load', activerSplitAutomatiquement);
+    activerSplitAutomatiquement();
   }
 
   // Échap quitte le mode page entière (en plein écran natif, l'OS gère Échap)
