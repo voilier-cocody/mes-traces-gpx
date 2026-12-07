@@ -13,6 +13,7 @@
   var controleCalques = null;   // Panneau de calques personnalisé
   var popupLecteur = null;      // Popup lecteur d'article (unique, réutilisé)
   var splitActif = false;       // Mode écran partagé : carte à gauche, lecture à droite
+  var splitAutoActif = false;   // Vrai si le split a été ouvert automatiquement à l'arrivée
   var panneauLecture = null;    // Panneau latéral du mode split
   var pageEntiereActif = false; // Mode "page entière" : la carte couvre la fenêtre du navigateur
   var stylesConteneurSauvegardes = null; // Styles inline du conteneur avant le mode page entière
@@ -862,6 +863,11 @@
     var desactive = null;
     try { desactive = localStorage.getItem('gpx-split-auto'); } catch (e) {}
     if (desactive === 'non') return;
+    // Le panneau split est en fixed sur la fenêtre : pour qu'il apparaisse à
+    // côté de la carte (et non au-dessus du contenu du blog), la carte passe
+    // d'abord en mode page entière, comme le bouton manuel
+    splitAutoActif = true;
+    appliquerPageEntiere();
     demarrerLectureImmersive();
   }
   if (document.readyState === 'complete') {
@@ -872,7 +878,13 @@
 
   // Échap quitte le mode page entière (en plein écran natif, l'OS gère Échap)
   document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape' && pageEntiereActif && !document.fullscreenElement) quitterPageEntiere();
+    if (e.key === 'Escape' && pageEntiereActif && !document.fullscreenElement) {
+      if (splitAutoActif) {
+        splitAutoActif = false;
+        try { localStorage.setItem('gpx-split-auto', 'non'); } catch (e2) {}
+      }
+      quitterPageEntiere();
+    }
   });
   // Redimensionnement de la fenêtre en mode immersif : Leaflet doit recalculer
   window.addEventListener('resize', function() {
@@ -1235,6 +1247,11 @@
         // L'utilisateur a quitté le split manuellement : ne plus le rouvrir automatiquement
         try { localStorage.setItem('gpx-split-auto', 'non'); } catch (e) {}
         basculerSplit();
+        // En activation auto, le split s'appuie sur la page entière : on y revient aussi
+        if (splitAutoActif) {
+          splitAutoActif = false;
+          quitterPageEntiere();
+        }
       });
 
       // Le panneau est un enfant du conteneur de la carte (requis par le
