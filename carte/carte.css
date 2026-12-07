@@ -120,19 +120,35 @@
     z-index: 100002; /* au-dessus du panneau de lecture (100001) */
     touch-action: none; /* le doigt fait glisser la barre, pas la page */
   }
+  /* Barre pleine hauteur de 8 px, toujours visible (gris clair) */
   .split-separateur::before {
     content: '';
     position: absolute;
-    left: 5px;
+    left: 2px; /* (12 - 8) / 2 : barre de 8 px centrée dans la zone cliquable */
     top: 0;
     bottom: 0;
-    width: 2px;
-    background: rgba(44, 62, 80, 0.35);
+    width: 8px;
+    background: #ebebeb;
+    box-shadow: inset 1px 0 0 rgba(44, 62, 80, 0.12), inset -1px 0 0 rgba(44, 62, 80, 0.12);
+  }
+  /* Poignée centrale 96 x 4 px : repère visible et tactile de la barre */
+  .split-separateur::after {
+    content: '';
+    position: absolute;
+    left: 4px; /* (12 - 4) / 2 */
+    top: 50%;
+    transform: translateY(-50%);
+    width: 4px;
+    height: 96px;
+    border-radius: 2px;
+    background: #95a5b4;
   }
   .split-separateur:hover::before,
   .split-separateur.actif::before {
-    left: 4px;
-    width: 4px;
+    background: #e0e0e0;
+  }
+  .split-separateur:hover::after,
+  .split-separateur.actif::after {
     background: #3498db;
   }
 
