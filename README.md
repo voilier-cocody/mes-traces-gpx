@@ -1,2 +1,67 @@
 # mes-traces-gpx
-mes-traces-gpx
+
+Dépôt du blog de voyage en voilier **« Le voyage de Cocody »** (https://voilier-cocody.blogspot.com) :
+la carte interactive (Leaflet + traces GPX) affichée sur le blog, les données JSON qu'elle
+consomme, et les pipelines GitHub Actions qui les mettent à jour automatiquement.
+
+## Structure du dépôt
+
+| Élément | Rôle |
+|---|---|
+| `carte/` | Widget carte à copier dans un gadget HTML/JavaScript Blogger (voir ci-dessous) |
+| `*.gpx` (racine) | Traces GPX du voilier, une par année. La carte ne charge **que** les `.gpx` à la racine (d'où le routage en sous-dossier) |
+| `position.json` | Dernière position connue du voilier (lat/lon/date/source), mise à jour par AIS |
+| `meteo.json` | Météo courante + prévisions 7 jours (Open-Meteo), rafraîchie 4 fois/jour |
+| `alertes.json` | Dangers météo/itinéraire détectés sur 24 h (vent fort, houle, route vers la terre…) |
+| `articles.json` | Table de correspondance dates → articles du blog (titre, début, fin, URL) |
+| `destination.json` | Waypoint d'arrivée courant pour le routage (nom, lat/lon, rayon d'arrivée…) |
+| `polaire.json` | Polaire du voilier (vitesses selon TWA et force de vent) |
+| `routage.json` | Résultat du routage simulé (mis à jour, actif ou non) |
+| `routage/` | Données **privées** du routage : `routage.gpx` (trajectoire simulée) et `masque-terre.json` (grille rasterisée des terres) |
+| `theme-blogger-corrige.xml` | Thème Blogger du blog, à importer via Thème → Personnaliser → Modifier le code HTML |
+| `outils/` | Scripts manuels (migration d'articles, construction du masque de terre) |
+| `.github/workflows/`, `.github/scripts/` | Pipelines automatisées (voir ci-dessous) |
+
+## La carte (`carte/`)
+
+- `carte.js` : toute la logique (Leaflet, traces GPX, lecteur d'articles, mode écran partagé).
+- `carte.css` : styles du widget, dont la barre de redimensionnement du mode split.
+- `test-local.html` : page de test local en pleine page.
+
+**Prérequis** : charger avant `carte.js` les bibliothèques Leaflet, `leaflet-gpx` et
+`leaflet.fullscreen` (CDN ou fichiers locaux).
+
+**Variables optionnelles** définies dans le gadget avant `carte.js` :
+`myLat`, `myLng`, `myZoom`, `myLayers` (centre/zoom/calques initiaux de la carte).
+
+**Test local** : servir le dépôt par HTTP (les `fetch` ne fonctionnent pas en `file://`) :
+
+```bash
+python3 -m http.server 8000
+# puis ouvrir http://localhost:8000/carte/test-local.html
+```
+
+La page de test charge les vraies données du dépôt (JSON en `raw.githubusercontent.com`)
+et les bibliothèques Leaflet depuis un CDN : prévoir une connexion Internet.
+
+## Pipelines GitHub Actions
+
+| Workflow | Déclenchement | Écrit |
+|---|---|---|
+| `ais.yml` | toutes les 6 h + manuel | `position.json` (position AIS du voilier via VesselAPI, MMSI 227620210) |
+| `meteo.yml` | toutes les 6 h + manuel | `meteo.json` (Open-Meteo), `routage.json` + `routage/routage.gpx` (routage A* avec la polaire et le masque de terre), `alertes.json` + e-mail d'alerte (Resend) |
+
+**Secrets requis** (Settings → Secrets and variables → Actions) :
+`VESSELAPI_KEY`, `RESEND_API_KEY`, `ALERT_EMAIL`.
+
+## Outils manuels (`outils/`)
+
+- `transform_blogspot.py` : migre un article Blogspot ancien vers le format du blog
+  (`python3 outils/transform_blogspot.py article.html -o propre.html`).
+- `build_masque_raster.js` : régénère `routage/masque-terre.json` à partir du GeoJSON
+  Natural Earth 10m (`node outils/build_masque_raster.js <ne_10m_land.geojson>`).
+
+## Données privées
+
+`routage/routage.gpx` et `routage/masque-terre.json` restent dans le dépôt mais ne sont
+pas chargés par la carte publique (elle ne liste que les `.gpx` à la racine).
