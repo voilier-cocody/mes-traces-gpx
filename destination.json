@@ -5,6 +5,6 @@
   "rayonArrivee_mn": 5,
   "margeTerre_mn": 5,
   "vitesseEstimee_nd": 5,
-  "active": false,
+  "active": true,
   "updatedAt": "2026-12-03T14:00:00Z"
 }
