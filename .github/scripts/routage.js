@@ -299,7 +299,142 @@ function previsionsAuPoint(prev, nbPoints, pasMn, s, tMs) {
 // --- SIMULATION DE LA ROUTE (pas d'une heure, cap recalculé à chaque pas) ---
 // La trajectoire simulée (track) sert aussi à détecter les dangers météo sur la route.
 
-function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn, masque, margeTerreMn) {
+// Champ de vent statique (heure de départ) sur une grille couvrant la route :
+// sert au calcul du chemin optimal (Dijkstra). Un appel multi-coordonnées par lot de 100.
+async function construireChampVent(depart, arrivee) {
+  const marge = 2;
+  const latMin = Math.min(depart.latitude, arrivee.latitude) - marge;
+  const latMax = Math.max(depart.latitude, arrivee.latitude) + marge;
+  const lonMin = Math.min(depart.longitude, arrivee.longitude) - marge;
+  const lonMax = Math.max(depart.longitude, arrivee.longitude) + marge;
+  const res = 0.3; // ~18 mn
+  const nLat = Math.ceil((latMax - latMin) / res) + 1;
+  const nLon = Math.ceil((lonMax - lonMin) / res) + 1;
+  const pts = [];
+  for (let i = 0; i < nLat; i++) {
+    for (let j = 0; j < nLon; j++) {
+      pts.push([+(latMin + i * res).toFixed(4), +(lonMin + j * res).toFixed(4)]);
+    }
+  }
+  const tws = new Float64Array(pts.length).fill(8);
+  const wdir = new Float64Array(pts.length).fill(0);
+  for (let b = 0; b < pts.length; b += 100) {
+    const chunk = pts.slice(b, b + 100);
+    const url = "https://api.open-meteo.com/v1/forecast?latitude=" +
+      chunk.map(function(p) { return p[0]; }).join(",") +
+      "&longitude=" + chunk.map(function(p) { return p[1]; }).join(",") +
+      `&timezone=UTC&forecast_days=${FORECAST_DAYS}&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn`;
+    const j = await getJson(url);
+    if (j && j.error) throw new Error("API vent : " + (j.reason || "erreur"));
+    const parPoint = Array.isArray(j) ? j : [j];
+    for (let k = 0; k < chunk.length; k++) {
+      const h = parPoint[k] && parPoint[k].hourly;
+      if (h && Array.isArray(h.wind_speed_10m) && h.wind_speed_10m.length > 0) {
+        tws[b + k] = h.wind_speed_10m[0];
+        wdir[b + k] = h.wind_direction_10m[0];
+      }
+    }
+  }
+  return {
+    latMin: latMin, lonMin: lonMin, res: res, nLat: nLat, nLon: nLon, tws: tws, wdir: wdir,
+    ventEn: function(lat, lon) {
+      const i = Math.min(nLat - 1, Math.max(0, Math.round((lat - latMin) / res)));
+      const j = Math.min(nLon - 1, Math.max(0, Math.round((lon - lonMin) / res)));
+      return { tws: tws[i * nLon + j], wdir: wdir[i * nLon + j] };
+    }
+  };
+}
+
+// Chemin optimal sur la grille (Dijkstra 8 directions) : cellules terre (marge incluse)
+// interdites, coût d'un déplacement = distance / vitesse polaire au cap du déplacement.
+// Le chemin évite les obstacles de façon globale — plus de poche ni d'oscillation.
+function cheminGrille(depart, arrivee, masque, margeMn, champ, polaire, twaMin) {
+  const marge = 2;
+  const latMin = Math.min(depart.latitude, arrivee.latitude) - marge;
+  const latMax = Math.max(depart.latitude, arrivee.latitude) + marge;
+  const lonMin = Math.min(depart.longitude, arrivee.longitude) - marge;
+  const lonMax = Math.max(depart.longitude, arrivee.longitude) + marge;
+  const res = 0.15; // ~9 mn
+  const nLat = Math.ceil((latMax - latMin) / res) + 1;
+  const nLon = Math.ceil((lonMax - lonMin) / res) + 1;
+  const N = nLat * nLon;
+  const bloque = new Uint8Array(N);
+  for (let i = 0; i < nLat; i++) {
+    for (let j = 0; j < nLon; j++) {
+      if (masque.estSurTerre(latMin + i * res, lonMin + j * res, margeMn)) bloque[i * nLon + j] = 1;
+    }
+  }
+  const celluleDe = function(lat, lon) {
+    const i = Math.min(nLat - 1, Math.max(0, Math.round((lat - latMin) / res)));
+    const j = Math.min(nLon - 1, Math.max(0, Math.round((lon - lonMin) / res)));
+    return i * nLon + j;
+  };
+  let departC = celluleDe(depart.latitude, depart.longitude);
+  let arriveeC = celluleDe(arrivee.latitude, arrivee.longitude);
+  // si départ/arrivée en cellule bloquée, prendre la cellule libre la plus proche
+  const plusProcheLibre = function(c0) {
+    if (!bloque[c0]) return c0;
+    let best = -1, bestD = Infinity;
+    for (let c = 0; c < N; c++) {
+      if (bloque[c]) continue;
+      const i = Math.floor(c / nLon), j = c % nLon;
+      const d = (i - Math.floor(c0 / nLon)) ** 2 + (j - (c0 % nLon)) ** 2;
+      if (d < bestD) { bestD = d; best = c; }
+    }
+    return best;
+  };
+  departC = plusProcheLibre(departC);
+  arriveeC = plusProcheLibre(arriveeC);
+  if (departC < 0 || arriveeC < 0) return null;
+
+  const dist = new Float64Array(N).fill(Infinity);
+  const prevC = new Int32Array(N).fill(-1);
+  dist[departC] = 0;
+  const visite = new Uint8Array(N);
+  const DIRS = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  for (let iter = 0; iter < N; iter++) {
+    // plus petite distance non visitée
+    let u = -1, ud = Infinity;
+    for (let c = 0; c < N; c++) {
+      if (!visite[c] && dist[c] < ud) { ud = dist[c]; u = c; }
+    }
+    if (u < 0) break;
+    if (u === arriveeC) break;
+    visite[u] = 1;
+    const iu = Math.floor(u / nLon), ju = u % nLon;
+    const latU = latMin + iu * res, lonU = lonMin + ju * res;
+    const ventU = champ.ventEn(latU, lonU);
+    for (const [di, dj] of DIRS) {
+      const iv = iu + di, jv = ju + dj;
+      if (iv < 0 || iv >= nLat || jv < 0 || jv >= nLon) continue;
+      const v = iv * nLon + jv;
+      if (bloque[v]) continue;
+      const latV = latMin + iv * res, lonV = lonMin + jv * res;
+      const d = distanceMn(latU, lonU, latV, lonV);
+      const capM = capDeg(latU, lonU, latV, lonV);
+      const twa = Math.abs(ecartCap(ventU.wdir, capM));
+      let vitesse = twa < twaMin ? 0.3 : polarVitesse(polaire, ventU.tws, twa);
+      if (!(vitesse > 0)) vitesse = 0.3;
+      const cout = d / vitesse;
+      if (dist[u] + cout < dist[v]) {
+        dist[v] = dist[u] + cout;
+        prevC[v] = u;
+      }
+    }
+  }
+  if (dist[arriveeC] === Infinity) return null;
+  const chemin = [];
+  for (let c = arriveeC; c >= 0; c = prevC[c]) {
+    const i = Math.floor(c / nLon), j = c % nLon;
+    chemin.push({ latitude: latMin + i * res, longitude: lonMin + j * res });
+  }
+  chemin.reverse();
+  chemin[0] = { latitude: depart.latitude, longitude: depart.longitude };
+  chemin[chemin.length - 1] = { latitude: arrivee.latitude, longitude: arrivee.longitude };
+  return chemin;
+}
+
+function simulerRoute(depart, arrivee, objectifs, prev, nbPoints, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn, masque, margeTerreMn) {
   const maintenant = Date.now();
   const limite = maintenant + HORIZON_SIMULATION_H * 3600000;
   let pos = { latitude: depart.latitude, longitude: depart.longitude };
@@ -308,14 +443,20 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
   const track = [];
   let coteVeer = 0; // hystérésis : côté du dernier contournement (+1/-1), évite les aller-retour
   let engagement = null; // { cap, jusqua } : cap de contournement engagé, gardé quelques heures
+  let objIdx = 0;
 
   while (t <= limite) {
+    let pasCetHour = PAS_SIMULATION_H; // peut être réduit à 0.25 h pour se dégager d'une poche
     const restant = distanceMn(pos.latitude, pos.longitude, arrivee.latitude, arrivee.longitude);
     if (restant <= rayonArriveeMn) { eta = new Date(t); break; }
+    // objectif courant : on suit le chemin calculé (évite les obstacles globalement)
+    while (objIdx < objectifs.length - 1 &&
+           distanceMn(pos.latitude, pos.longitude, objectifs[objIdx].latitude, objectifs[objIdx].longitude) <= 5) objIdx++;
+    const obj = objectifs[objIdx];
     const s = distanceTotale - restant;
     const m = previsionsAuPoint(prev, nbPoints, pasMn, s, t);
 
-    let cap = capDeg(pos.latitude, pos.longitude, arrivee.latitude, arrivee.longitude);
+    let cap = capDeg(pos.latitude, pos.longitude, obj.latitude, obj.longitude);
     let twa = Math.abs(ecartCap(m.wdir, cap));
     if (twa < twaMin) {
       // Zone "dans le vent" : on navigue au plus près sur le bord le plus favorable
@@ -349,7 +490,7 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
             const c = cap + side * k * 15;
             const p = avancer(pos.latitude, pos.longitude, c, vitesse * PAS_SIMULATION_H);
             if (masque.estSurTerre(p.latitude, p.longitude, 0)) continue;
-            const d = distanceMn(p.latitude, p.longitude, arrivee.latitude, arrivee.longitude);
+            const d = distanceMn(p.latitude, p.longitude, obj.latitude, obj.longitude);
             if (!best || d < best.d) best = { cap: c, pos: p, d: d };
           }
         }
@@ -392,7 +533,7 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
                 const c = cap + side * k * 15;
                 const p = avancer(pos.latitude, pos.longitude, c, vitesse * PAS_SIMULATION_H);
                 if (masque.estSurTerre(p.latitude, p.longitude, 0)) continue;
-                const d = distanceMn(p.latitude, p.longitude, arrivee.latitude, arrivee.longitude);
+                const d = distanceMn(p.latitude, p.longitude, obj.latitude, obj.longitude);
                 if (!best || d < best.d) best = { cap: c, pos: p, d: d };
               }
               if (best) { choix = best; choixSide = side; break; }
@@ -404,7 +545,25 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
             coteVeer = choixSide;
             engagement = { cap: choix.cap, jusqua: t + 6 * 3600000 };
           } else {
-            nextPos = pos; // aucun passage à l'eau : on n'avance pas ce pas
+            // Aucun candidat à l'eau sur un pas d'une heure (poche étroite, ex. cap) :
+            // on retente avec des petits pas de 15 min pour se dégager.
+            let court = null;
+            for (const side of [1, -1]) {
+              for (let k = 1; k <= 12; k++) { // jusqu'à ±180° : permet de faire demi-tour pour sortir d'une poche
+                const c = cap + side * k * 15;
+                const p = avancer(pos.latitude, pos.longitude, c, vitesse * 0.25);
+                if (masque.estSurTerre(p.latitude, p.longitude, 0)) continue;
+                const d = distanceMn(p.latitude, p.longitude, obj.latitude, obj.longitude);
+                if (!court || d < court.d) court = { cap: c, pos: p, d: d };
+              }
+            }
+            if (court) {
+              cap = court.cap;
+              nextPos = court.pos;
+              pasCetHour = 0.25;
+            } else {
+              nextPos = pos; // vraiment bloqué : on n'avance pas ce pas
+            }
             engagement = null;
             coteVeer = 0;
           }
@@ -419,7 +578,7 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
 
     track.push({ t: t, s: s, lat: pos.latitude, lon: pos.longitude, cap: cap, twa: twa, tws: m.tws, vitesse: vitesse, contournement: contournement });
     pos = nextPos;
-    t += PAS_SIMULATION_H * 3600000;
+    t += pasCetHour * 3600000;
   }
 
   // Post-traitement : suppression des boucles (aller-retour) résiduelles.
@@ -456,7 +615,8 @@ function segmentRapide(a, b, nbPas, prev, nbPoints, pasMn, vitesseFn, twaMin, ma
   if (twa < twaMin) return false; // vent debout : le bateau ne peut pas tenir ce cap
   const v = vitesseFn(m, twa);
   if (!(v > 0)) return false;
-  return dist / v <= nbPas * PAS_SIMULATION_H + 1e-9;
+  const dureeH = dist / v;
+  return dureeH <= nbPas * PAS_SIMULATION_H + 1e-9 && dureeH <= 6; // raccourci plafonné à 6 h pour garder le tracé lisible
 }
 
 function optimiserTrajet(track, prev, nbPoints, pasMn, vitesseFn, twaMin, masque, margeTerreMn) {
@@ -683,7 +843,25 @@ async function calculerRoutage() {
     console.warn("routage/masque-terre.json absent : routage sans contournement d'obstacles.");
   }
 
-  const sim = simulerRoute(depart, arrivee, prev, ECHANTILLONS_ROUTE, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn, masque, margeTerreMn);
+  // Chemin optimal sur la grille (Dijkstra) quand le masque est dispo : la simulation
+  // suit ensuite ces objectifs, ce qui évite les poches et oscillations au niveau des caps
+  let objectifs = [{ latitude: arrivee.latitude, longitude: arrivee.longitude }];
+  if (masque && polaire) {
+    try {
+      const champ = await construireChampVent(depart, arrivee);
+      const chemin = cheminGrille(depart, arrivee, masque, margeTerreMn, champ, polaire, twaMin);
+      if (chemin && chemin.length > 1) {
+        objectifs = chemin;
+        console.log(`Chemin optimal calculé : ${chemin.length} waypoints.`);
+      } else {
+        console.warn("Chemin grille introuvable : repli sur la route directe.");
+      }
+    } catch (error) {
+      console.warn("Champ vent/chemin indisponible (" + error.message + ") : route directe.");
+    }
+  }
+
+  const sim = simulerRoute(depart, arrivee, objectifs, prev, ECHANTILLONS_ROUTE, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn, masque, margeTerreMn);
   const eta = sim.eta;
   const duree_h = sim.duree_h;
   const vitesse_moyenne_nd = sim.vitesse_moyenne_nd;
