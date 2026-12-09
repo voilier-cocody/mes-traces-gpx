@@ -306,6 +306,7 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
   let t = maintenant;
   let eta = null;
   const track = [];
+  let coteVeer = 0; // hystérésis : côté du dernier contournement (+1/-1), évite les aller-retour
 
   while (t <= limite) {
     const restant = distanceMn(pos.latitude, pos.longitude, arrivee.latitude, arrivee.longitude);
@@ -334,10 +335,14 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
       if (masque.estSurTerre(nextPos.latitude, nextPos.longitude, margeTerreMn) ||
           masque.estSurTerre(milieu.latitude, milieu.longitude, margeTerreMn)) {
         contournement = true;
-        let best = null;      // meilleur candidat à l'eau
-        let bestSecours = null; // à défaut : candidat le plus proche de la destination, même sur terre
-        for (let k = 1; k <= 6; k++) {
-          for (const side of [1, -1]) {
+        // On essaie d'abord du même côté que le dernier contournement (hystérésis) :
+        // évite de virer à gauche puis à droite en revenant sur ses pas.
+        const ordre = coteVeer !== 0 ? [coteVeer, -coteVeer] : [1, -1];
+        let choix = null, choixSide = 0;
+        for (const side of ordre) {
+          let best = null;        // meilleur candidat à l'eau de ce côté
+          let bestSecours = null; // à défaut : le plus proche de la destination, même sur terre
+          for (let k = 1; k <= 6; k++) {
             const c = cap + side * k * 15;
             const p = avancer(pos.latitude, pos.longitude, c, vitesse * PAS_SIMULATION_H);
             const d = distanceMn(p.latitude, p.longitude, arrivee.latitude, arrivee.longitude);
@@ -345,11 +350,16 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
             if (masque.estSurTerre(p.latitude, p.longitude, margeTerreMn)) continue;
             if (!best || d < best.d) best = { cap: c, pos: p, d: d };
           }
+          const c = best || bestSecours;
+          if (c) { choix = c; choixSide = side; break; } // on valide le premier côté viable
         }
-        const choix = best || bestSecours;
-        if (choix) { cap = choix.cap; nextPos = choix.pos; }
-        else { nextPos = pos; } // aucun candidat : on n'avance pas ce pas
+        if (choix) { cap = choix.cap; nextPos = choix.pos; coteVeer = choixSide; }
+        else { nextPos = pos; coteVeer = 0; } // aucun candidat : on n'avance pas ce pas
+      } else {
+        coteVeer = 0; // route directe de nouveau libre
       }
+    } else {
+      coteVeer = 0;
     }
 
     track.push({ t: t, s: s, lat: pos.latitude, lon: pos.longitude, cap: cap, twa: twa, tws: m.tws, vitesse: vitesse, contournement: contournement });
@@ -357,12 +367,40 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
     t += PAS_SIMULATION_H * 3600000;
   }
 
+  // Post-traitement : suppression des boucles (aller-retour) résiduelles.
+  // Si le tracé repasse à moins de rayonMn d'un point déjà visité (dans les 60
+  // derniers pas), on coupe la boucle et on recale les temps/distances.
+  const trackNet = supprimerBoucles(track, 1.5);
+  const etaNet = eta && trackNet.length > 0 ? new Date(trackNet[trackNet.length - 1].t) : eta;
+
   return {
-    eta: eta,
-    duree_h: eta ? (eta.getTime() - maintenant) / 3600000 : null,
-    vitesse_moyenne_nd: eta ? distanceTotale / ((eta.getTime() - maintenant) / 3600000) : null,
-    track: track
+    eta: etaNet,
+    duree_h: etaNet ? (etaNet.getTime() - maintenant) / 3600000 : null,
+    vitesse_moyenne_nd: etaNet ? distanceTotale / ((etaNet.getTime() - maintenant) / 3600000) : null,
+    track: trackNet,
+    bouclesSupprimees: track.length - trackNet.length
   };
+}
+
+// Supprime les boucles d'un tracé : si un point est à moins de rayonMn d'un point
+// déjà visité, tout ce qui est entre les deux est un aller-retour inutile.
+function supprimerBoucles(track, rayonMn) {
+  const res = [];
+  let decalageT = 0, decalageS = 0;
+  for (const e of track) {
+    let cut = -1;
+    const start = Math.max(0, res.length - 60);
+    for (let k = start; k < res.length; k++) {
+      if (distanceMn(res[k].lat, res[k].lon, e.lat, e.lon) <= rayonMn) { cut = k; break; }
+    }
+    if (cut >= 0) {
+      decalageT += e.t - res[cut].t;
+      decalageS += e.s - res[cut].s;
+      res.length = cut; // on enlève la boucle
+    }
+    res.push(Object.assign({}, e, { t: e.t - decalageT, s: e.s - decalageS }));
+  }
+  return res;
 }
 
 // --- DANGERS MÉTÉO SUR LA ROUTE ---
@@ -584,7 +622,8 @@ async function calculerRoutage() {
     `${out.distance_mn} mn, cap ${out.cap_deg}°, ` +
     (eta ? `ETA ${out.eta} (${out.duree_h} h à ${out.vitesse_moyenne_nd} nd en moyenne)` : "ETA hors horizon de simulation") +
     (dangersRoute.length > 0 ? ` — ${dangersRoute.length} danger(s) détecté(s) sur la route` : "") +
-    (sim.track.some(function(e) { return e.contournement; }) ? " — contournement de terre effectué" : "")
+    (sim.track.some(function(e) { return e.contournement; }) ? " — contournement de terre effectué" : "") +
+    (sim.bouclesSupprimees > 0 ? ` — ${sim.bouclesSupprimees} boucle(s) aller-retour supprimée(s)` : "")
   );
   process.exit(0);
 }
