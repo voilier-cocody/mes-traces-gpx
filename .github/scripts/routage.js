@@ -327,15 +327,12 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
     let nextPos = avancer(pos.latitude, pos.longitude, cap, vitesse * PAS_SIMULATION_H);
     let contournement = false;
 
-    // Contournement des terres : hors de la zone d'arrivée, le prochain pas doit
-    // rester à l'eau ; sinon on vire (±15°, ±30°…) vers la route la plus directe.
-    // Si la position courante est en cellule terre (départ au port), on laisse passer.
-    const zoneArrivee = Math.max(rayonArriveeMn * 2, 15);
-    // L'exemption "position sur terre" ne vaut que près du départ (port) :
-    // en pleine route, on ne traverse jamais une cellule terre.
+    // Contournement des terres : jusqu'au rayon d'arrivée, le prochain pas doit
+    // rester à l'eau (marge incluse) ; sinon on vire. Plus d'exemption de la zone
+    // d'arrivée. Seule exception : position courante sur terre près du départ (port).
     const presDuDepart = s <= 20;
     const surTerreActuelle = masque ? masque.estSurTerre(pos.latitude, pos.longitude, 0) : false;
-    if (masque && restant > zoneArrivee && !(presDuDepart && surTerreActuelle)) {
+    if (masque && restant > rayonArriveeMn && !(presDuDepart && surTerreActuelle)) {
       const milieu = avancer(pos.latitude, pos.longitude, cap, (vitesse * PAS_SIMULATION_H) / 2);
       const bloqueDur = masque.estSurTerre(nextPos.latitude, nextPos.longitude, 0) ||
                         masque.estSurTerre(milieu.latitude, milieu.longitude, 0);
