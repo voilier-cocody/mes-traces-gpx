@@ -1,51 +1,51 @@
 {
-  "updatedAt": "2026-12-09T15:09:11.599Z",
+  "updatedAt": "2026-12-09T15:11:48.966Z",
   "active": true,
   "mode": "polaire",
   "destination": {
-    "nom": "Palma",
-    "latitude": 39.523079,
-    "longitude": 2.665987,
+    "nom": "Barca",
+    "latitude": 41.115683,
+    "longitude": 1.295673,
     "rayonArrivee_mn": 5
   },
   "depuis": {
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "distance_mn": 255.9,
-  "cap_deg": 205,
-  "eta": "2026-12-11T17:09:11.596Z",
+  "distance_mn": 215.3,
+  "cap_deg": 232,
+  "eta": "2026-12-11T22:11:48.961Z",
   "eta_dans_prevision": true,
-  "duree_h": 50,
-  "vitesse_moyenne_nd": 5.12,
+  "duree_h": 55,
+  "vitesse_moyenne_nd": 3.92,
   "dangersRoute": [
     {
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 53.5,
-      "heureMax": "2026-12-10T06:09",
-      "latitude": 41.874,
-      "longitude": 4.063,
-      "distance_mn": 101
+      "max": 45.3,
+      "heureMax": "2026-12-10T06:11",
+      "latitude": 42.456,
+      "longitude": 3.197,
+      "distance_mn": 97
     },
     {
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 37.3,
-      "heureMax": "2026-12-10T02:09",
-      "latitude": 42.264,
-      "longitude": 4.306,
-      "distance_mn": 75
+      "max": 34.6,
+      "heureMax": "2026-12-10T05:11",
+      "latitude": 42.426,
+      "longitude": 3.381,
+      "distance_mn": 93
     }
   ],
   "previsionArrivee": {
-    "time": "2026-12-11T17:00",
-    "wind_speed_kn": 2.3,
-    "wind_direction": 5,
-    "wind_gusts_kn": 4.7,
-    "wave_height_m": 0.62,
-    "swell_height_m": 0.46
+    "time": "2026-12-11T22:00",
+    "wind_speed_kn": 2.9,
+    "wind_direction": 340,
+    "wind_gusts_kn": 5.4,
+    "wave_height_m": 0.2,
+    "swell_height_m": 0.16
   }
 }
