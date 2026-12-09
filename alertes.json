@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-09T07:49:55.996Z",
   "fenetreHeures": 105,
-  "active": true,
+  "active": false,
   "risques": [
     {
       "code": "rafales",
