@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="routage.js (voilier-cocody/mes-traces-gpx)" xmlns="http://www.topografix.com/GPX/1/1" xmlns:rtx="https://github.com/voilier-cocody/mes-traces-gpx/routage" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
-<metadata><name>Routage vers Barca — ETA 2026-12-12T04:38:53.856Z</name><time>2026-12-09T15:31:08.331Z</time></metadata>
-<trk><name>Routage vers Barca — ETA 2026-12-12T04:38:53.856Z</name><trkseg>
-    <trkpt lat="43.4002" lon="5.0323"><time>2026-12-09T15:31:08.319Z</time><extensions><rtx:cap>232</rtx:cap><rtx:twa>98</rtx:twa><rtx:vent_nd>14.9</rtx:vent_nd><rtx:vitesse_nd>7.36</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="41.7225" lon="3.0178"><time>2026-12-10T12:14:57.607Z</time><extensions><rtx:cap>247</rtx:cap><rtx:twa>42</rtx:twa><rtx:vent_nd>6.1</rtx:vent_nd><rtx:vitesse_nd>3.61</rtx:vitesse_nd><rtx:contournement>1</rtx:contournement></extensions></trkpt>
-    <trkpt lat="41.6732" lon="2.9011"><time>2026-12-10T15:14:57.607Z</time><extensions><rtx:cap>246</rtx:cap><rtx:twa>12</rtx:twa><rtx:vent_nd>1.9</rtx:vent_nd><rtx:vitesse_nd>0</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="41.1941" lon="1.8180"><time>2026-12-11T16:10:05.600Z</time><extensions><rtx:cap>258</rtx:cap><rtx:twa>136</rtx:twa><rtx:vent_nd>1.4</rtx:vent_nd><rtx:vitesse_nd>1.22</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="41.1755" lon="1.6927"><time>2026-12-11T20:17:26.505Z</time><extensions><rtx:cap>259</rtx:cap><rtx:twa>88</rtx:twa><rtx:vent_nd>2.1</rtx:vent_nd><rtx:vitesse_nd>1.79</rtx:vitesse_nd><rtx:contournement>1</rtx:contournement></extensions></trkpt>
-    <trkpt lat="41.1376" lon="1.5202"><time>2026-12-12T00:20:27.495Z</time><extensions><rtx:cap>244</rtx:cap><rtx:twa>83</rtx:twa><rtx:vent_nd>2.2</rtx:vent_nd><rtx:vitesse_nd>1.84</rtx:vitesse_nd><rtx:contournement>1</rtx:contournement></extensions></trkpt>
+<metadata><name>Routage vers Sicile — ETA inconnue</name><time>2026-12-09T15:57:11.795Z</time></metadata>
+<trk><name>Routage vers Sicile — ETA inconnue</name><trkseg>
+    <trkpt lat="43.4002" lon="5.0323"><time>2026-12-09T15:57:11.773Z</time><extensions><rtx:cap>131</rtx:cap><rtx:twa>165</rtx:twa><rtx:vent_nd>14.8</rtx:vent_nd><rtx:vitesse_nd>6.16</rtx:vitesse_nd></extensions></trkpt>
+    <trkpt lat="41.4855" lon="7.8529"><time>2026-12-10T20:25:30.625Z</time><extensions><rtx:cap>131</rtx:cap><rtx:twa>172</rtx:twa><rtx:vent_nd>16</rtx:vent_nd><rtx:vitesse_nd>5.84</rtx:vitesse_nd><rtx:contournement>1</rtx:contournement></extensions></trkpt>
+    <trkpt lat="40.9567" lon="8.8301"><time>2026-12-11T05:24:28.734Z</time><extensions><rtx:cap>80</rtx:cap><rtx:twa>145</rtx:twa><rtx:vent_nd>27.2</rtx:vent_nd><rtx:vitesse_nd>6.57</rtx:vitesse_nd><rtx:contournement>1</rtx:contournement></extensions></trkpt>
   </trkseg></trk>
 </gpx>

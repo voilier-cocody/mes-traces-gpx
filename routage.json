@@ -1,30 +1,41 @@
 {
-  "updatedAt": "2026-12-09T15:31:08.330Z",
+  "updatedAt": "2026-12-09T15:57:11.794Z",
   "active": true,
   "mode": "polaire",
   "destination": {
-    "nom": "Barca",
-    "latitude": 41.115683,
-    "longitude": 1.295673,
+    "nom": "Sicile",
+    "latitude": 38.006487,
+    "longitude": 12.467883,
     "rayonArrivee_mn": 5
   },
   "depuis": {
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "distance_mn": 215.3,
-  "cap_deg": 232,
-  "eta": "2026-12-12T04:38:53.856Z",
-  "eta_dans_prevision": true,
-  "duree_h": 61.1,
-  "vitesse_moyenne_nd": 3.52,
-  "dangersRoute": [],
+  "distance_mn": 468.1,
+  "cap_deg": 131,
+  "eta": null,
+  "eta_dans_prevision": false,
+  "duree_h": null,
+  "vitesse_moyenne_nd": null,
+  "dangersRoute": [
+    {
+      "code": "rafales",
+      "label": "Rafales violentes",
+      "unite": "nd",
+      "max": 44.5,
+      "heureMax": "2026-12-11T04:20",
+      "latitude": 40.937,
+      "longitude": 8.678,
+      "distance_mn": 220
+    }
+  ],
   "previsionArrivee": {
-    "time": "2026-12-12T05:00",
-    "wind_speed_kn": 3,
-    "wind_direction": 345,
-    "wind_gusts_kn": 5.8,
-    "wave_height_m": 0,
+    "time": "2026-12-09T16:00",
+    "wind_speed_kn": 5.3,
+    "wind_direction": 147,
+    "wind_gusts_kn": 9.5,
+    "wave_height_m": 0.16,
     "swell_height_m": 0.14
   }
 }
