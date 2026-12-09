@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-09T13:48:05.720Z",
-  "fenetreHeures": 91,
+  "updatedAt": "2026-12-09T13:54:49.742Z",
+  "fenetreHeures": 82,
   "active": true,
   "risques": [
     {
@@ -16,11 +16,11 @@
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 46.6,
-      "heureMax": "2026-12-11T04:48",
-      "latitude": 40.925,
-      "longitude": 8.751,
-      "distance_mn": 223
+      "max": 46.8,
+      "heureMax": "2026-12-11T04:54",
+      "latitude": 41.11,
+      "longitude": 8.982,
+      "distance_mn": 222
     }
   ],
   "position": {
