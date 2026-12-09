@@ -307,6 +307,7 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
   let eta = null;
   const track = [];
   let coteVeer = 0; // hystérésis : côté du dernier contournement (+1/-1), évite les aller-retour
+  let engagement = null; // { cap, jusqua } : cap de contournement engagé, gardé quelques heures
 
   while (t <= limite) {
     const restant = distanceMn(pos.latitude, pos.longitude, arrivee.latitude, arrivee.longitude);
@@ -330,33 +331,90 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
     // rester à l'eau ; sinon on vire (±15°, ±30°…) vers la route la plus directe.
     // Si la position courante est en cellule terre (départ au port), on laisse passer.
     const zoneArrivee = Math.max(rayonArriveeMn * 2, 15);
-    if (masque && restant > zoneArrivee && !masque.estSurTerre(pos.latitude, pos.longitude, 0)) {
+    // L'exemption "position sur terre" ne vaut que près du départ (port) :
+    // en pleine route, on ne traverse jamais une cellule terre.
+    const presDuDepart = s <= 20;
+    const surTerreActuelle = masque ? masque.estSurTerre(pos.latitude, pos.longitude, 0) : false;
+    if (masque && restant > zoneArrivee && !(presDuDepart && surTerreActuelle)) {
       const milieu = avancer(pos.latitude, pos.longitude, cap, (vitesse * PAS_SIMULATION_H) / 2);
-      if (masque.estSurTerre(nextPos.latitude, nextPos.longitude, margeTerreMn) ||
-          masque.estSurTerre(milieu.latitude, milieu.longitude, margeTerreMn)) {
+      const bloqueDur = masque.estSurTerre(nextPos.latitude, nextPos.longitude, 0) ||
+                        masque.estSurTerre(milieu.latitude, milieu.longitude, 0);
+      const bloqueMarge = !bloqueDur &&
+        (masque.estSurTerre(nextPos.latitude, nextPos.longitude, margeTerreMn) ||
+         masque.estSurTerre(milieu.latitude, milieu.longitude, margeTerreMn));
+      if (bloqueMarge) {
+        // Marge seule : on glisse le long de la côte vers la destination (greedy),
+        // sans s'engager : la marge est une préférence, pas un obstacle.
         contournement = true;
-        // On essaie d'abord du même côté que le dernier contournement (hystérésis) :
-        // évite de virer à gauche puis à droite en revenant sur ses pas.
-        const ordre = coteVeer !== 0 ? [coteVeer, -coteVeer] : [1, -1];
-        let choix = null, choixSide = 0;
-        for (const side of ordre) {
-          let best = null;        // meilleur candidat à l'eau de ce côté
-          let bestSecours = null; // à défaut : le plus proche de la destination, même sur terre
-          for (let k = 1; k <= 6; k++) {
+        let best = null;
+        for (let k = 1; k <= 6; k++) {
+          for (const side of [1, -1]) {
             const c = cap + side * k * 15;
             const p = avancer(pos.latitude, pos.longitude, c, vitesse * PAS_SIMULATION_H);
+            if (masque.estSurTerre(p.latitude, p.longitude, 0)) continue;
             const d = distanceMn(p.latitude, p.longitude, arrivee.latitude, arrivee.longitude);
-            if (!bestSecours || d < bestSecours.d) bestSecours = { cap: c, pos: p, d: d };
-            if (masque.estSurTerre(p.latitude, p.longitude, margeTerreMn)) continue;
             if (!best || d < best.d) best = { cap: c, pos: p, d: d };
           }
-          const c = best || bestSecours;
-          if (c) { choix = c; choixSide = side; break; } // on valide le premier côté viable
         }
-        if (choix) { cap = choix.cap; nextPos = choix.pos; coteVeer = choixSide; }
-        else { nextPos = pos; coteVeer = 0; } // aucun candidat : on n'avance pas ce pas
+        if (best) { cap = best.cap; nextPos = best.pos; }
+      } else if (bloqueDur) {
+        contournement = true;
+        // Engagement de contournement : tant qu'un engagement est actif et viable,
+        // on le garde (évite de re-aimaner la destination à chaque pas, ce qui
+        // provoquait des aller-retour au large des caps). Les candidats sont
+        // filtrés sur la cellule TERRE DURE (marge 0) : la marge de sécurité ne
+        // s'applique qu'au contrôle de la route directe, jamais comme blocage.
+        if (engagement && t < engagement.jusqua) {
+          const p = avancer(pos.latitude, pos.longitude, engagement.cap, vitesse * PAS_SIMULATION_H);
+          if (!masque.estSurTerre(p.latitude, p.longitude, 0)) {
+            cap = engagement.cap;
+            nextPos = p;
+          } else {
+            engagement = null; // l'engagement mène sur terre : on recalcule
+          }
+        }
+        if (!engagement) {
+          // On essaie d'abord du même côté que le dernier contournement (hystérésis)
+          const ordre = coteVeer !== 0 ? [coteVeer, -coteVeer] : [1, -1];
+          let choix = null, choixSide = 0;
+          for (const side of ordre) {
+            // d'abord un engagement franc à ±45° s'il y a de l'eau
+            const c45 = cap + side * 45;
+            const p45 = avancer(pos.latitude, pos.longitude, c45, vitesse * PAS_SIMULATION_H);
+            if (!masque.estSurTerre(p45.latitude, p45.longitude, 0)) {
+              choix = { cap: c45, pos: p45 };
+              choixSide = side;
+              break;
+            }
+          }
+          if (!choix) {
+            // repli : meilleur candidat à l'eau entre ±15° et ±90°
+            for (const side of ordre) {
+              let best = null;
+              for (let k = 1; k <= 6; k++) {
+                const c = cap + side * k * 15;
+                const p = avancer(pos.latitude, pos.longitude, c, vitesse * PAS_SIMULATION_H);
+                if (masque.estSurTerre(p.latitude, p.longitude, 0)) continue;
+                const d = distanceMn(p.latitude, p.longitude, arrivee.latitude, arrivee.longitude);
+                if (!best || d < best.d) best = { cap: c, pos: p, d: d };
+              }
+              if (best) { choix = best; choixSide = side; break; }
+            }
+          }
+          if (choix) {
+            cap = choix.cap;
+            nextPos = choix.pos;
+            coteVeer = choixSide;
+            engagement = { cap: choix.cap, jusqua: t + 6 * 3600000 };
+          } else {
+            nextPos = pos; // aucun passage à l'eau : on n'avance pas ce pas
+            engagement = null;
+            coteVeer = 0;
+          }
+        }
       } else {
-        coteVeer = 0; // route directe de nouveau libre
+        engagement = null; // route directe de nouveau libre
+        coteVeer = 0;
       }
     } else {
       coteVeer = 0;
@@ -394,8 +452,10 @@ function supprimerBoucles(track, rayonMn) {
       if (distanceMn(res[k].lat, res[k].lon, e.lat, e.lon) <= rayonMn) { cut = k; break; }
     }
     if (cut >= 0) {
-      decalageT += e.t - res[cut].t;
-      decalageS += e.s - res[cut].s;
+      // res[cut] a déjà son temps/distance recalés : le nouveau décalage cumulé
+      // vaut directement e.t - res[cut].t (et idem pour s)
+      decalageT = e.t - res[cut].t;
+      decalageS = e.s - res[cut].s;
       res.length = cut; // on enlève la boucle
     }
     res.push(Object.assign({}, e, { t: e.t - decalageT, s: e.s - decalageS }));
