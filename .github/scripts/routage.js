@@ -199,8 +199,8 @@ async function getJson(url, tentative) {
   tentative = tentative || 1;
   const response = await fetch(url);
   // Retry avec backoff sur les 429 (rate limit) et 5xx
-  if ((response.status === 429 || response.status >= 500) && tentative < 4) {
-    const attente = tentative * 5000;
+  if ((response.status === 429 || response.status >= 500) && tentative < 6) {
+    const attente = tentative * 10000;
     console.warn(`API ${response.status}, nouvelle tentative dans ${attente / 1000} s...`);
     await new Promise(function(r) { setTimeout(r, attente); });
     return getJson(url, tentative + 1);
@@ -318,8 +318,8 @@ async function construireChampVent(depart, arrivee) {
   }
   const tws = new Float64Array(pts.length).fill(8);
   const wdir = new Float64Array(pts.length).fill(0);
-  for (let b = 0; b < pts.length; b += 100) {
-    const chunk = pts.slice(b, b + 100);
+  for (let b = 0; b < pts.length; b += 400) { // gros lots pour limiter les appels (429 en CI)
+    const chunk = pts.slice(b, b + 400);
     const url = "https://api.open-meteo.com/v1/forecast?latitude=" +
       chunk.map(function(p) { return p[0]; }).join(",") +
       "&longitude=" + chunk.map(function(p) { return p[1]; }).join(",") +
@@ -843,21 +843,47 @@ async function calculerRoutage() {
     console.warn("routage/masque-terre.json absent : routage sans contournement d'obstacles.");
   }
 
+  // Champ de vent de repli : échantillonné sur la ligne directe (prévisions déjà
+  // récupérées), heure de départ — utilisé si le champ 2D échoue (429 en CI) pour
+  // que le Dijkstra (et donc l'évitement de terre) tourne quand même.
+  function champVentRepli() {
+    const t0 = new Date(prev.times[0] + "Z").getTime();
+    const pts = [];
+    for (let i = 0; i < ECHANTILLONS_ROUTE; i++) {
+      const f = i / (ECHANTILLONS_ROUTE - 1);
+      const p = pointRoute(depart, arrivee, f);
+      const m = previsionsAuPoint(prev, ECHANTILLONS_ROUTE, pasMn, i * pasMn, t0);
+      pts.push({ lat: p.latitude, lon: p.longitude, tws: m.tws, wdir: m.wdir });
+    }
+    return {
+      ventEn: function(lat, lon) {
+        let best = pts[0], bd = Infinity;
+        for (const p of pts) {
+          const d = (p.lat - lat) ** 2 + (p.lon - lon) ** 2;
+          if (d < bd) { bd = d; best = p; }
+        }
+        return { tws: best.tws, wdir: best.wdir };
+      }
+    };
+  }
+
   // Chemin optimal sur la grille (Dijkstra) quand le masque est dispo : la simulation
   // suit ensuite ces objectifs, ce qui évite les poches et oscillations au niveau des caps
   let objectifs = [{ latitude: arrivee.latitude, longitude: arrivee.longitude }];
   if (masque && polaire) {
+    let champ = null;
     try {
-      const champ = await construireChampVent(depart, arrivee);
-      const chemin = cheminGrille(depart, arrivee, masque, margeTerreMn, champ, polaire, twaMin);
-      if (chemin && chemin.length > 1) {
-        objectifs = chemin;
-        console.log(`Chemin optimal calculé : ${chemin.length} waypoints.`);
-      } else {
-        console.warn("Chemin grille introuvable : repli sur la route directe.");
-      }
+      champ = await construireChampVent(depart, arrivee);
     } catch (error) {
-      console.warn("Champ vent/chemin indisponible (" + error.message + ") : route directe.");
+      console.warn("Champ vent 2D indisponible (" + error.message + ") : repli sur le vent de la ligne directe.");
+      champ = champVentRepli();
+    }
+    const chemin = cheminGrille(depart, arrivee, masque, margeTerreMn, champ, polaire, twaMin);
+    if (chemin && chemin.length > 1) {
+      objectifs = chemin;
+      console.log(`Chemin optimal calculé : ${chemin.length} waypoints.`);
+    } else {
+      console.warn("Chemin grille introuvable : repli sur la route directe.");
     }
   }
 
