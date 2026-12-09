@@ -15,6 +15,8 @@ const masqueFile = path.join(__dirname, "../../routage/masque-terre.json");
 const FORECAST_DAYS = 7; // maximum de l'API marine Open-Meteo
 const RAYON_TERRE_MN = 3440.065;
 const VITESSE_CONSTANTE_DEFAUT_ND = 5;
+const SEUIL_MOTEUR_ND = 3;   // sous 3 nd à la voile, on met le moteur
+const VITESSE_MOTEUR_ND = 5; // le moteur fait 5 nd
 const ECHANTILLONS_ROUTE = 25;
 const PAS_SIMULATION_H = 1;
 const ECHANTILLON_TRAJECTOIRE_H = 3; // un point de trajectoire tous les N pas de simulation
@@ -299,6 +301,12 @@ function previsionsAuPoint(prev, nbPoints, pasMn, s, tMs) {
 // --- SIMULATION DE LA ROUTE (pas d'une heure, cap recalculé à chaque pas) ---
 // La trajectoire simulée (track) sert aussi à détecter les dangers météo sur la route.
 
+// Vitesse retenue : à la voile selon la polaire, mais sous SEUIL_MOTEUR_ND on met le moteur
+function vitesseAvecMoteur(polaire, tws, twa) {
+  const v = polarVitesse(polaire, tws, twa);
+  return v < SEUIL_MOTEUR_ND ? VITESSE_MOTEUR_ND : v;
+}
+
 // Champ de vent statique (heure de départ) sur une grille couvrant la route :
 // sert au calcul du chemin optimal (Dijkstra). Un appel multi-coordonnées par lot de 100.
 async function construireChampVent(depart, arrivee) {
@@ -413,8 +421,9 @@ function cheminGrille(depart, arrivee, masque, margeMn, champ, polaire, twaMin) 
       const d = distanceMn(latU, lonU, latV, lonV);
       const capM = capDeg(latU, lonU, latV, lonV);
       const twa = Math.abs(ecartCap(ventU.wdir, capM));
-      let vitesse = twa < twaMin ? 0.3 : polarVitesse(polaire, ventU.tws, twa);
-      if (!(vitesse > 0)) vitesse = 0.3;
+      // vent debout : on moteur (5 nd) plutôt qu'un coût infini
+      let vitesse = twa < twaMin ? VITESSE_MOTEUR_ND : vitesseAvecMoteur(polaire, ventU.tws, twa);
+      if (!(vitesse > 0)) vitesse = VITESSE_MOTEUR_ND;
       const cout = d / vitesse;
       if (dist[u] + cout < dist[v]) {
         dist[v] = dist[u] + cout;
@@ -820,8 +829,9 @@ async function calculerRoutage() {
   if (polaire) {
     mode = "polaire";
     vitesseFn = function(m, twa) {
-      return polarVitesse(polaire, m.tws, twa) *
+      const v = polarVitesse(polaire, m.tws, twa) *
         penaliteMer(polaire, Math.max(m.wave, m.swell), twa);
+      return v < SEUIL_MOTEUR_ND ? VITESSE_MOTEUR_ND : v;
     };
   } else {
     // Repli : vitesse constante (destination.vitesseEstimee_nd)
