@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T13:54:49.708Z",
+  "updatedAt": "2026-12-09T13:58:06.047Z",
   "active": true,
   "mode": "polaire",
   "destination": {
@@ -14,7 +14,7 @@
   },
   "distance_mn": 469.9,
   "cap_deg": 130,
-  "eta": "2026-12-12T23:54:49.703Z",
+  "eta": "2026-12-12T23:58:06.040Z",
   "eta_dans_prevision": true,
   "duree_h": 82,
   "vitesse_moyenne_nd": 5.73,
@@ -23,9 +23,9 @@
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 46.8,
-      "heureMax": "2026-12-11T04:54",
-      "latitude": 41.11,
+      "max": 46.9,
+      "heureMax": "2026-12-11T04:58",
+      "latitude": 41.111,
       "longitude": 8.982,
       "distance_mn": 222
     }
