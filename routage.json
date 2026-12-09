@@ -1,41 +1,51 @@
 {
-  "updatedAt": "2026-12-09T16:21:03.213Z",
+  "updatedAt": "2026-12-09T16:40:45.417Z",
   "active": true,
   "mode": "polaire",
   "destination": {
-    "nom": "Sicile",
-    "latitude": 38.006487,
-    "longitude": 12.467883,
+    "nom": "Valencia",
+    "latitude": 39.47359,
+    "longitude": -0.205787,
     "rayonArrivee_mn": 5
   },
   "depuis": {
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "distance_mn": 468.1,
-  "cap_deg": 131,
-  "eta": "2026-12-15T08:46:11.889Z",
+  "distance_mn": 333.3,
+  "cap_deg": 227,
+  "eta": "2026-12-13T19:09:36.647Z",
   "eta_dans_prevision": true,
-  "duree_h": 136.4,
-  "vitesse_moyenne_nd": 3.43,
+  "duree_h": 98.5,
+  "vitesse_moyenne_nd": 3.38,
   "dangersRoute": [
+    {
+      "code": "vent_fort",
+      "label": "Vent fort",
+      "unite": "nd",
+      "max": 35.8,
+      "heureMax": "2026-12-10T05:31",
+      "latitude": 42.129,
+      "longitude": 3.95,
+      "distance_mn": 90
+    },
     {
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 43.3,
-      "heureMax": "2026-12-11T03:43",
-      "latitude": 40.393,
-      "longitude": 7.644,
-      "distance_mn": 216
+      "max": 46.7,
+      "heureMax": "2026-12-10T05:31",
+      "latitude": 42.129,
+      "longitude": 3.95,
+      "distance_mn": 90
     }
   ],
   "previsionArrivee": {
-    "time": "2026-12-15T09:00",
-    "wind_speed_kn": 5,
-    "wind_direction": 349,
-    "wind_gusts_kn": 9.1,
-    "wave_height_m": 0.58,
-    "swell_height_m": 1.48
+    "time": "2026-12-13T19:00",
+    "wind_speed_kn": 2.7,
+    "wind_direction": 184,
+    "wind_gusts_kn": 4.3,
+    "wave_height_m": 0,
+    "swell_height_m": 0.2
   }
 }
