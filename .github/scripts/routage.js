@@ -22,7 +22,7 @@ const HORIZON_SIMULATION_H = 20 * 24;
 // Masque de terre rasterisé (routage/masque-terre.json, construit hors ligne à
 // partir de Natural Earth 10m par outils/build_masque_raster.js) : lecture O(1)
 // par cellule, aucun appel API ni géométrie en CI.
-const MARGE_TERRE_DEFAUT_MN = 5; // marge de sécurité autour des côtes, en milles nautiques
+const MARGE_TERRE_DEFAUT_MN = 1; // marge de sécurité autour des côtes, en milles nautiques
 
 // --- LECTURE DES FICHIERS DE CONFIGURATION ---
 // destination.json : waypoint d'arrivée édité à la main (jamais affiché sur la carte).
@@ -379,7 +379,7 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
           let choix = null, choixSide = 0;
           for (const side of ordre) {
             // d'abord un engagement franc à ±45° s'il y a de l'eau
-            const c45 = cap + side * 45;
+            const c45 = cap + side * 60;
             const p45 = avancer(pos.latitude, pos.longitude, c45, vitesse * PAS_SIMULATION_H);
             if (!masque.estSurTerre(p45.latitude, p45.longitude, 0)) {
               choix = { cap: c45, pos: p45 };
