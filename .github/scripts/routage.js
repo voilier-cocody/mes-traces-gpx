@@ -426,15 +426,67 @@ function simulerRoute(depart, arrivee, prev, nbPoints, pasMn, distanceTotale, vi
   // Si le tracé repasse à moins de rayonMn d'un point déjà visité (dans les 60
   // derniers pas), on coupe la boucle et on recale les temps/distances.
   const trackNet = supprimerBoucles(track, 1.5);
-  const etaNet = eta && trackNet.length > 0 ? new Date(trackNet[trackNet.length - 1].t) : eta;
+  const trackOpt = optimiserTrajet(trackNet, prev, nbPoints, pasMn, vitesseFn, twaMin, masque, margeTerreMn);
+  const etaNet = eta && trackOpt.length > 0 ? new Date(trackOpt[trackOpt.length - 1].t) : eta;
 
   return {
     eta: etaNet,
     duree_h: etaNet ? (etaNet.getTime() - maintenant) / 3600000 : null,
     vitesse_moyenne_nd: etaNet ? distanceTotale / ((etaNet.getTime() - maintenant) / 3600000) : null,
-    track: trackNet,
-    bouclesSupprimees: track.length - trackNet.length
+    track: trackOpt,
+    bouclesSupprimees: track.length - trackNet.length,
+    raccourcis: trackNet.length - trackOpt.length
   };
+}
+
+// --- OPTIMISATION DU TRACÉ : raccourcis en ligne droite ---
+// Pour chaque point, on cherche le point le plus lointain joignable directement :
+// le segment ne doit pas toucher la terre (marge incluse, échantillonné tous les
+// 2 mn) et ne doit pas être plus lent que le détour actuel (temps estimé via la
+// polaire au cap du segment ; un segment vent debout est rejeté car non navigable).
+function segmentRapide(a, b, nbPas, prev, nbPoints, pasMn, vitesseFn, twaMin, masque, margeTerreMn) {
+  const capAB = capDeg(a.lat, a.lon, b.lat, b.lon);
+  const dist = distanceMn(a.lat, a.lon, b.lat, b.lon);
+  for (let d = 0; d <= dist; d += 2) {
+    const p = avancer(a.lat, a.lon, capAB, d);
+    if (masque.estSurTerre(p.latitude, p.longitude, margeTerreMn)) return false;
+  }
+  const m = previsionsAuPoint(prev, nbPoints, pasMn, (a.s + b.s) / 2, (a.t + b.t) / 2);
+  const twa = Math.abs(ecartCap(m.wdir, capAB));
+  if (twa < twaMin) return false; // vent debout : le bateau ne peut pas tenir ce cap
+  const v = vitesseFn(m, twa);
+  if (!(v > 0)) return false;
+  return dist / v <= nbPas * PAS_SIMULATION_H + 1e-9;
+}
+
+function optimiserTrajet(track, prev, nbPoints, pasMn, vitesseFn, twaMin, masque, margeTerreMn) {
+  if (!masque || track.length < 3) return track;
+  const out = [track[0]];
+  let i = 0;
+  while (i < track.length - 1) {
+    let j = i + 1;
+    for (let k = track.length - 1; k > i + 1; k--) {
+      if (segmentRapide(track[i], track[k], k - i, prev, nbPoints, pasMn, vitesseFn, twaMin, masque, margeTerreMn)) { j = k; break; }
+    }
+    const a = track[i], b = track[j];
+    const capAB = capDeg(a.lat, a.lon, b.lat, b.lon);
+    const dist = distanceMn(a.lat, a.lon, b.lat, b.lon);
+    const m = previsionsAuPoint(prev, nbPoints, pasMn, (a.s + b.s) / 2, (a.t + b.t) / 2);
+    const twa = Math.abs(ecartCap(m.wdir, capAB));
+    const v = twa < twaMin ? 0 : vitesseFn(m, twa);
+    const dureeH = v > 0 ? dist / v : (j - i) * PAS_SIMULATION_H;
+    const dernier = out[out.length - 1];
+    out.push(Object.assign({}, b, {
+      t: dernier.t + dureeH * 3600000,
+      s: dernier.s + dist,
+      cap: ((capAB % 360) + 360) % 360,
+      twa: twa,
+      tws: m.tws,
+      vitesse: round(v, 2)
+    }));
+    i = j;
+  }
+  return out;
 }
 
 // Supprime les boucles d'un tracé : si un point est à moins de rayonMn d'un point
@@ -680,7 +732,8 @@ async function calculerRoutage() {
     (eta ? `ETA ${out.eta} (${out.duree_h} h à ${out.vitesse_moyenne_nd} nd en moyenne)` : "ETA hors horizon de simulation") +
     (dangersRoute.length > 0 ? ` — ${dangersRoute.length} danger(s) détecté(s) sur la route` : "") +
     (sim.track.some(function(e) { return e.contournement; }) ? " — contournement de terre effectué" : "") +
-    (sim.bouclesSupprimees > 0 ? ` — ${sim.bouclesSupprimees} boucle(s) aller-retour supprimée(s)` : "")
+    (sim.bouclesSupprimees > 0 ? ` — ${sim.bouclesSupprimees} boucle(s) supprimée(s)` : "") +
+    (sim.raccourcis > 0 ? ` — ${sim.raccourcis} segment(s) raccourci(s)` : "")
   );
   process.exit(0);
 }
