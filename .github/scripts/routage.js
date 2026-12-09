@@ -639,10 +639,9 @@ function optimiserTrajet(track, prev, nbPoints, pasMn, vitesseFn, twaMin, masque
     out.push(Object.assign({}, b, {
       t: dernier.t + dureeH * 3600000,
       s: dernier.s + dist,
-      cap: ((capAB % 360) + 360) % 360,
-      twa: twa,
-      tws: m.tws,
-      vitesse: round(v, 2)
+      cap: ((capAB % 360) + 360) % 360
+      // on garde twa/tws/vitesse du point simulé (b) : le bateau avance en
+      // empannant même si le segment direct est vent debout — pas de vitesse 0 fictive
     }));
     i = j;
   }
