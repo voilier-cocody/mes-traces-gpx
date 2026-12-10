@@ -25,6 +25,7 @@ const HORIZON_SIMULATION_H = 20 * 24;
 // partir de Natural Earth 10m par outils/build_masque_raster.js) : lecture O(1)
 // par cellule, aucun appel API ni géométrie en CI.
 const MARGE_TERRE_DEFAUT_MN = 1; // marge de sécurité autour des côtes, en milles nautiques
+const OPTIMISATION_TRACE = true; // false = pas de raccourcis en ligne droite, tracé brut (tests)
 
 // --- LECTURE DES FICHIERS DE CONFIGURATION ---
 // destination.json : waypoint d'arrivée édité à la main (jamais affiché sur la carte).
@@ -594,7 +595,9 @@ function simulerRoute(depart, arrivee, objectifs, prev, nbPoints, pasMn, distanc
   // Si le tracé repasse à moins de rayonMn d'un point déjà visité (dans les 60
   // derniers pas), on coupe la boucle et on recale les temps/distances.
   const trackNet = supprimerBoucles(track, 1.5);
-  const trackOpt = optimiserTrajet(trackNet, prev, nbPoints, pasMn, vitesseFn, twaMin, masque, margeTerreMn);
+  const trackOpt = OPTIMISATION_TRACE
+    ? optimiserTrajet(trackNet, prev, nbPoints, pasMn, vitesseFn, twaMin, masque, margeTerreMn)
+    : trackNet;
   const etaNet = eta && trackOpt.length > 0 ? new Date(trackOpt[trackOpt.length - 1].t) : eta;
 
   return {
@@ -603,7 +606,7 @@ function simulerRoute(depart, arrivee, objectifs, prev, nbPoints, pasMn, distanc
     vitesse_moyenne_nd: etaNet ? distanceTotale / ((etaNet.getTime() - maintenant) / 3600000) : null,
     track: trackOpt,
     bouclesSupprimees: track.length - trackNet.length,
-    raccourcis: trackNet.length - trackOpt.length
+    raccourcis: OPTIMISATION_TRACE ? trackNet.length - trackOpt.length : 0
   };
 }
 
