@@ -26,12 +26,6 @@ jobs:
       - name: Calculer le routage vers le waypoint d'arrivée (polaire du voilier)
         run: node .github/scripts/routage.js
 
-      - name: Vérifier les dangers météo (24 h) et alerter par e-mail
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
-        run: node .github/scripts/alertes.js
-
       - name: Commit si changement
         run: |
           git config user.name "meteo-bot"
@@ -41,3 +35,17 @@ jobs:
           git commit -m "Météo et alertes $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
           git remote set-url origin "https://voilier-cocody:${{ secrets.MAIN_PUSH_PAT }}@github.com/voilier-cocody/mes-traces-gpx.git"
           git push
+
+      - name: Installer Chromium (capture d'écran de la carte)
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Capture d'écran de la carte de routage
+        run: node .github/scripts/capture_carte.js
+
+      - name: Vérifier les dangers météo (24 h) et alerter par e-mail (avec capture de la carte)
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+        run: node .github/scripts/alertes.js
