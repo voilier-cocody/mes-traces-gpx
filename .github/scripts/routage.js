@@ -475,7 +475,10 @@ function simulerRoute(depart, arrivee, objectifs, prev, nbPoints, pasMn, distanc
     // Au moteur le cap ne dépend pas du vent : on vise directement l'objectif
     // (le contournement de terre est géré plus bas). À la voile, si vent debout,
     // on navigue au plus près sur le bord le plus favorable.
-    const auMoteur = vitesseVoileFn(m, twa) < SEUIL_MOTEUR_ND;
+    // Le test "au moteur" se fait au meilleur angle tenable (twaMin), pas au cap
+    // direct : sinon un fort vent debout (vitesse polaire ~0 au cap direct)
+    // ferait croire à un moteur et le bateau foncerait vent debout à 5 nd.
+    const auMoteur = vitesseVoileFn(m, Math.max(twa, twaMin)) < SEUIL_MOTEUR_ND;
     if (!auMoteur && twa < twaMin) {
       cap = m.wdir + (ecartCap(cap, m.wdir) > 0 ? twaMin : -twaMin);
       twa = twaMin;
