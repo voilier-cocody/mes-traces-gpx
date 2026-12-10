@@ -444,7 +444,7 @@ function cheminGrille(depart, arrivee, masque, margeMn, champ, polaire, twaMin) 
   return chemin;
 }
 
-function simulerRoute(depart, arrivee, objectifs, prev, nbPoints, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn, masque, margeTerreMn) {
+function simulerRoute(depart, arrivee, objectifs, prev, nbPoints, pasMn, distanceTotale, vitesseFn, vitesseVoileFn, twaMin, rayonArriveeMn, masque, margeTerreMn) {
   const maintenant = Date.now();
   const limite = maintenant + HORIZON_SIMULATION_H * 3600000;
   let pos = { latitude: depart.latitude, longitude: depart.longitude };
@@ -468,8 +468,11 @@ function simulerRoute(depart, arrivee, objectifs, prev, nbPoints, pasMn, distanc
 
     let cap = capDeg(pos.latitude, pos.longitude, obj.latitude, obj.longitude);
     let twa = Math.abs(ecartCap(m.wdir, cap));
-    if (twa < twaMin) {
-      // Zone "dans le vent" : on navigue au plus près sur le bord le plus favorable
+    // Au moteur le cap ne dépend pas du vent : on vise directement l'objectif
+    // (le contournement de terre est géré plus bas). À la voile, si vent debout,
+    // on navigue au plus près sur le bord le plus favorable.
+    const auMoteur = vitesseVoileFn(m, twa) < SEUIL_MOTEUR_ND;
+    if (!auMoteur && twa < twaMin) {
       cap = m.wdir + (ecartCap(cap, m.wdir) > 0 ? twaMin : -twaMin);
       twa = twaMin;
     }
@@ -828,12 +831,15 @@ async function calculerRoutage() {
   const polaire = lirePolaire();
   const tHorizonMs = new Date(prev.times[prev.times.length - 1] + "Z").getTime();
   const twaMin = polaire && typeof polaire.twaMinimum_deg === "number" ? polaire.twaMinimum_deg : 30;
-  let mode, vitesseFn;
+  let mode, vitesseFn, vitesseVoileFn;
   if (polaire) {
     mode = "polaire";
-    vitesseFn = function(m, twa) {
-      const v = polarVitesse(polaire, m.tws, twa) *
+    vitesseVoileFn = function(m, twa) {
+      return polarVitesse(polaire, m.tws, twa) *
         penaliteMer(polaire, Math.max(m.wave, m.swell), twa);
+    };
+    vitesseFn = function(m, twa) {
+      const v = vitesseVoileFn(m, twa);
       return v < SEUIL_MOTEUR_ND ? VITESSE_MOTEUR_ND : v;
     };
   } else {
@@ -842,6 +848,7 @@ async function calculerRoutage() {
     const v = typeof destination.vitesseEstimee_nd === "number" && destination.vitesseEstimee_nd > 0
       ? destination.vitesseEstimee_nd : VITESSE_CONSTANTE_DEFAUT_ND;
     vitesseFn = function() { return v; };
+    vitesseVoileFn = function() { return v; };
     console.warn("polaire.json absente ou invalide : ETA à vitesse constante (" + v + " nd).");
   }
 
@@ -899,7 +906,7 @@ async function calculerRoutage() {
     }
   }
 
-  const sim = simulerRoute(depart, arrivee, objectifs, prev, ECHANTILLONS_ROUTE, pasMn, distanceTotale, vitesseFn, twaMin, rayonArriveeMn, masque, margeTerreMn);
+  const sim = simulerRoute(depart, arrivee, objectifs, prev, ECHANTILLONS_ROUTE, pasMn, distanceTotale, vitesseFn, vitesseVoileFn, twaMin, rayonArriveeMn, masque, margeTerreMn);
   const eta = sim.eta;
   const duree_h = sim.duree_h;
   const vitesse_moyenne_nd = sim.vitesse_moyenne_nd;
