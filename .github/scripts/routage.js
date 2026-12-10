@@ -19,7 +19,7 @@ const SEUIL_MOTEUR_ND = 3;   // sous 3 nd à la voile, on met le moteur
 const VITESSE_MOTEUR_ND = 5; // le moteur fait 5 nd
 const ECHANTILLONS_ROUTE = 25;
 const PAS_SIMULATION_H = 1;
-const ECHANTILLON_TRAJECTOIRE_H = 3; // un point de trajectoire tous les N pas de simulation
+const ECHANTILLON_TRAJECTOIRE_H = 1; // un point de trajectoire tous les N pas de simulation (pas = 1 h)
 const HORIZON_SIMULATION_H = 20 * 24;
 // Masque de terre rasterisé (routage/masque-terre.json, construit hors ligne à
 // partir de Natural Earth 10m par outils/build_masque_raster.js) : lecture O(1)
