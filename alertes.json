@@ -1,14 +1,14 @@
 {
-  "updatedAt": "2026-12-10T16:07:29.876Z",
-  "fenetreHeures": 39,
+  "updatedAt": "2026-12-10T16:27:55.148Z",
+  "fenetreHeures": 34,
   "active": true,
   "risques": [
     {
       "code": "rafales",
       "label": "Rafales violentes",
-      "max": 33,
+      "max": 37.7,
       "unite": "nd",
-      "heureMax": "2026-12-12T02:00"
+      "heureMax": "2026-12-12T00:00"
     }
   ],
   "dangersRoute": [
@@ -16,41 +16,41 @@
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 52.2,
-      "heureMax": "2026-12-11T08:07",
-      "latitude": 41.969,
-      "longitude": 6.212,
-      "distance_mn": 91
-    },
-    {
-      "code": "vent_fort",
-      "label": "Vent fort",
-      "unite": "nd",
-      "max": 39.6,
-      "heureMax": "2026-12-11T08:07",
-      "latitude": 41.969,
-      "longitude": 6.212,
-      "distance_mn": 91
+      "max": 45.6,
+      "heureMax": "2026-12-11T07:27",
+      "latitude": 42.071,
+      "longitude": 6.232,
+      "distance_mn": 75
     },
     {
       "code": "vagues",
       "label": "Mer très forte",
       "unite": "m",
-      "max": 3.8,
-      "heureMax": "2026-12-11T17:07",
-      "latitude": 41.699,
-      "longitude": 7.316,
-      "distance_mn": 142
+      "max": 3,
+      "heureMax": "2026-12-11T09:27",
+      "latitude": 41.972,
+      "longitude": 6.463,
+      "distance_mn": 86
+    },
+    {
+      "code": "vent_fort",
+      "label": "Vent fort",
+      "unite": "nd",
+      "max": 34.3,
+      "heureMax": "2026-12-11T06:27",
+      "latitude": 42.158,
+      "longitude": 6.145,
+      "distance_mn": 71
     },
     {
       "code": "houle",
       "label": "Forte houle",
       "unite": "m",
-      "max": 3.3,
-      "heureMax": "2026-12-12T00:07",
-      "latitude": 41.483,
-      "longitude": 8.177,
-      "distance_mn": 181
+      "max": 2.8,
+      "heureMax": "2026-12-11T20:27",
+      "latitude": 41.831,
+      "longitude": 7.968,
+      "distance_mn": 153
     }
   ],
   "position": {
