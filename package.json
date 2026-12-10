@@ -1,0 +1,8 @@
+{
+  "name": "mes-traces-gpx",
+  "private": true,
+  "description": "Blog de voyage en voilier — scripts CI (météo, routage, alertes)",
+  "dependencies": {
+    "playwright": "^1.49.1"
+  }
+}

@@ -33,7 +33,7 @@ function heureFr(isoUtc) {
   }) + " UTC";
 }
 
-async function envoyerEmail(sujet, html) {
+async function envoyerEmail(sujet, html, pieceJointe) {
   const key = process.env.RESEND_API_KEY;
   const to = process.env.ALERT_EMAIL;
   if (!key || !to) {
@@ -41,18 +41,26 @@ async function envoyerEmail(sujet, html) {
     return false;
   }
   try {
+    const payload = {
+      from: "Alerte météo <onboarding@resend.dev>",
+      to: [to],
+      subject: sujet,
+      html: html
+    };
+    if (pieceJointe && fs.existsSync(pieceJointe)) {
+      payload.attachments = [{
+        filename: "carte-routage.png",
+        content: fs.readFileSync(pieceJointe).toString("base64")
+      }];
+      console.log("Pièce jointe : " + pieceJointe + " (" + fs.statSync(pieceJointe).size + " o)");
+    }
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
         "Authorization": "Bearer " + key,
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({
-        from: "Alerte météo <onboarding@resend.dev>",
-        to: [to],
-        subject: sujet,
-        html: html
-      })
+      body: JSON.stringify(payload)
     });
     if (!response.ok) {
       throw new Error("Erreur API Resend: " + response.status + " " + (await response.text()));
@@ -200,7 +208,7 @@ async function verifierAlertes() {
     html += htmlDangersRoute(dangersRoute) +
       htmlRoutage(routage) +
       "<p>Données : Open-Meteo, " + (meteo.updatedAt || "") + ".</p>";
-    await envoyerEmail(sujet, html);
+    await envoyerEmail(sujet, html, path.join(__dirname, "../../capture-carte.png"));
   } else if (!active && ancienne.active) {
     console.log("Fin d'alerte : plus de danger prévu dans les " + Math.round(fenetreHeures) + " h.");
     await envoyerEmail(
