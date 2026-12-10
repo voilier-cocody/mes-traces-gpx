@@ -695,10 +695,10 @@ function supprimerBoucles(track, rayonMn) {
 // la trajectoire simulée, uniquement dans la fenêtre de prévision disponible.
 
 const SEUILS = [
-  { code: "vent_fort", label: "Vent fort",         variable: "tws",   seuil: 34, unite: "nd" },
-  { code: "rafales",   label: "Rafales violentes", variable: "gusts", seuil: 40, unite: "nd" },
-  { code: "vagues",    label: "Mer très forte",    variable: "wave",  seuil: 5,  unite: "m"  },
-  { code: "houle",     label: "Forte houle",       variable: "swell", seuil: 4,  unite: "m"  }
+  { code: "vent_fort", label: "Vent fort",         variable: "tws",   seuil: 25, unite: "nd" },
+  { code: "rafales",   label: "Rafales violentes", variable: "gusts", seuil: 30, unite: "nd" },
+  { code: "vagues",    label: "Mer très forte",    variable: "wave",  seuil: 2,  unite: "m"  },
+  { code: "houle",     label: "Forte houle",       variable: "swell", seuil: 2,  unite: "m"  }
 ];
 
 function dangersSurRoute(prev, nbPoints, pasMn, track, tHorizonMs) {
