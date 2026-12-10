@@ -1,14 +1,14 @@
 {
-  "updatedAt": "2026-12-10T15:09:16.251Z",
-  "fenetreHeures": 34,
+  "updatedAt": "2026-12-10T15:23:50.818Z",
+  "fenetreHeures": 31,
   "active": true,
   "risques": [
     {
       "code": "rafales",
       "label": "Rafales violentes",
-      "max": 32.9,
+      "max": 32.5,
       "unite": "nd",
-      "heureMax": "2026-12-12T01:00"
+      "heureMax": "2026-12-11T18:00"
     }
   ],
   "dangersRoute": [
@@ -16,20 +16,20 @@
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 45.2,
-      "heureMax": "2026-12-11T02:09",
-      "latitude": 42.505,
-      "longitude": 3.957,
+      "max": 45.9,
+      "heureMax": "2026-12-11T02:23",
+      "latitude": 42.506,
+      "longitude": 3.958,
       "distance_mn": 71
     },
     {
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 34.8,
-      "heureMax": "2026-12-11T02:09",
-      "latitude": 42.505,
-      "longitude": 3.957,
+      "max": 35.2,
+      "heureMax": "2026-12-11T02:23",
+      "latitude": 42.506,
+      "longitude": 3.958,
       "distance_mn": 71
     }
   ],
