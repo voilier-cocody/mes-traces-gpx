@@ -593,7 +593,7 @@ function simulerRoute(depart, arrivee, objectifs, prev, nbPoints, pasMn, distanc
       coteVeer = 0;
     }
 
-    track.push({ t: t, s: s, lat: pos.latitude, lon: pos.longitude, cap: cap, twa: twa, tws: m.tws, wdir: m.wdir, wave: m.wave, waveDir: m.waveDir, swell: m.swell, swellDir: m.swellDir, vitesse: vitesse, contournement: contournement });
+    track.push({ t: t, s: s, lat: pos.latitude, lon: pos.longitude, cap: cap, twa: twa, tws: m.tws, gusts: m.gusts, wdir: m.wdir, wave: m.wave, waveDir: m.waveDir, swell: m.swell, swellDir: m.swellDir, vitesse: vitesse, contournement: contournement });
     pos = nextPos;
     t += pasCetHour * 3600000;
   }
@@ -773,6 +773,7 @@ function fabriquerGpx(titre, segments) {
       '<rtx:twa>' + Math.round(e.twa) + '</rtx:twa>' +
       '<rtx:vent_nd>' + (Math.round(e.tws * 10) / 10) + '</rtx:vent_nd>' +
       (typeof e.wdir === "number" ? '<rtx:vent_dir_deg>' + Math.round(e.wdir) + '</rtx:vent_dir_deg>' : '') +
+      (typeof e.gusts === "number" ? '<rtx:rafales_nd>' + (Math.round(e.gusts * 10) / 10) + '</rtx:rafales_nd>' : '') +
       '<rtx:vitesse_nd>' + (Math.round(e.vitesse * 100) / 100) + '</rtx:vitesse_nd>' +
       (typeof e.wave === "number" ? '<rtx:vagues_m>' + (Math.round(e.wave * 10) / 10) + '</rtx:vagues_m>' : '') +
       (typeof e.waveDir === "number" ? '<rtx:dir_vagues_deg>' + Math.round(e.waveDir) + '</rtx:dir_vagues_deg>' : '') +
