@@ -1,51 +1,51 @@
 {
-  "updatedAt": "2026-12-10T15:43:01.007Z",
+  "updatedAt": "2026-12-10T15:54:44.954Z",
   "active": true,
   "mode": "polaire",
   "destination": {
     "nom": "Sardaigne",
-    "latitude": 40.092781,
-    "longitude": 4.12674,
+    "latitude": 40.998557,
+    "longitude": 8.789063,
     "rayonArrivee_mn": 5
   },
   "depuis": {
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "distance_mn": 202.7,
-  "cap_deg": 192,
-  "eta": "2026-12-11T21:43:01.004Z",
+  "distance_mn": 220.7,
+  "cap_deg": 130,
+  "eta": "2026-12-12T06:54:44.952Z",
   "eta_dans_prevision": true,
-  "duree_h": 30,
-  "vitesse_moyenne_nd": 6.76,
+  "duree_h": 39,
+  "vitesse_moyenne_nd": 5.66,
   "dangersRoute": [
     {
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 52.7,
-      "heureMax": "2026-12-11T09:43",
-      "latitude": 41.474,
-      "longitude": 4.377,
-      "distance_mn": 119
+      "max": 52,
+      "heureMax": "2026-12-11T07:54",
+      "latitude": 41.969,
+      "longitude": 6.212,
+      "distance_mn": 91
     },
     {
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 34.8,
-      "heureMax": "2026-12-11T09:43",
-      "latitude": 41.474,
-      "longitude": 4.377,
-      "distance_mn": 119
+      "max": 39.7,
+      "heureMax": "2026-12-11T07:54",
+      "latitude": 41.969,
+      "longitude": 6.212,
+      "distance_mn": 91
     }
   ],
   "previsionArrivee": {
-    "time": "2026-12-11T22:00",
-    "wind_speed_kn": 13.9,
-    "wind_direction": 352,
-    "wind_gusts_kn": 23.9,
-    "wave_height_m": 2.16,
-    "swell_height_m": 1.02
+    "time": "2026-12-12T07:00",
+    "wind_speed_kn": 3.6,
+    "wind_direction": 151,
+    "wind_gusts_kn": 6.4,
+    "wave_height_m": 0.02,
+    "swell_height_m": 1.78
   }
 }
