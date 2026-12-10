@@ -1,14 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="routage.js (voilier-cocody/mes-traces-gpx)" xmlns="http://www.topografix.com/GPX/1/1" xmlns:rtx="https://github.com/voilier-cocody/mes-traces-gpx/routage" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
-<metadata><name>Routage vers Valencia — ETA 2026-12-13T00:37:10.835Z</name><time>2026-12-10T11:21:51.619Z</time></metadata>
-<trk><name>Routage vers Valencia — ETA 2026-12-13T00:37:10.835Z</name><trkseg>
-    <trkpt lat="43.4002" lon="5.0323"><time>2026-12-10T11:21:51.600Z</time><extensions><rtx:cap>211</rtx:cap><rtx:twa>106</rtx:twa><rtx:vent_nd>13.1</rtx:vent_nd><rtx:vitesse_nd>7.21</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="42.4290" lon="4.0996"><time>2026-12-10T21:00:45.402Z</time><extensions><rtx:cap>216</rtx:cap><rtx:twa>88</rtx:twa><rtx:vent_nd>32</rtx:vent_nd><rtx:vitesse_nd>6.66</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="41.8216" lon="3.3508"><time>2026-12-11T04:18:44.647Z</time><extensions><rtx:cap>218</rtx:cap><rtx:twa>50</rtx:twa><rtx:vent_nd>4.1</rtx:vent_nd><rtx:vitesse_nd>5</rtx:vitesse_nd><rtx:contournement>1</rtx:contournement></extensions></trkpt>
-    <trkpt lat="41.1979" lon="2.0207"><time>2026-12-11T18:29:06.103Z</time><extensions><rtx:cap>235</rtx:cap><rtx:twa>147</rtx:twa><rtx:vent_nd>4.8</rtx:vent_nd><rtx:vitesse_nd>4.09</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="40.1813" lon="0.9519"><time>2026-12-12T08:42:00.443Z</time><extensions><rtx:cap>217</rtx:cap><rtx:twa>143</rtx:twa><rtx:vent_nd>2.8</rtx:vent_nd><rtx:vitesse_nd>5</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="40.0516" lon="0.6107"><time>2026-12-12T12:34:17.280Z</time><extensions><rtx:cap>244</rtx:cap><rtx:twa>50</rtx:twa><rtx:vent_nd>7.6</rtx:vent_nd><rtx:vitesse_nd>5.03</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="39.9470" lon="0.4381"><time>2026-12-12T15:32:38.374Z</time><extensions><rtx:cap>271</rtx:cap><rtx:twa>50</rtx:twa><rtx:vent_nd>6.3</rtx:vent_nd><rtx:vitesse_nd>4.31</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="39.6464" lon="-0.0292"><time>2026-12-12T22:44:16.675Z</time><extensions><rtx:cap>230</rtx:cap><rtx:twa>64</rtx:twa><rtx:vent_nd>4.9</rtx:vent_nd><rtx:vitesse_nd>3.8</rtx:vitesse_nd></extensions></trkpt>
+<metadata><name>Routage vers Sardaigne — ETA 2026-12-11T20:37:12.197Z</name><time>2026-12-10T13:05:46.587Z</time></metadata>
+<trk><name>Routage vers Sardaigne — ETA 2026-12-11T20:37:12.197Z</name><trkseg>
+    <trkpt lat="43.4002" lon="5.0323"><time>2026-12-10T13:05:46.584Z</time><extensions><rtx:cap>168</rtx:cap><rtx:twa>150</rtx:twa><rtx:vent_nd>14.2</rtx:vent_nd><rtx:vitesse_nd>6.59</rtx:vitesse_nd></extensions></trkpt>
+    <trkpt lat="42.1607" lon="5.8850"><time>2026-12-11T01:47:03.533Z</time><extensions><rtx:cap>152</rtx:cap><rtx:twa>157</rtx:twa><rtx:vent_nd>36.1</rtx:vent_nd><rtx:vitesse_nd>6.34</rtx:vitesse_nd></extensions></trkpt>
+    <trkpt lat="41.2438" lon="6.8027"><time>2026-12-11T12:44:43.615Z</time><extensions><rtx:cap>143</rtx:cap><rtx:twa>171</rtx:twa><rtx:vent_nd>37.3</rtx:vent_nd><rtx:vitesse_nd>5.95</rtx:vitesse_nd></extensions></trkpt>
+    <trkpt lat="40.6731" lon="7.4814"><time>2026-12-11T20:37:12.197Z</time><extensions><rtx:cap>136</rtx:cap><rtx:twa>174</rtx:twa><rtx:vent_nd>31.4</rtx:vent_nd><rtx:vitesse_nd>5.93</rtx:vitesse_nd></extensions></trkpt>
   </trkseg></trk>
 </gpx>
