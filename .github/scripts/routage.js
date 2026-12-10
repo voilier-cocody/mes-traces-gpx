@@ -224,7 +224,7 @@ async function previsionsRoute(points) {
   );
   const marine = await getJson(
     `https://marine-api.open-meteo.com/v1/marine?${common}` +
-    `&hourly=wind_wave_height,swell_wave_height`
+    `&hourly=wind_wave_height,wind_wave_direction,swell_wave_height,swell_wave_direction`
   );
 
   // En multi-coordonnées, Open-Meteo renvoie un TABLEAU (un objet par point,
@@ -246,7 +246,7 @@ async function previsionsRoute(points) {
   }
 
   const f = normaliser(forecast, ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m"]);
-  const m = normaliser(marine, ["wind_wave_height", "swell_wave_height"]);
+  const m = normaliser(marine, ["wind_wave_height", "wind_wave_direction", "swell_wave_height", "swell_wave_direction"]);
 
   return {
     times: f.time,
@@ -257,7 +257,9 @@ async function previsionsRoute(points) {
     },
     marine: {
       wind_wave_height: m.wind_wave_height,
-      swell_wave_height: m.swell_wave_height
+      wind_wave_direction: m.wind_wave_direction,
+      swell_wave_height: m.swell_wave_height,
+      swell_wave_direction: m.swell_wave_direction
     }
   };
 }
@@ -295,7 +297,9 @@ function previsionsAuPoint(prev, nbPoints, pasMn, s, tMs) {
     wdir: anglePoint(prev.forecast.wind_direction_10m, i, f, j, g),
     gusts: valeurPoint(prev.forecast.wind_gusts_10m, i, f, j, g),
     wave: valeurPoint(prev.marine.wind_wave_height, i, f, j, g),
-    swell: valeurPoint(prev.marine.swell_wave_height, i, f, j, g)
+    waveDir: prev.marine.wind_wave_direction ? anglePoint(prev.marine.wind_wave_direction, i, f, j, g) : null,
+    swell: valeurPoint(prev.marine.swell_wave_height, i, f, j, g),
+    swellDir: prev.marine.swell_wave_direction ? anglePoint(prev.marine.swell_wave_direction, i, f, j, g) : null
   };
 }
 
@@ -589,7 +593,7 @@ function simulerRoute(depart, arrivee, objectifs, prev, nbPoints, pasMn, distanc
       coteVeer = 0;
     }
 
-    track.push({ t: t, s: s, lat: pos.latitude, lon: pos.longitude, cap: cap, twa: twa, tws: m.tws, vitesse: vitesse, contournement: contournement });
+    track.push({ t: t, s: s, lat: pos.latitude, lon: pos.longitude, cap: cap, twa: twa, tws: m.tws, wdir: m.wdir, wave: m.wave, waveDir: m.waveDir, swell: m.swell, swellDir: m.swellDir, vitesse: vitesse, contournement: contournement });
     pos = nextPos;
     t += pasCetHour * 3600000;
   }
@@ -768,7 +772,12 @@ function fabriquerGpx(titre, segments) {
       '<rtx:cap>' + Math.round(cap) + '</rtx:cap>' +
       '<rtx:twa>' + Math.round(e.twa) + '</rtx:twa>' +
       '<rtx:vent_nd>' + (Math.round(e.tws * 10) / 10) + '</rtx:vent_nd>' +
+      (typeof e.wdir === "number" ? '<rtx:vent_dir_deg>' + Math.round(e.wdir) + '</rtx:vent_dir_deg>' : '') +
       '<rtx:vitesse_nd>' + (Math.round(e.vitesse * 100) / 100) + '</rtx:vitesse_nd>' +
+      (typeof e.wave === "number" ? '<rtx:vagues_m>' + (Math.round(e.wave * 10) / 10) + '</rtx:vagues_m>' : '') +
+      (typeof e.waveDir === "number" ? '<rtx:dir_vagues_deg>' + Math.round(e.waveDir) + '</rtx:dir_vagues_deg>' : '') +
+      (typeof e.swell === "number" ? '<rtx:houle_m>' + (Math.round(e.swell * 10) / 10) + '</rtx:houle_m>' : '') +
+      (typeof e.swellDir === "number" ? '<rtx:dir_houle_deg>' + Math.round(e.swellDir) + '</rtx:dir_houle_deg>' : '') +
       (e.contournement ? '<rtx:contournement>1</rtx:contournement>' : '') +
       '</extensions></trkpt>';
   }).join("\n");
