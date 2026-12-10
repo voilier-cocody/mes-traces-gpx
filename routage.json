@@ -1,61 +1,61 @@
 {
-  "updatedAt": "2026-12-10T17:57:16.926Z",
+  "updatedAt": "2026-12-10T18:31:50.025Z",
   "active": true,
   "mode": "polaire",
   "destination": {
     "nom": "Sardaigne",
-    "latitude": 42.526013,
-    "longitude": 3.117371,
+    "latitude": 42.276631,
+    "longitude": 8.574829,
     "rayonArrivee_mn": 5
   },
   "depuis": {
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "distance_mn": 99.2,
-  "cap_deg": 239,
-  "eta": "2026-12-11T09:57:16.924Z",
+  "distance_mn": 169.9,
+  "cap_deg": 112,
+  "eta": "2026-12-12T06:31:50.023Z",
   "eta_dans_prevision": true,
-  "duree_h": 16,
-  "vitesse_moyenne_nd": 6.2,
+  "duree_h": 36,
+  "vitesse_moyenne_nd": 4.72,
   "dangersRoute": [
-    {
-      "code": "vent_fort",
-      "label": "Vent fort",
-      "unite": "nd",
-      "max": 34.9,
-      "heureMax": "2026-12-11T04:57",
-      "latitude": 43.039,
-      "longitude": 3.796,
-      "distance_mn": 56
-    },
     {
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 48.1,
-      "heureMax": "2026-12-11T05:57",
-      "latitude": 42.955,
-      "longitude": 3.701,
-      "distance_mn": 63
+      "max": 38.3,
+      "heureMax": "2026-12-11T08:31",
+      "latitude": 42.197,
+      "longitude": 6.062,
+      "distance_mn": 58
     },
     {
       "code": "vagues",
       "label": "Mer très forte",
       "unite": "m",
       "max": 2.2,
-      "heureMax": "2026-12-11T02:57",
-      "latitude": 43.19,
-      "longitude": 4.001,
-      "distance_mn": 43
+      "heureMax": "2026-12-11T09:31",
+      "latitude": 42.112,
+      "longitude": 6.147,
+      "distance_mn": 61
+    },
+    {
+      "code": "houle",
+      "label": "Forte houle",
+      "unite": "m",
+      "max": 2.4,
+      "heureMax": "2026-12-11T20:31",
+      "latitude": 41.927,
+      "longitude": 7.621,
+      "distance_mn": 123
     }
   ],
   "previsionArrivee": {
-    "time": "2026-12-11T10:00",
-    "wind_speed_kn": 22.5,
-    "wind_direction": 319,
-    "wind_gusts_kn": 38.1,
-    "wave_height_m": 1.3,
-    "swell_height_m": 0.12
+    "time": "2026-12-12T07:00",
+    "wind_speed_kn": 3.7,
+    "wind_direction": 84,
+    "wind_gusts_kn": 8.9,
+    "wave_height_m": 0.06,
+    "swell_height_m": 1.92
   }
 }
