@@ -9,10 +9,10 @@ const routageFile = path.join(__dirname, "../../routage.json");
 // Fenêtre de surveillance et seuils de danger
 const FENETRE_HEURES = 24;
 const SEUILS = [
-  { code: "vent_fort",  label: "Vent fort",             variable: "wind_speed_kn",  seuil: 34, unite: "nd" },
-  { code: "rafales",    label: "Rafales violentes",     variable: "wind_gusts_kn",  seuil: 40, unite: "nd" },
-  { code: "vagues",     label: "Mer très forte",        variable: "wave_height_m",  seuil: 5,  unite: "m"  },
-  { code: "houle",      label: "Forte houle",           variable: "swell_height_m", seuil: 4,  unite: "m"  }
+  { code: "vent_fort",  label: "Vent fort",             variable: "wind_speed_kn",  seuil: 25, unite: "nd" },
+  { code: "rafales",    label: "Rafales violentes",     variable: "wind_gusts_kn",  seuil: 30, unite: "nd" },
+  { code: "vagues",     label: "Mer très forte",        variable: "wave_height_m",  seuil: 2,  unite: "m"  },
+  { code: "houle",      label: "Forte houle",           variable: "swell_height_m", seuil: 2,  unite: "m"  }
 ];
 
 if (!fs.existsSync(meteoFile)) {
