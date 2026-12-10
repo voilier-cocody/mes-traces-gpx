@@ -25,7 +25,7 @@ const HORIZON_SIMULATION_H = 20 * 24;
 // partir de Natural Earth 10m par outils/build_masque_raster.js) : lecture O(1)
 // par cellule, aucun appel API ni géométrie en CI.
 const MARGE_TERRE_DEFAUT_MN = 1; // marge de sécurité autour des côtes, en milles nautiques
-const OPTIMISATION_TRACE = true; // false = pas de raccourcis en ligne droite, tracé brut (tests)
+const OPTIMISATION_TRACE = false; // false = pas de raccourcis en ligne droite, tracé brut (tests)
 
 // --- LECTURE DES FICHIERS DE CONFIGURATION ---
 // destination.json : waypoint d'arrivée édité à la main (jamais affiché sur la carte).
