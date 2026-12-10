@@ -1,10 +1,10 @@
 {
   "nom": "Sardaigne",
-  "latitude": 42.276631,
-  "longitude": 8.574829,
+  "latitude": 42.49539,
+  "longitude": 3.156509,
   "rayonArrivee_mn": 5,
   "margeTerre_mn": 1,
   "vitesseEstimee_nd": 5,
   "active": true,
-  "updatedAt": "2026-12-10T18:31:30.290Z"
+  "updatedAt": "2026-12-10T20:57:23.514Z"
 }
