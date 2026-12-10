@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="routage.js (voilier-cocody/mes-traces-gpx)" xmlns="http://www.topografix.com/GPX/1/1" xmlns:rtx="https://github.com/voilier-cocody/mes-traces-gpx/routage" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
-<metadata><name>Routage vers Sardaigne — ETA 2026-12-11T18:39:17.205Z</name><time>2026-12-10T13:39:17.207Z</time></metadata>
-<trk><name>Routage vers Sardaigne — ETA 2026-12-11T18:39:17.205Z</name><trkseg>
-    <trkpt lat="43.4002" lon="5.0323"><time>2026-12-10T13:39:17.205Z</time><extensions><rtx:cap>212</rtx:cap><rtx:twa>107</rtx:twa><rtx:vent_nd>13.3</rtx:vent_nd><rtx:vitesse_nd>7.23</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="43.0946" lon="4.7542"><time>2026-12-10T16:39:17.205Z</time><extensions><rtx:cap>216</rtx:cap><rtx:twa>95</rtx:twa><rtx:vent_nd>28.9</rtx:vent_nd><rtx:vitesse_nd>7.39</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="42.7970" lon="4.4577"><time>2026-12-10T19:39:17.205Z</time><extensions><rtx:cap>216</rtx:cap><rtx:twa>93</rtx:twa><rtx:vent_nd>31.5</rtx:vent_nd><rtx:vitesse_nd>7.27</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="42.4732" lon="4.3847"><time>2026-12-10T22:39:17.205Z</time><extensions><rtx:cap>180</rtx:cap><rtx:twa>126</rtx:twa><rtx:vent_nd>33.1</rtx:vent_nd><rtx:vitesse_nd>6.85</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="42.1301" lon="4.3855"><time>2026-12-11T01:39:17.205Z</time><extensions><rtx:cap>180</rtx:cap><rtx:twa>123</rtx:twa><rtx:vent_nd>28.9</rtx:vent_nd><rtx:vitesse_nd>7.11</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="41.7680" lon="4.3855"><time>2026-12-11T04:39:17.205Z</time><extensions><rtx:cap>180</rtx:cap><rtx:twa>125</rtx:twa><rtx:vent_nd>25.6</rtx:vent_nd><rtx:vitesse_nd>7.26</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="41.4048" lon="4.3855"><time>2026-12-11T07:39:17.205Z</time><extensions><rtx:cap>180</rtx:cap><rtx:twa>127</rtx:twa><rtx:vent_nd>23.8</rtx:vent_nd><rtx:vitesse_nd>7.27</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="41.0474" lon="4.3855"><time>2026-12-11T10:39:17.205Z</time><extensions><rtx:cap>180</rtx:cap><rtx:twa>161</rtx:twa><rtx:vent_nd>31.6</rtx:vent_nd><rtx:vitesse_nd>6.88</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="40.7034" lon="4.3855"><time>2026-12-11T13:39:17.205Z</time><extensions><rtx:cap>180</rtx:cap><rtx:twa>162</rtx:twa><rtx:vent_nd>28.8</rtx:vent_nd><rtx:vitesse_nd>6.78</rtx:vitesse_nd></extensions></trkpt>
-    <trkpt lat="40.3667" lon="4.3855"><time>2026-12-11T16:39:17.205Z</time><extensions><rtx:cap>180</rtx:cap><rtx:twa>161</rtx:twa><rtx:vent_nd>23.9</rtx:vent_nd><rtx:vitesse_nd>6.65</rtx:vitesse_nd></extensions></trkpt>
+<metadata><name>Routage vers Sardaigne — ETA 2026-12-11T22:51:46.489Z</name><time>2026-12-10T13:51:46.492Z</time></metadata>
+<trk><name>Routage vers Sardaigne — ETA 2026-12-11T22:51:46.489Z</name><trkseg>
+    <trkpt lat="43.4002" lon="5.0323"><time>2026-12-10T13:51:46.489Z</time><extensions><rtx:cap>204</rtx:cap><rtx:twa>115</rtx:twa><rtx:vent_nd>12.8</rtx:vent_nd><rtx:vitesse_nd>7.11</rtx:vitesse_nd></extensions></trkpt>
+    <trkpt lat="43.0727" lon="4.8365"><time>2026-12-10T16:51:46.489Z</time><extensions><rtx:cap>219</rtx:cap><rtx:twa>88</rtx:twa><rtx:vent_nd>28.2</rtx:vent_nd><rtx:vitesse_nd>6.78</rtx:vitesse_nd></extensions></trkpt>
+    <trkpt lat="42.9238" lon="4.4562"><time>2026-12-10T19:51:46.489Z</time><extensions><rtx:cap>231</rtx:cap><rtx:twa>78</rtx:twa><rtx:vent_nd>32.4</rtx:vent_nd><rtx:vitesse_nd>6.7</rtx:vitesse_nd></extensions></trkpt>
+    <trkpt lat="42.6857" lon="4.1429"><time>2026-12-10T22:51:46.489Z</time><extensions><rtx:cap>217</rtx:cap><rtx:twa>83</rtx:twa><rtx:vent_nd>34.5</rtx:vent_nd><rtx:vitesse_nd>6.75</rtx:vitesse_nd></extensions></trkpt>
+    <trkpt lat="42.4032" lon="3.8549"><time>2026-12-11T01:51:46.489Z</time><extensions><rtx:cap>217</rtx:cap><rtx:twa>93</rtx:twa><rtx:vent_nd>30.8</rtx:vent_nd><rtx:vitesse_nd>7.51</rtx:vitesse_nd></extensions></trkpt>
+    <trkpt lat="42.1008" lon="3.5525"><time>2026-12-11T04:51:46.489Z</time><extensions><rtx:cap>217</rtx:cap><rtx:twa>61</rtx:twa><rtx:vent_nd>13.3</rtx:vent_nd><rtx:vitesse_nd>7.05</rtx:vitesse_nd></extensions></trkpt>
+    <trkpt lat="41.8441" lon="3.3362"><time>2026-12-11T07:51:46.489Z</time><extensions><rtx:cap>203</rtx:cap><rtx:twa>50</rtx:twa><rtx:vent_nd>2.3</rtx:vent_nd><rtx:vitesse_nd>5</rtx:vitesse_nd></extensions></trkpt>
+    <trkpt lat="41.6220" lon="3.1858"><time>2026-12-11T10:51:46.489Z</time><extensions><rtx:cap>256</rtx:cap><rtx:twa>50</rtx:twa><rtx:vent_nd>1.8</rtx:vent_nd><rtx:vitesse_nd>5</rtx:vitesse_nd></extensions></trkpt>
+    <trkpt lat="41.5103" lon="2.9003"><time>2026-12-11T13:51:46.489Z</time><extensions><rtx:cap>242</rtx:cap><rtx:twa>63</rtx:twa><rtx:vent_nd>2.9</rtx:vent_nd><rtx:vitesse_nd>5</rtx:vitesse_nd></extensions></trkpt>
+    <trkpt lat="41.4361" lon="2.5856"><time>2026-12-11T16:51:46.489Z</time><extensions><rtx:cap>222</rtx:cap><rtx:twa>50</rtx:twa><rtx:vent_nd>0.8</rtx:vent_nd><rtx:vitesse_nd>5</rtx:vitesse_nd></extensions></trkpt>
+    <trkpt lat="41.2361" lon="2.3878"><time>2026-12-11T19:51:46.489Z</time><extensions><rtx:cap>217</rtx:cap><rtx:twa>133</rtx:twa><rtx:vent_nd>3.6</rtx:vent_nd><rtx:vitesse_nd>3.17</rtx:vitesse_nd></extensions></trkpt>
+    <trkpt lat="41.2753" lon="2.2729"><time>2026-12-11T22:51:46.489Z</time><extensions><rtx:cap>279</rtx:cap><rtx:twa>50</rtx:twa><rtx:vent_nd>5.1</rtx:vent_nd><rtx:vitesse_nd>3.5</rtx:vitesse_nd></extensions></trkpt>
   </trkseg></trk>
 </gpx>
