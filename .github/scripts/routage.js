@@ -598,7 +598,14 @@ function simulerRoute(depart, arrivee, objectifs, prev, nbPoints, pasMn, distanc
 
     track.push({ t: t, s: s, lat: pos.latitude, lon: pos.longitude, cap: cap, twa: twa, tws: m.tws, gusts: m.gusts, wdir: m.wdir, wave: m.wave, waveDir: m.waveDir, swell: m.swell, swellDir: m.swellDir, vitesse: vitesse, contournement: contournement });
     pos = nextPos;
-    t += pasCetHour * 3600000;
+    // Points de trace à heures pleines : le 1er point est à l'heure courante,
+    // le 2e à l'heure pleine suivante, puis toutes les heures.
+    if (t === maintenant) {
+      t = (Math.floor(t / 3600000) + 1) * 3600000;
+    } else {
+      t += pasCetHour * 3600000;
+      if (t % 3600000 !== 0) t = (Math.floor(t / 3600000) + 1) * 3600000;
+    }
   }
 
   // Post-traitement : suppression des boucles (aller-retour) résiduelles.
