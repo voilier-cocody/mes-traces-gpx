@@ -1,71 +1,71 @@
 {
-  "updatedAt": "2026-12-11T17:32:28.858Z",
+  "updatedAt": "2026-12-11T17:55:15.900Z",
   "active": true,
   "mode": "polaire",
   "destination": {
     "nom": "Destination",
-    "latitude": 35.739824522425096,
-    "longitude": 10.8599853515625,
+    "latitude": 37.46795524510188,
+    "longitude": 15.171661376953113,
     "rayonArrivee_mn": 5
   },
   "depuis": {
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "distance_mn": 532.9,
-  "cap_deg": 148,
-  "eta": "2026-12-15T19:00:00.000Z",
+  "distance_mn": 583.7,
+  "cap_deg": 124,
+  "eta": "2026-12-17T00:00:00.000Z",
   "eta_dans_prevision": true,
-  "duree_h": 97.5,
-  "vitesse_moyenne_nd": 5.47,
+  "duree_h": 126.1,
+  "vitesse_moyenne_nd": 4.63,
   "dangersRoute": [
     {
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 56.6,
-      "heureMax": "2026-12-12T00:00",
-      "latitude": 42.773,
-      "longitude": 5.549,
-      "distance_mn": 44
+      "max": 39.9,
+      "heureMax": "2026-12-11T22:00",
+      "latitude": 42.973,
+      "longitude": 5.406,
+      "distance_mn": 28
     },
     {
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 41.7,
+      "max": 29.2,
       "heureMax": "2026-12-11T23:00",
-      "latitude": 42.856,
-      "longitude": 5.466,
-      "distance_mn": 38
+      "latitude": 42.968,
+      "longitude": 5.566,
+      "distance_mn": 34
     },
     {
       "code": "vagues",
       "label": "Mer très forte",
       "unite": "m",
-      "max": 3.4,
+      "max": 2.1,
       "heureMax": "2026-12-12T01:00",
-      "latitude": 42.692,
-      "longitude": 5.63,
-      "distance_mn": 50
+      "latitude": 42.968,
+      "longitude": 5.882,
+      "distance_mn": 45
     },
     {
       "code": "houle",
       "label": "Forte houle",
       "unite": "m",
-      "max": 2.1,
-      "heureMax": "2026-12-12T11:00",
-      "latitude": 41.865,
-      "longitude": 6.458,
-      "distance_mn": 112
+      "max": 2,
+      "heureMax": "2026-12-12T06:00",
+      "latitude": 42.968,
+      "longitude": 6.674,
+      "distance_mn": 73
     }
   ],
   "previsionArrivee": {
-    "time": "2026-12-15T19:00",
-    "wind_speed_kn": 6.7,
-    "wind_direction": 8,
-    "wind_gusts_kn": 15,
-    "wave_height_m": 0.32,
-    "swell_height_m": 0.64
+    "time": "2026-12-17T00:00",
+    "wind_speed_kn": 2.8,
+    "wind_direction": 282,
+    "wind_gusts_kn": 4.9,
+    "wave_height_m": 0.02,
+    "swell_height_m": 0.32
   }
 }
