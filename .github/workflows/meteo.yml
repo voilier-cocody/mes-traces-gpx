@@ -36,15 +36,7 @@ jobs:
           git remote set-url origin "https://voilier-cocody:${{ secrets.MAIN_PUSH_PAT }}@github.com/voilier-cocody/mes-traces-gpx.git"
           git push
 
-      - name: Installer Chromium (capture d'écran de la carte)
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
-
-      - name: Capture d'écran de la carte de routage
-        run: node .github/scripts/capture_carte.js
-
-      - name: Vérifier les dangers météo (24 h) et alerter par e-mail (avec capture de la carte)
+      - name: Vérifier les dangers météo (24 h) et alerter par e-mail (capture de la carte uniquement si e-mail envoyé)
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
