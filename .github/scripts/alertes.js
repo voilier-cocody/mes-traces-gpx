@@ -1,10 +1,26 @@
 const fs = require("fs");
 const path = require("path");
+const { execSync } = require("child_process");
 
 const meteoFile = path.join(__dirname, "../../meteo.json");
 const positionFile = path.join(__dirname, "../../position.json");
 const alertesFile = path.join(__dirname, "../../alertes.json");
 const routageFile = path.join(__dirname, "../../routage.json");
+const captureFile = path.join(__dirname, "../../capture-carte.png");
+const racineDepot = path.join(__dirname, "../..");
+
+// Capture d'écran de la carte UNIQUEMENT si un e-mail va être envoyé :
+// installe Chromium puis lance capture_carte.js. N'échappe jamais le workflow.
+function capturerCarte() {
+  try {
+    execSync("npm ci --no-audit --no-fund", { cwd: racineDepot, stdio: "inherit" });
+    execSync("npx playwright install --with-deps chromium", { cwd: racineDepot, stdio: "inherit" });
+    execSync(process.execPath + " " + path.join(__dirname, "capture_carte.js"), { cwd: racineDepot, stdio: "inherit" });
+  } catch (e) {
+    console.warn("Capture non générée (e-mail envoyé sans pièce jointe) :", e.message);
+  }
+  return fs.existsSync(captureFile) ? captureFile : null;
+}
 
 // Fenêtre de surveillance et seuils de danger
 const FENETRE_HEURES = 24;
@@ -208,14 +224,15 @@ async function verifierAlertes() {
     html += htmlDangersRoute(dangersRoute) +
       htmlRoutage(routage) +
       "<p>Données : Open-Meteo, " + (meteo.updatedAt || "") + ".</p>";
-    await envoyerEmail(sujet, html, path.join(__dirname, "../../capture-carte.png"));
+    await envoyerEmail(sujet, html, capturerCarte());
   } else if (!active && ancienne.active) {
     console.log("Fin d'alerte : plus de danger prévu dans les " + Math.round(fenetreHeures) + " h.");
     await envoyerEmail(
       "✅ Fin d'alerte météo — position " + coordonnees,
       "<h2>✅ Fin d'alerte météo</h2><p>Plus aucun seuil de danger n'est prévu dans les prochaines " +
       Math.round(fenetreHeures) + " h autour de la position (" + coordonnees + ").</p>" +
-      htmlRoutage(routage)
+      htmlRoutage(routage),
+      capturerCarte()
     );
   } else if (active) {
     console.log("Alerte déjà active, pas de nouvel e-mail. Risques : " +
