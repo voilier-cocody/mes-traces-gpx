@@ -1,51 +1,61 @@
 {
-  "updatedAt": "2026-12-10T22:36:48.128Z",
+  "updatedAt": "2026-12-11T09:57:14.437Z",
   "active": true,
   "mode": "polaire",
   "destination": {
     "nom": "Sardaigne",
-    "latitude": 42.531495,
-    "longitude": 8.554688,
+    "latitude": 43.01017,
+    "longitude": 6.206589,
     "rayonArrivee_mn": 5
   },
   "depuis": {
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "distance_mn": 163.3,
-  "cap_deg": 107,
-  "eta": "2026-12-12T05:36:48.126Z",
+  "distance_mn": 56.5,
+  "cap_deg": 114,
+  "eta": "2026-12-11T18:57:14.435Z",
   "eta_dans_prevision": true,
-  "duree_h": 31,
-  "vitesse_moyenne_nd": 5.27,
+  "duree_h": 9,
+  "vitesse_moyenne_nd": 6.28,
   "dangersRoute": [
     {
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 42.3,
-      "heureMax": "2026-12-11T09:36",
-      "latitude": 42.498,
-      "longitude": 5.862,
-      "distance_mn": 44
+      "max": 53.9,
+      "heureMax": "2026-12-11T14:57",
+      "latitude": 43.109,
+      "longitude": 5.467,
+      "distance_mn": 23
     },
     {
-      "code": "houle",
-      "label": "Forte houle",
+      "code": "vent_fort",
+      "label": "Vent fort",
+      "unite": "nd",
+      "max": 27.8,
+      "heureMax": "2026-12-11T14:57",
+      "latitude": 43.109,
+      "longitude": 5.467,
+      "distance_mn": 23
+    },
+    {
+      "code": "vagues",
+      "label": "Mer très forte",
       "unite": "m",
       "max": 2.1,
-      "heureMax": "2026-12-11T20:36",
-      "latitude": 42.481,
-      "longitude": 7.535,
-      "distance_mn": 118
+      "heureMax": "2026-12-11T16:57",
+      "latitude": 42.973,
+      "longitude": 5.687,
+      "distance_mn": 34
     }
   ],
   "previsionArrivee": {
-    "time": "2026-12-12T06:00",
-    "wind_speed_kn": 18.6,
-    "wind_direction": 39,
-    "wind_gusts_kn": 24.9,
-    "wave_height_m": 0.06,
-    "swell_height_m": 1.36
+    "time": "2026-12-11T19:00",
+    "wind_speed_kn": 13.2,
+    "wind_direction": 323,
+    "wind_gusts_kn": 28,
+    "wave_height_m": 1.9,
+    "swell_height_m": 1.1
   }
 }
