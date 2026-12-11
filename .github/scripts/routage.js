@@ -462,7 +462,22 @@ function simulerRoute(depart, arrivee, objectifs, prev, nbPoints, pasMn, distanc
   while (t <= limite) {
     let pasCetHour = PAS_SIMULATION_H; // peut être réduit à 0.25 h pour se dégager d'une poche
     const restant = distanceMn(pos.latitude, pos.longitude, arrivee.latitude, arrivee.longitude);
-    if (restant <= rayonArriveeMn) { eta = new Date(t); break; }
+    if (restant <= rayonArriveeMn) {
+      eta = new Date(t);
+      // Dernier point de la trace = la destination elle-même, pour que le GPX
+      // aille bien jusqu'au point d'arrivée (et non s'arrêter au dernier pas).
+      const mf = previsionsAuPoint(prev, nbPoints, pasMn, distanceTotale, t);
+      const capArrivee = capDeg(pos.latitude, pos.longitude, arrivee.latitude, arrivee.longitude);
+      track.push({
+        t: t, s: distanceTotale,
+        lat: arrivee.latitude, lon: arrivee.longitude,
+        cap: capArrivee, twa: Math.abs(ecartCap(mf.wdir, capArrivee)),
+        tws: mf.tws, gusts: mf.gusts, wdir: mf.wdir,
+        wave: mf.wave, waveDir: mf.waveDir, swell: mf.swell, swellDir: mf.swellDir,
+        vitesse: 0, contournement: false
+      });
+      break;
+    }
     // objectif courant : on suit le chemin calculé (évite les obstacles globalement)
     while (objIdx < objectifs.length - 1 &&
            distanceMn(pos.latitude, pos.longitude, objectifs[objIdx].latitude, objectifs[objIdx].longitude) <= 5) objIdx++;
