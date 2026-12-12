@@ -6,20 +6,23 @@ const meteoFile = path.join(__dirname, "../../meteo.json");
 const positionFile = path.join(__dirname, "../../position.json");
 const alertesFile = path.join(__dirname, "../../alertes.json");
 const routageFile = path.join(__dirname, "../../routage.json");
-const captureFile = path.join(__dirname, "../../capture-carte.png");
+const captureFiles = [
+  path.join(__dirname, "../../capture-carte-vent.png"),
+  path.join(__dirname, "../../capture-carte-mer.png")
+];
 const racineDepot = path.join(__dirname, "../..");
 
-// Capture d'écran de la carte UNIQUEMENT si un e-mail va être envoyé :
+// Captures d'écran de la carte (modes Vent et État de la mer) UNIQUEMENT si un e-mail va être envoyé :
 // installe Chromium puis lance capture_carte.js. N'échappe jamais le workflow.
-function capturerCarte() {
+function capturerCartes() {
   try {
     execSync("npm ci --no-audit --no-fund", { cwd: racineDepot, stdio: "inherit" });
     execSync("npx playwright install --with-deps chromium", { cwd: racineDepot, stdio: "inherit" });
     execSync(process.execPath + " " + path.join(__dirname, "capture_carte.js"), { cwd: racineDepot, stdio: "inherit" });
   } catch (e) {
-    console.warn("Capture non générée (e-mail envoyé sans pièce jointe) :", e.message);
+    console.warn("Captures non générées (e-mail envoyé sans pièce jointe) :", e.message);
   }
-  return fs.existsSync(captureFile) ? captureFile : null;
+  return captureFiles.filter((f) => fs.existsSync(f));
 }
 
 // Fenêtre de surveillance et seuils de danger
@@ -49,7 +52,7 @@ function heureFr(isoUtc) {
   }) + " UTC";
 }
 
-async function envoyerEmail(sujet, html, pieceJointe) {
+async function envoyerEmail(sujet, html, piecesJointes) {
   const key = process.env.RESEND_API_KEY;
   const to = process.env.ALERT_EMAIL;
   if (!key || !to) {
@@ -63,12 +66,14 @@ async function envoyerEmail(sujet, html, pieceJointe) {
       subject: sujet,
       html: html
     };
-    if (pieceJointe && fs.existsSync(pieceJointe)) {
-      payload.attachments = [{
-        filename: "carte-routage.png",
-        content: fs.readFileSync(pieceJointe).toString("base64")
-      }];
-      console.log("Pièce jointe : " + pieceJointe + " (" + fs.statSync(pieceJointe).size + " o)");
+    if (Array.isArray(piecesJointes)) {
+      payload.attachments = piecesJointes.filter((f) => fs.existsSync(f)).map((f) => ({
+        filename: path.basename(f),
+        content: fs.readFileSync(f).toString("base64")
+      }));
+      if (payload.attachments.length > 0) {
+        console.log("Pièces jointes : " + payload.attachments.map((a) => a.filename).join(", "));
+      }
     }
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -224,7 +229,7 @@ async function verifierAlertes() {
     html += htmlDangersRoute(dangersRoute) +
       htmlRoutage(routage) +
       "<p>Données : Open-Meteo, " + (meteo.updatedAt || "") + ".</p>";
-    await envoyerEmail(sujet, html, capturerCarte());
+    await envoyerEmail(sujet, html, capturerCartes());
   } else if (!active && ancienne.active) {
     console.log("Fin d'alerte : plus de danger prévu dans les " + Math.round(fenetreHeures) + " h.");
     await envoyerEmail(
@@ -232,7 +237,7 @@ async function verifierAlertes() {
       "<h2>✅ Fin d'alerte météo</h2><p>Plus aucun seuil de danger n'est prévu dans les prochaines " +
       Math.round(fenetreHeures) + " h autour de la position (" + coordonnees + ").</p>" +
       htmlRoutage(routage),
-      capturerCarte()
+      capturerCartes()
     );
   } else if (active) {
     console.log("Alerte déjà active, pas de nouvel e-mail. Risques : " +
