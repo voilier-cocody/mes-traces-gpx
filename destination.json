@@ -1,10 +1,10 @@
 {
   "nom": "Destination",
-  "latitude": 41.85660603088034,
-  "longitude": 8.708496093750014,
+  "latitude": 39.806426117299345,
+  "longitude": 3.2684326171875004,
   "rayonArrivee_mn": 5,
   "margeTerre_mn": 1,
   "vitesseEstimee_nd": 5,
   "active": true,
-  "updatedAt": "2026-12-12T09:23:42.777Z"
+  "updatedAt": "2026-12-12T09:28:10.670Z"
 }
