@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T13:17:34.358Z",
+  "updatedAt": "2026-12-13T13:42:55.480Z",
   "active": true,
   "mode": "polaire",
   "destination": {
@@ -16,27 +16,27 @@
   "cap_deg": 242,
   "eta": "2026-12-14T06:00:00.000Z",
   "eta_dans_prevision": true,
-  "duree_h": 16.7,
-  "vitesse_moyenne_nd": 5.68,
+  "duree_h": 16.3,
+  "vitesse_moyenne_nd": 5.82,
   "dangersRoute": [
     {
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 27.3,
+      "max": 27.5,
       "heureMax": "2026-12-14T04:00",
-      "latitude": 42.722,
-      "longitude": 3.35,
+      "latitude": 42.728,
+      "longitude": 3.355,
       "distance_mn": 84
     },
     {
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 34.6,
+      "max": 34.8,
       "heureMax": "2026-12-14T04:00",
-      "latitude": 42.722,
-      "longitude": 3.35,
+      "latitude": 42.728,
+      "longitude": 3.355,
       "distance_mn": 84
     }
   ],
