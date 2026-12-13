@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T12:12:43.260Z",
+  "updatedAt": "2026-12-13T12:15:43.891Z",
   "active": true,
   "mode": "polaire",
   "destination": {
@@ -16,8 +16,8 @@
   "cap_deg": 116,
   "eta": "2026-12-14T00:00:00.000Z",
   "eta_dans_prevision": true,
-  "duree_h": 11.8,
-  "vitesse_moyenne_nd": 4.77,
+  "duree_h": 11.7,
+  "vitesse_moyenne_nd": 4.79,
   "dangersRoute": [
     {
       "code": "rafales",
