@@ -15,7 +15,9 @@ const ventFile = path.join(REPO, "vent.json");
 // que les coordonnées demandées soient snappées par Open-Meteo).
 const PAS = 0.5;
 const MARGE_DEG = 1;
-const FORECAST_DAYS = 7;
+// 4 jours : au-delà, le volume points x heures x variables d'une requête
+// dépasse la limite d'Open-Meteo (HTTP 400). Un routage dépasse rarement 4 jours.
+const FORECAST_DAYS = 4;
 
 function lireJson(f) {
   try { return JSON.parse(fs.readFileSync(f, "utf-8")); } catch (e) { return null; }
@@ -150,7 +152,12 @@ async function getJsonAvecRetry(url, essais = 4) {
       await new Promise((r) => setTimeout(r, delai));
       continue;
     }
-    if (!response.ok) throw new Error(`Erreur API (${response.status}) : ${url}`);
+    if (!response.ok) {
+      // inclure le "reason" renvoyé par Open-Meteo dans le message d'erreur
+      let detail = "";
+      try { detail = " — " + (await response.text()).slice(0, 200); } catch (e) {}
+      throw new Error(`Erreur API (${response.status})${detail} : ${url}`);
+    }
     return response.json();
   }
   throw new Error(`Erreur API (429) après ${essais} essais : ${url}`);
