@@ -10,8 +10,10 @@ const routageFile = path.join(REPO, "routage.json");
 const positionFile = path.join(REPO, "position.json");
 const ventFile = path.join(REPO, "vent.json");
 
-// Même grille que côté client (routage.html) : 21 x 21 points à 0,5° = zone 10° x 10°
-const N = 21;
+// Même grille que côté client (routage.html) : 13 x 13 points à 0,5° = zone 6° x 6°
+// (assez large pour couvrir la vue fitBounds de la route, assez resserrée pour
+// rester sous les limites de volume d'Open-Meteo : 13 x 168 h x 2 = 4392 cellules)
+const N = 13;
 const PAS = 0.5;
 const FORECAST_DAYS = 7;
 
