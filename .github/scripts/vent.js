@@ -143,24 +143,59 @@ function construireGrille(reponses, lats, lons) {
   return { nx, ny, lo1, la1, lo2, la2, dx: PAS, dy: PAS, times, u: serieU, v: serieV };
 }
 
-async function getJsonAvecRetry(url, essais = 4) {
+const DELAI_BASE_MS = 2000;
+const DELAI_MAX_MS = 30000;
+
+// Backoff exponentiel 2s, 4s, 8s... plafonné, en respectant l'en-tête
+// Retry-After envoyé par Open-Meteo sur les 429 (secondes -> ms).
+function delaiBackoff(e, retryAfterMs, delaiBase = DELAI_BASE_MS, delaiMax = DELAI_MAX_MS) {
+  if (retryAfterMs != null && !isNaN(retryAfterMs)) {
+    return Math.min(Math.max(retryAfterMs, delaiBase), delaiMax);
+  }
+  return Math.min(delaiBase * Math.pow(2, e - 1), delaiMax);
+}
+
+function lireDetailErreur(response) {
+  // inclure le "reason" renvoyé par Open-Meteo dans le message d'erreur
+  return response.text()
+    .then((t) => " — " + t.slice(0, 200))
+    .catch(() => "");
+}
+
+// Retente les erreurs transitoires : 429 (rate limit), 502/503/504 et erreurs
+// réseau (fetch failed, ECONNRESET, ETIMEDOUT...) fréquentes sur les runners
+// GitHub dont l'IP est déjà sollicitée par meteo.js/routage.js.
+async function getJsonAvecRetry(url, essais = 5, delaiBase = DELAI_BASE_MS, delaiMax = DELAI_MAX_MS) {
   for (let e = 1; e <= essais; e++) {
-    const response = await fetch(url);
-    if (response.status === 429 && e < essais) {
-      const delai = 2000 * Math.pow(2, e - 1); // 2s, 4s, 8s
-      console.warn(`429 (rate limit) sur la requête, attente ${delai} ms avant essai ${e + 1}/${essais}`);
-      await new Promise((r) => setTimeout(r, delai));
-      continue;
+    let response;
+    try {
+      response = await fetch(url);
+    } catch (err) {
+      if (e < essais) {
+        const delai = delaiBackoff(e, null, delaiBase, delaiMax);
+        console.warn(`Erreur réseau (${err && err.message ? err.message : err}) sur la requête, attente ${delai} ms avant essai ${e + 1}/${essais}`);
+        await new Promise((r) => setTimeout(r, delai));
+        continue;
+      }
+      throw new Error(`fetch failed après ${essais} essais (${err && err.message ? err.message : err}) : ${url}`);
+    }
+    if (response.status === 429 || response.status === 502 || response.status === 503 || response.status === 504) {
+      if (e < essais) {
+        const ra = response.headers.get("retry-after");
+        const delai = delaiBackoff(e, ra != null ? Number(ra) * 1000 : null, delaiBase, delaiMax);
+        console.warn(`${response.status} sur la requête, attente ${delai} ms avant essai ${e + 1}/${essais}`);
+        await new Promise((r) => setTimeout(r, delai));
+        continue;
+      }
+      const detail = await lireDetailErreur(response);
+      throw new Error(`Erreur API (${response.status})${detail} après ${essais} essais : ${url}`);
     }
     if (!response.ok) {
-      // inclure le "reason" renvoyé par Open-Meteo dans le message d'erreur
-      let detail = "";
-      try { detail = " — " + (await response.text()).slice(0, 200); } catch (e) {}
+      const detail = await lireDetailErreur(response);
       throw new Error(`Erreur API (${response.status})${detail} : ${url}`);
     }
     return response.json();
   }
-  throw new Error(`Erreur API (429) après ${essais} essais : ${url}`);
 }
 
 // Open-Meteo renvoie 429 si trop de points dans UNE requête : on découpe par
@@ -175,7 +210,7 @@ async function getGrilleMultiPoints(lats, lons) {
       `&forecast_days=${FORECAST_DAYS}`;
     const partie = await getJsonAvecRetry(url);
     if (Array.isArray(partie)) reponses.push(...partie);
-    await new Promise((r) => setTimeout(r, 200)); // rester sous la limite de débit
+    await new Promise((r) => setTimeout(r, 500)); // rester sous la limite de débit (l'IP du runner est déjà sollicitée)
   }
   return reponses;
 }
@@ -212,4 +247,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { construireGrille, bboxRouteAvecMarge, grilleDepuisBbox, getGrilleMultiPoints, getJsonAvecRetry, PAS, MARGE_DEG };
+module.exports = { construireGrille, bboxRouteAvecMarge, grilleDepuisBbox, getGrilleMultiPoints, getJsonAvecRetry, delaiBackoff, PAS, MARGE_DEG, FORECAST_DAYS };

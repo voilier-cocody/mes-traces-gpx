@@ -26,7 +26,10 @@ jobs:
       - name: Calculer le routage vers le waypoint d'arrivée (polaire du voilier)
         run: node .github/scripts/routage.js
 
+      # Non bloquant : si vent.json échoue (rate limit Open-Meteo), on valide quand même
+      # meteo.json/routage.json ; le client retombe sur Open-Meteo direct pour les particules.
       - name: Grille de vent pour les particules de la carte (mêmes prévisions que le routage)
+        continue-on-error: true
         run: node .github/scripts/vent.js
 
       - name: Commit si changement
