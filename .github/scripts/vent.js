@@ -13,7 +13,9 @@ const ventFile = path.join(REPO, "vent.json");
 // Même grille que côté client (routage.html) : 21 x 21 points à 0,5° = zone 10° x 10°
 const N = 21;
 const PAS = 0.5;
-const FORECAST_DAYS = 7;
+// 4 jours : au-delà, le volume points x heures x variables d'une requête
+// dépasse la limite d'Open-Meteo (HTTP 400). Un routage dépasse rarement 4 jours.
+const FORECAST_DAYS = 4;
 
 function lireJson(f) {
   try { return JSON.parse(fs.readFileSync(f, "utf-8")); } catch (e) { return null; }
@@ -118,7 +120,12 @@ async function getJsonAvecRetry(url, essais = 4) {
       await new Promise((r) => setTimeout(r, delai));
       continue;
     }
-    if (!response.ok) throw new Error(`Erreur API (${response.status}) : ${url}`);
+    if (!response.ok) {
+      // inclure le "reason" renvoyé par Open-Meteo dans le message d'erreur
+      let detail = "";
+      try { detail = " — " + (await response.text()).slice(0, 200); } catch (e) {}
+      throw new Error(`Erreur API (${response.status})${detail} : ${url}`);
+    }
     return response.json();
   }
   throw new Error(`Erreur API (429) après ${essais} essais : ${url}`);
