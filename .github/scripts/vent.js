@@ -198,13 +198,15 @@ async function getJsonAvecRetry(url, essais = 5, delaiBase = DELAI_BASE_MS, dela
   }
 }
 
-// Open-Meteo renvoie 429 si trop de points dans UNE requête : on découpe par
-// ligne de latitude (N points par appel) avec un petit délai entre les appels.
+// Open-Meteo renvoie 429 si trop de points dans UNE requête ET exige que
+// latitude et longitude aient le même nombre d'éléments (HTTP 400 sinon) :
+// on découpe par ligne de latitude en répétant la latitude pour chaque
+// longitude, avec un petit délai entre les appels.
 async function getGrilleMultiPoints(lats, lons) {
   const reponses = [];
   for (const lat of lats) {
     const url =
-      "https://api.open-meteo.com/v1/forecast?latitude=" + lat +
+      "https://api.open-meteo.com/v1/forecast?latitude=" + lons.map(() => lat).join(",") +
       "&longitude=" + lons.join(",") +
       "&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=UTC" +
       `&forecast_days=${FORECAST_DAYS}`;
