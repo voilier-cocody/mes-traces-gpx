@@ -26,11 +26,14 @@ jobs:
       - name: Calculer le routage vers le waypoint d'arrivée (polaire du voilier)
         run: node .github/scripts/routage.js
 
+      - name: Grille de vent pour les particules de la carte (mêmes prévisions que le routage)
+        run: node .github/scripts/vent.js
+
       - name: Commit si changement
         run: |
           git config user.name "meteo-bot"
           git config user.email "actions@github.com"
-          git add meteo.json alertes.json routage.json routage/routage.gpx
+          git add meteo.json alertes.json routage.json routage/routage.gpx vent.json
           git diff --cached --quiet && echo "Pas de changement" && exit 0
           git commit -m "Météo et alertes $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
           git remote set-url origin "https://voilier-cocody:${{ secrets.MAIN_PUSH_PAT }}@github.com/voilier-cocody/mes-traces-gpx.git"
