@@ -109,10 +109,36 @@ function construireGrille(reponses, latC, lonC) {
   return { nx, ny, lo1, la1, lo2, la2, dx: PAS, dy: PAS, times, u: serieU, v: serieV };
 }
 
-async function getJson(url) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Erreur API (${response.status}) : ${url}`);
-  return response.json();
+async function getJsonAvecRetry(url, essais = 4) {
+  for (let e = 1; e <= essais; e++) {
+    const response = await fetch(url);
+    if (response.status === 429 && e < essais) {
+      const delai = 2000 * Math.pow(2, e - 1); // 2s, 4s, 8s
+      console.warn(`429 (rate limit) sur la requête, attente ${delai} ms avant essai ${e + 1}/${essais}`);
+      await new Promise((r) => setTimeout(r, delai));
+      continue;
+    }
+    if (!response.ok) throw new Error(`Erreur API (${response.status}) : ${url}`);
+    return response.json();
+  }
+  throw new Error(`Erreur API (429) après ${essais} essais : ${url}`);
+}
+
+// Open-Meteo renvoie 429 si trop de points dans UNE requête : on découpe par
+// ligne de latitude (N points par appel) avec un petit délai entre les appels.
+async function getGrilleMultiPoints(lats, lons) {
+  const reponses = [];
+  for (const lat of lats) {
+    const url =
+      "https://api.open-meteo.com/v1/forecast?latitude=" + lat +
+      "&longitude=" + lons.join(",") +
+      "&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=UTC" +
+      `&forecast_days=${FORECAST_DAYS}`;
+    const partie = await getJsonAvecRetry(url);
+    if (Array.isArray(partie)) reponses.push(...partie);
+    await new Promise((r) => setTimeout(r, 200)); // rester sous la limite de débit
+  }
+  return reponses;
 }
 
 async function main() {
@@ -127,15 +153,9 @@ async function main() {
     lats.push(Number((centre.lat + k * PAS).toFixed(3)));
     lons.push(Number((centre.lon + k * PAS).toFixed(3)));
   }
-  const url =
-    "https://api.open-meteo.com/v1/forecast?latitude=" + lats.join(",") +
-    "&longitude=" + lons.join(",") +
-    "&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=UTC" +
-    `&forecast_days=${FORECAST_DAYS}`;
-
-  console.log(`Récupération grille vent ${N}x${N} à ${PAS}° centrée sur ${centre.lat.toFixed(3)}, ${centre.lon.toFixed(3)} (${lats.length * lons.length} points)...`);
-  const reponses = await getJson(url);
-  if (!Array.isArray(reponses)) throw new Error("Réponse Open-Meteo inattendue (pas un tableau)");
+  console.log(`Récupération grille vent ${N}x${N} à ${PAS}° centrée sur ${centre.lat.toFixed(3)}, ${centre.lon.toFixed(3)} (${lats.length * lons.length} points, ${lats.length} requêtes de ${lons.length} points)...`);
+  const reponses = await getGrilleMultiPoints(lats, lons);
+  if (!Array.isArray(reponses) || reponses.length === 0) throw new Error("Réponse Open-Meteo inattendue (pas un tableau)");
 
   const grille = construireGrille(reponses, centre.lat, centre.lon);
   if (!grille) throw new Error("Aucune série horaire reçue");
@@ -158,4 +178,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { construireGrille, centreDeLaRoute, N, PAS };
+module.exports = { construireGrille, centreDeLaRoute, getGrilleMultiPoints, getJsonAvecRetry, N, PAS };
