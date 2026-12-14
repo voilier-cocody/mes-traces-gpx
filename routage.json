@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T21:30:01.636Z",
+  "updatedAt": "2026-12-14T09:46:01.706Z",
   "active": true,
   "mode": "polaire",
   "destination": {
@@ -14,48 +14,48 @@
   },
   "distance_mn": 240.1,
   "cap_deg": 144,
-  "eta": "2026-12-15T08:00:00.000Z",
+  "eta": "2026-12-15T16:00:00.000Z",
   "eta_dans_prevision": true,
-  "duree_h": 34.5,
-  "vitesse_moyenne_nd": 6.96,
+  "duree_h": 30.2,
+  "vitesse_moyenne_nd": 7.94,
   "dangersRoute": [
-    {
-      "code": "vent_fort",
-      "label": "Vent fort",
-      "unite": "nd",
-      "max": 35,
-      "heureMax": "2026-12-14T04:00",
-      "latitude": 42.451,
-      "longitude": 5.434,
-      "distance_mn": 56
-    },
     {
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 45.7,
-      "heureMax": "2026-12-14T04:00",
-      "latitude": 42.451,
-      "longitude": 5.434,
-      "distance_mn": 56
+      "max": 37.3,
+      "heureMax": "2026-12-14T14:00",
+      "latitude": 42.775,
+      "longitude": 5.418,
+      "distance_mn": 40
+    },
+    {
+      "code": "vent_fort",
+      "label": "Vent fort",
+      "unite": "nd",
+      "max": 29.4,
+      "heureMax": "2026-12-14T14:00",
+      "latitude": 42.775,
+      "longitude": 5.418,
+      "distance_mn": 40
     },
     {
       "code": "vagues",
       "label": "Mer très forte",
       "unite": "m",
-      "max": 2.7,
-      "heureMax": "2026-12-14T10:00",
-      "latitude": 41.699,
-      "longitude": 6.045,
-      "distance_mn": 107
+      "max": 2.1,
+      "heureMax": "2026-12-14T15:00",
+      "latitude": 42.658,
+      "longitude": 5.536,
+      "distance_mn": 49
     }
   ],
   "previsionArrivee": {
-    "time": "2026-12-15T08:00",
-    "wind_speed_kn": 8,
-    "wind_direction": 293,
-    "wind_gusts_kn": 11.3,
-    "wave_height_m": 0.24,
-    "swell_height_m": 1.46
+    "time": "2026-12-15T16:00",
+    "wind_speed_kn": 3.1,
+    "wind_direction": 235,
+    "wind_gusts_kn": 4.7,
+    "wave_height_m": 0.14,
+    "swell_height_m": 1.1
   }
 }
