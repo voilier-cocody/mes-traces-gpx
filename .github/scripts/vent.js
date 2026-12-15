@@ -10,10 +10,15 @@ const routageFile = path.join(REPO, "routage.json");
 const positionFile = path.join(REPO, "position.json");
 const ventFile = path.join(REPO, "vent.json");
 
-// Grille vent : pas de 0,5°, zone = bbox de la route (tous les points du GPX)
-// + 1° de marge de chaque côté, arrondie aux multiples de 0,5° (évite aussi
-// que les coordonnées demandées soient snappées par Open-Meteo).
-const PAS = 0.5;
+// Grille vent : on tente d'abord un pas de 0,25° ; si Open-Meteo répond 429
+// (rate limit, volume de points x heures), on retombe sur 0,5°.
+// Modèle épinglé : ICON-EU (dwd_icon_eu, ~7 km sur l'Europe).
+// Zone = bbox de la route (tous les points du GPX) + 1° de marge de chaque
+// côté, arrondie aux multiples du pas (évite aussi que les coordonnées
+// demandées soient snappées par Open-Meteo).
+const PAS_HAUTE_RES = 0.25;
+const PAS_REPLI = 0.5;
+const MODELE = "dwd_icon_eu";
 const MARGE_DEG = 1;
 // 4 jours : au-delà, le volume points x heures x variables d'une requête
 // dépasse la limite d'Open-Meteo (HTTP 400). Un routage dépasse rarement 4 jours.
@@ -23,10 +28,10 @@ function lireJson(f) {
   try { return JSON.parse(fs.readFileSync(f, "utf-8")); } catch (e) { return null; }
 }
 
-// Bbox de la route + marge, arrondie aux multiples de PAS.
+// Bbox brute de la route.
 // Source : tous les points de routage/routage.gpx (départ -> arrivée réelle),
 // sinon routage.json (depuis/destination), sinon position.json.
-function bboxRouteAvecMarge() {
+function bboxRouteBrute() {
   const gpxFile = path.join(REPO, "routage/routage.gpx");
   if (fs.existsSync(gpxFile)) {
     const xml = fs.readFileSync(gpxFile, "utf-8");
@@ -40,35 +45,35 @@ function bboxRouteAvecMarge() {
         if (p.lon < minLon) minLon = p.lon;
         if (p.lon > maxLon) maxLon = p.lon;
       });
-      return arrondirBbox(minLat, maxLat, minLon, maxLon);
+      return { minLat, maxLat, minLon, maxLon };
     }
   }
   const r = lireJson(routageFile);
   if (r && r.depuis && r.destination) {
-    return arrondirBbox(
-      Math.min(r.depuis.latitude, r.destination.latitude),
-      Math.max(r.depuis.latitude, r.destination.latitude),
-      Math.min(r.depuis.longitude, r.destination.longitude),
-      Math.max(r.depuis.longitude, r.destination.longitude)
-    );
+    return {
+      minLat: Math.min(r.depuis.latitude, r.destination.latitude),
+      maxLat: Math.max(r.depuis.latitude, r.destination.latitude),
+      minLon: Math.min(r.depuis.longitude, r.destination.longitude),
+      maxLon: Math.max(r.depuis.longitude, r.destination.longitude),
+    };
   }
   const p = lireJson(positionFile);
   if (p && typeof p.latitude === "number") {
-    return arrondirBbox(p.latitude, p.latitude, p.longitude, p.longitude);
+    return { minLat: p.latitude, maxLat: p.latitude, minLon: p.longitude, maxLon: p.longitude };
   }
   return null;
 }
 
-function arrondirBbox(minLat, maxLat, minLon, maxLon) {
-  const f = (v) => Math.floor((v - MARGE_DEG) / PAS) * PAS;
-  const c = (v) => Math.ceil((v + MARGE_DEG) / PAS) * PAS;
-  return { latMin: f(minLat), latMax: c(maxLat), lonMin: f(minLon), lonMax: c(maxLon) };
+function arrondirBbox(b, pas) {
+  const f = (v) => Math.floor((v - MARGE_DEG) / pas) * pas;
+  const c = (v) => Math.ceil((v + MARGE_DEG) / pas) * pas;
+  return { latMin: f(b.minLat), latMax: c(b.maxLat), lonMin: f(b.minLon), lonMax: c(b.maxLon) };
 }
 
-function grilleDepuisBbox(bbox) {
+function grilleDepuisBbox(bbox, pas) {
   const lats = [], lons = [];
-  for (let la = bbox.latMin; la <= bbox.latMax + 1e-9; la += PAS) lats.push(Number(la.toFixed(3)));
-  for (let lo = bbox.lonMin; lo <= bbox.lonMax + 1e-9; lo += PAS) lons.push(Number(lo.toFixed(3)));
+  for (let la = bbox.latMin; la <= bbox.latMax + 1e-9; la += pas) lats.push(Number(la.toFixed(3)));
+  for (let lo = bbox.lonMin; lo <= bbox.lonMax + 1e-9; lo += pas) lons.push(Number(lo.toFixed(3)));
   return { lats, lons };
 }
 
@@ -85,7 +90,7 @@ function indexLePlusProche(arr, v) {
 // sur les coordonnées DEMANDÉES (lats/lons croissants). Open-Meteo arrondit les
 // coordonnées renvoyées à sa grille modèle : on mappe au plus proche voisin.
 // j = 0 au NORD, i = 0 à l'OUEST (convention du plugin leaflet-velocity).
-function construireGrille(reponses, lats, lons) {
+function construireGrille(reponses, lats, lons, pas) {
   const nx = lons.length, ny = lats.length;
   const lo1 = lons[0], lo2 = lons[nx - 1];
   const la1 = lats[ny - 1], la2 = lats[0];
@@ -140,7 +145,7 @@ function construireGrille(reponses, lats, lons) {
     }
   }
 
-  return { nx, ny, lo1, la1, lo2, la2, dx: PAS, dy: PAS, times, u: serieU, v: serieV };
+  return { nx, ny, lo1, la1, lo2, la2, dx: pas, dy: pas, times, u: serieU, v: serieV };
 }
 
 const DELAI_BASE_MS = 2000;
@@ -209,7 +214,7 @@ async function getGrilleMultiPoints(lats, lons) {
       "https://api.open-meteo.com/v1/forecast?latitude=" + lons.map(() => lat).join(",") +
       "&longitude=" + lons.join(",") +
       "&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=UTC" +
-      `&forecast_days=${FORECAST_DAYS}`;
+      `&forecast_days=${FORECAST_DAYS}&models=${MODELE}`;
     const partie = await getJsonAvecRetry(url);
     if (Array.isArray(partie)) reponses.push(...partie);
     await new Promise((r) => setTimeout(r, 500)); // rester sous la limite de débit (l'IP du runner est déjà sollicitée)
@@ -218,28 +223,41 @@ async function getGrilleMultiPoints(lats, lons) {
 }
 
 async function main() {
-  const bbox = bboxRouteAvecMarge();
-  if (!bbox) {
+  const brut = bboxRouteBrute();
+  if (!brut) {
     console.error("Erreur : aucune bbox (ni routage.gpx ni routage.json ni position.json).");
     process.exit(1);
   }
-  const { lats, lons } = grilleDepuisBbox(bbox);
-  console.log(`Récupération grille vent ${lats.length}x${lons.length} à ${PAS}° sur bbox route+${MARGE_DEG}° (lat ${bbox.latMin}..${bbox.latMax}, lon ${bbox.lonMin}..${bbox.lonMax}) : ${lats.length * lons.length} points, ${lats.length} requêtes de ${lons.length} points...`);
-  const reponses = await getGrilleMultiPoints(lats, lons);
-  if (!Array.isArray(reponses) || reponses.length === 0) throw new Error("Réponse Open-Meteo inattendue (pas un tableau)");
-
-  const grille = construireGrille(reponses, lats, lons);
-  if (!grille) throw new Error("Aucune série horaire reçue");
+  let grille = null, bbox = null;
+  for (const pas of [PAS_HAUTE_RES, PAS_REPLI]) {
+    bbox = arrondirBbox(brut, pas);
+    const { lats, lons } = grilleDepuisBbox(bbox, pas);
+    console.log(`Récupération grille vent ${lats.length}x${lons.length} à ${pas}° (modèle ${MODELE}) sur bbox route+${MARGE_DEG}° (lat ${bbox.latMin}..${bbox.latMax}, lon ${bbox.lonMin}..${bbox.lonMax}) : ${lats.length * lons.length} points, ${lats.length} requêtes de ${lons.length} points...`);
+    try {
+      const reponses = await getGrilleMultiPoints(lats, lons);
+      if (!Array.isArray(reponses) || reponses.length === 0) throw new Error("Réponse Open-Meteo inattendue (pas un tableau)");
+      grille = construireGrille(reponses, lats, lons, pas);
+      if (!grille) throw new Error("Aucune série horaire reçue");
+      break;
+    } catch (e) {
+      if (pas === PAS_HAUTE_RES && /\b429\b/.test(e.message)) {
+        console.warn(`429 en ${pas}° après retries : repli sur ${PAS_REPLI}°.`);
+        continue;
+      }
+      throw e;
+    }
+  }
+  if (!grille) throw new Error(`Grille vent indisponible à ${PAS_HAUTE_RES}° et ${PAS_REPLI}°`);
 
   const payload = {
     updatedAt: new Date().toISOString(),
-    source: "Open-Meteo",
+    source: "Open-Meteo " + MODELE,
     bbox,
     ...grille,
   };
   fs.writeFileSync(ventFile, JSON.stringify(payload));
   const tailleKo = Math.round(fs.statSync(ventFile).size / 1024);
-  console.log(`vent.json écrit : ${grille.times.length} heures x ${grille.nx * grille.ny} points (${tailleKo} Ko)`);
+  console.log(`vent.json écrit : ${grille.times.length} heures x ${grille.nx * grille.ny} points à ${grille.dx}° (${tailleKo} Ko)`);
 }
 
 if (require.main === module) {
@@ -249,4 +267,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { construireGrille, bboxRouteAvecMarge, grilleDepuisBbox, getGrilleMultiPoints, getJsonAvecRetry, delaiBackoff, PAS, MARGE_DEG, FORECAST_DAYS };
+module.exports = { construireGrille, bboxRouteBrute, arrondirBbox, grilleDepuisBbox, getGrilleMultiPoints, getJsonAvecRetry, delaiBackoff, PAS_HAUTE_RES, PAS_REPLI, MODELE, MARGE_DEG, FORECAST_DAYS };
