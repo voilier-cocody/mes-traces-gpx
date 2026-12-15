@@ -2,6 +2,7 @@
   "updatedAt": "2026-12-12T21:12:27Z",
   "source": "Beneteau Oceanis 423 (polaire constructeur)",
   "twaMinimum_deg": 52,
+  "ajustementVitesse_pct": 85,
   "vents_nd": [
     4,
     6,
