@@ -306,9 +306,14 @@ function previsionsAuPoint(prev, nbPoints, pasMn, s, tMs) {
 // --- SIMULATION DE LA ROUTE (pas d'une heure, cap recalculé à chaque pas) ---
 // La trajectoire simulée (track) sert aussi à détecter les dangers météo sur la route.
 
+function coefAjustementPolaire(polaire) {
+  const pct = polaire && typeof polaire.ajustementVitesse_pct === "number" ? polaire.ajustementVitesse_pct : 100;
+  return (pct > 0 ? pct : 100) / 100;
+}
+
 // Vitesse retenue : à la voile selon la polaire, mais sous SEUIL_MOTEUR_ND on met le moteur
 function vitesseAvecMoteur(polaire, tws, twa) {
-  const v = polarVitesse(polaire, tws, twa);
+  const v = polarVitesse(polaire, tws, twa) * coefAjustementPolaire(polaire);
   return v < SEUIL_MOTEUR_ND ? VITESSE_MOTEUR_ND : v;
 }
 
@@ -868,6 +873,7 @@ async function calculerRoutage() {
     mode = "polaire";
     vitesseVoileFn = function(m, twa) {
       return polarVitesse(polaire, m.tws, twa) *
+        coefAjustementPolaire(polaire) *
         penaliteMer(polaire, Math.max(m.wave, m.swell), twa);
     };
     vitesseFn = function(m, twa) {
