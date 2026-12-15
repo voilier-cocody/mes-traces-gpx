@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-15T07:57:14.682Z",
+  "updatedAt": "2026-12-15T11:14:25.136Z",
   "active": true,
   "mode": "polaire",
   "destination": {
@@ -14,17 +14,17 @@
   },
   "distance_mn": 265.1,
   "cap_deg": 143,
-  "eta": "2026-12-17T14:57:14.681Z",
+  "eta": "2026-12-18T05:14:25.134Z",
   "eta_dans_prevision": true,
-  "duree_h": 55,
-  "vitesse_moyenne_nd": 4.82,
+  "duree_h": 66,
+  "vitesse_moyenne_nd": 4.02,
   "dangersRoute": [],
   "previsionArrivee": {
-    "time": "2026-12-17T15:00",
-    "wind_speed_kn": 10,
-    "wind_direction": 141,
-    "wind_gusts_kn": 18.1,
-    "wave_height_m": 0.3,
-    "swell_height_m": 0.24
+    "time": "2026-12-18T05:00",
+    "wind_speed_kn": 6.8,
+    "wind_direction": 143,
+    "wind_gusts_kn": 10.9,
+    "wave_height_m": 0.18,
+    "swell_height_m": 0.98
   }
 }
