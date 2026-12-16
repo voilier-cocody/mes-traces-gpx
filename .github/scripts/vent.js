@@ -18,7 +18,7 @@ const ventFile = path.join(REPO, "vent.json");
 // demandées soient snappées par Open-Meteo).
 const PAS_HAUTE_RES = 0.25;
 const PAS_REPLI = 0.5;
-const MODELE = "dwd_icon_eu";
+const MODELE = "";
 const MARGE_DEG = 1;
 // 4 jours : au-delà, le volume points x heures x variables d'une requête
 // dépasse la limite d'Open-Meteo (HTTP 400). Un routage dépasse rarement 4 jours.
