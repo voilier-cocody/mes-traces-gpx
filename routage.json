@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-16T14:27:02.041Z",
+  "updatedAt": "2026-12-16T21:02:14.301Z",
   "active": true,
   "mode": "polaire",
   "destination": {
@@ -14,28 +14,17 @@
   },
   "distance_mn": 107.4,
   "cap_deg": 231,
-  "eta": "2026-12-17T11:27:02.037Z",
+  "eta": "2026-12-17T18:02:14.299Z",
   "eta_dans_prevision": true,
   "duree_h": 21,
   "vitesse_moyenne_nd": 5.12,
-  "dangersRoute": [
-    {
-      "code": "rafales",
-      "label": "Rafales violentes",
-      "unite": "nd",
-      "max": 32.3,
-      "heureMax": "2026-12-17T01:27",
-      "latitude": 42.661,
-      "longitude": 4.059,
-      "distance_mn": 61
-    }
-  ],
+  "dangersRoute": [],
   "previsionArrivee": {
-    "time": "2026-12-17T11:00",
-    "wind_speed_kn": 0.6,
-    "wind_direction": 288,
-    "wind_gusts_kn": 3.3,
-    "wave_height_m": 0.34,
-    "swell_height_m": 0.32
+    "time": "2026-12-17T18:00",
+    "wind_speed_kn": 19.9,
+    "wind_direction": 143,
+    "wind_gusts_kn": 29.7,
+    "wave_height_m": 0.68,
+    "swell_height_m": 0.38
   }
 }
