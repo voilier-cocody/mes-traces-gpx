@@ -957,7 +957,6 @@ async function calculerRoutage() {
     updatedAt: new Date().toISOString(),
     active: true,
     mode: mode,
-    modeleMeteo: MODELE_METEO,
     destination: {
       nom: typeof destination.nom === "string" ? destination.nom : null,
       latitude: arrivee.latitude,
