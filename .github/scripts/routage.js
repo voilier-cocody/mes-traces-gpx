@@ -13,6 +13,7 @@ const gpxFile = path.join(__dirname, "../../routage/routage.gpx");
 const masqueFile = path.join(__dirname, "../../routage/masque-terre.json");
 
 const FORECAST_DAYS = 7; // maximum de l'API marine Open-Meteo
+const MODELE_METEO = process.env.MODELE_METEO || "gfs_seamless"; // modèle Open-Meteo (passé par meteo.yml)
 const RAYON_TERRE_MN = 3440.065;
 const VITESSE_CONSTANTE_DEFAUT_ND = 5;
 const SEUIL_MOTEUR_ND = 3;   // sous 3 nd à la voile, on met le moteur
@@ -217,7 +218,7 @@ async function getJson(url, tentative) {
 async function previsionsRoute(points) {
   const lats = points.map(function(p) { return p.latitude.toFixed(4); }).join(",");
   const lons = points.map(function(p) { return p.longitude.toFixed(4); }).join(",");
-  const common = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}`;
+  const common = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}&models=${MODELE_METEO}`;
   const forecast = await getJson(
     `https://api.open-meteo.com/v1/forecast?${common}` +
     `&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn`
@@ -341,7 +342,7 @@ async function construireChampVent(depart, arrivee) {
     const url = "https://api.open-meteo.com/v1/forecast?latitude=" +
       chunk.map(function(p) { return p[0]; }).join(",") +
       "&longitude=" + chunk.map(function(p) { return p[1]; }).join(",") +
-      `&timezone=UTC&forecast_days=${FORECAST_DAYS}&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn`;
+      `&timezone=UTC&forecast_days=${FORECAST_DAYS}&models=${MODELE_METEO}&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn`;
     const j = await getJson(url);
     if (j && j.error) throw new Error("API vent : " + (j.reason || "erreur"));
     const parPoint = Array.isArray(j) ? j : [j];
@@ -956,6 +957,7 @@ async function calculerRoutage() {
     updatedAt: new Date().toISOString(),
     active: true,
     mode: mode,
+    modeleMeteo: MODELE_METEO,
     destination: {
       nom: typeof destination.nom === "string" ? destination.nom : null,
       latitude: arrivee.latitude,
@@ -988,7 +990,7 @@ async function calculerRoutage() {
 
   fs.writeFileSync(routageFile, JSON.stringify(out, null, 2));
   console.log(
-    `Routage [${mode}] vers ${out.destination.nom || "waypoint"} : ` +
+    `Routage [${mode}] (modèle ${MODELE_METEO}) vers ${out.destination.nom || "waypoint"} : ` +
     `${out.distance_mn} mn, cap ${out.cap_deg}°, ` +
     (eta ? `ETA ${out.eta} (${out.duree_h} h à ${out.vitesse_moyenne_nd} nd en moyenne)` : "ETA hors horizon de simulation") +
     (dangersRoute.length > 0 ? ` — ${dangersRoute.length} danger(s) détecté(s) sur la route` : "") +

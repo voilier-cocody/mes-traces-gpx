@@ -4,6 +4,21 @@ on:
   schedule:
     - cron: "18 0,6,12,18 * * *"
   workflow_dispatch:
+    inputs:
+      modele:
+        description: "Modèle météo Open-Meteo pour le routage"
+        required: false
+        default: "gfs_seamless"
+        type: choice
+        options:
+          - gfs_seamless
+          - ecmwf_ifs025
+          - icon_seamless
+          - gfs_graphcast
+          - ecmwf_ifs04
+          - bom_access_global
+          - metoffice_unified_model_global
+          - jma_msm
 
 permissions:
   contents: write
@@ -24,6 +39,8 @@ jobs:
         run: node .github/scripts/meteo.js
 
       - name: Calculer le routage vers le waypoint d'arrivée (polaire du voilier)
+        env:
+          MODELE_METEO: ${{ inputs.modele || 'gfs_seamless' }}
         run: node .github/scripts/routage.js
 
       # Non bloquant : si vent.json échoue (rate limit Open-Meteo), on valide quand même
