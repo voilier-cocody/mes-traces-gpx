@@ -75,7 +75,7 @@ jobs:
           git remote set-url origin "https://voilier-cocody:${{ secrets.MAIN_PUSH_PAT }}@github.com/voilier-cocody/mes-traces-gpx.git"
           git push
 
-      - name: Vérifier les dangers météo (24 h) et alerter par e-mail (capture de la carte uniquement si e-mail envoyé)
+      - name: Vérifier les dangers météo (24 h) et alerter par e-mail si seuil dépassé
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
