@@ -19,7 +19,7 @@ const ventFile = path.join(REPO, `vent-${MODELE}.json`);
 // demandées soient snappées par Open-Meteo).
 const PAS_HAUTE_RES = 0.25;
 const PAS_REPLI = 0.5;
-const MARGE_DEG = 1;
+const MARGE_DEG = 2;
 // 4 jours : au-delà, le volume points x heures x variables d'une requête
 // dépasse la limite d'Open-Meteo (HTTP 400). Un routage dépasse rarement 4 jours.
 const FORECAST_DAYS = 4;
@@ -29,10 +29,24 @@ function lireJson(f) {
 }
 
 // Bbox brute de la route.
-// Source : d'abord le GPX du MÊME modèle (routage/routage-<modele>.gpx), pour que
-// le centre de la grille corresponde à la route affichée côté client ; sinon l'union
-// de tous les routage-*.gpx, sinon routage-*.json, sinon position.json.
+// Source prioritaire : la LIGNE DIRECTE position -> destination (stable entre les
+// runs, contrairement au GPX du run précédent dont les contournements ont pu
+// changer) ; la marge MARGE_DEG couvre justement ces contournements. Sinon GPX du
+// même modèle, sinon union des routage-*.gpx, sinon position seule.
 function bboxRouteBrute() {
+  const pos = lireJson(positionFile);
+  const dest = lireJson(path.join(REPO, "destination.json"));
+  if (pos && typeof pos.latitude === "number" && typeof pos.longitude === "number") {
+    if (dest && dest.active === true && typeof dest.latitude === "number" && typeof dest.longitude === "number") {
+      return {
+        minLat: Math.min(pos.latitude, dest.latitude),
+        maxLat: Math.max(pos.latitude, dest.latitude),
+        minLon: Math.min(pos.longitude, dest.longitude),
+        maxLon: Math.max(pos.longitude, dest.longitude),
+      };
+    }
+    return { minLat: pos.latitude, maxLat: pos.latitude, minLon: pos.longitude, maxLon: pos.longitude };
+  }
   const dirRoutage = path.join(REPO, "routage");
   const gpxPerso = path.join(dirRoutage, `routage-${MODELE}.gpx`);
   const gpxFiles = fs.existsSync(gpxPerso)
