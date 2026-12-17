@@ -5,14 +5,6 @@ const { execSync } = require("child_process");
 const meteoFile = path.join(__dirname, "../../meteo.json");
 const positionFile = path.join(__dirname, "../../position.json");
 const alertesFile = path.join(__dirname, "../../alertes.json");
-function fichierRoutage() {
-  const ref = path.join(__dirname, "../../routage-gfs_seamless.json");
-  if (fs.existsSync(ref)) return ref;
-  const dir = path.join(__dirname, "../../");
-  const trouve = fs.readdirSync(dir).filter((f) => /^routage-.*\.json$/.test(f)).sort()[0];
-  return trouve ? path.join(dir, trouve) : ref;
-}
-const routageFile = fichierRoutage();
 const captureFiles = [
   path.join(__dirname, "../../capture-carte-vent.png"),
   path.join(__dirname, "../../capture-carte-mer.png")
@@ -108,17 +100,25 @@ function htmlRisques(risques) {
   }).join("");
 }
 
-// Waypoint d'arrivée (calculé par meteo.js dans routage.json). Reste privé :
-// repris uniquement dans les e-mails d'alerte, jamais affiché sur la carte.
-function lireRoutage() {
-  if (!fs.existsSync(routageFile)) return null;
-  try {
-    const r = JSON.parse(fs.readFileSync(routageFile, "utf-8"));
-    return r && r.active === true ? r : null;
-  } catch (e) {
-    console.warn("routage.json illisible, bloc routage ignoré dans l'e-mail.");
-    return null;
+// Tous les routages actifs, un par modèle météo (routage-<modele>.json écrits par
+// routage.js). Le modèle est déduit du nom de fichier.
+function lireRoutages() {
+  const dir = path.join(__dirname, "../../");
+  const fichiers = fs.existsSync(dir)
+    ? fs.readdirSync(dir).filter((f) => /^routage-.*\.json$/.test(f)).sort()
+    : [];
+  const out = [];
+  for (const f of fichiers) {
+    try {
+      const r = JSON.parse(fs.readFileSync(path.join(dir, f), "utf-8"));
+      if (r && r.active === true) {
+        out.push({ modele: f.replace(/^routage-/, "").replace(/\.json$/, ""), data: r });
+      }
+    } catch (e) {
+      console.warn(f + " illisible, ignoré dans l'alerte.");
+    }
   }
+  return out;
 }
 
 function heureFrIso(iso) {
@@ -127,13 +127,14 @@ function heureFrIso(iso) {
   }) + " UTC";
 }
 
-function htmlRoutage(routage) {
+function htmlRoutage(routage, labelModele) {
   if (!routage) return "";
   var d = routage.destination || {};
   var etaTxt = routage.eta
     ? heureFrIso(routage.eta) + (routage.eta_dans_prevision === false ? " (hors fenêtre de prévision)" : "")
     : "inconnue (hors horizon de simulation)";
-  var html = "<h3>🎯 Waypoint d'arrivée" + (d.nom ? " : " + d.nom : "") + "</h3><ul>" +
+  var html = "<h3>🎯 Waypoint d'arrivée" + (d.nom ? " : " + d.nom : "") +
+    (labelModele ? " — modèle " + labelModele : "") + "</h3><ul>" +
     "<li>Distance : " + routage.distance_mn + " mn — cap " + routage.cap_deg + "°</li>" +
     "<li>ETA (" + (typeof routage.vitesse_moyenne_nd === "number" ? routage.vitesse_moyenne_nd + " nd en moyenne, " : "") +
     "durée " + (typeof routage.duree_h === "number" ? routage.duree_h + " h" : "inconnue") + ") : " + etaTxt + "</li>";
@@ -148,35 +149,51 @@ function htmlRoutage(routage) {
   return html + "</ul>";
 }
 
-// Dangers prévus le long de la route simulée (calculés par routage.js dans routage.json)
+// Dangers prévus le long de la route simulée (calculés par routage.js dans chaque
+// routage-<modele>.json), groupés par modèle : un danger sur N'IMPORTE QUEL modèle
+// déclenche l'alerte.
 function htmlDangersRoute(dangers) {
   if (!dangers || dangers.length === 0) return "";
-  return "<h3>🧭 Dangers prévus sur la route</h3><ul>" + dangers.map(function(d) {
-    return "<li><b>" + d.label + "</b> : " + d.max + " " + d.unite +
-      " prévu le " + heureFr(d.heureMax) +
-      (typeof d.distance_mn === "number" ? " à " + d.distance_mn + " mn du départ" : "") +
-      (typeof d.latitude === "number" ? " (" + d.latitude.toFixed(2) + ", " + d.longitude.toFixed(2) + ")" : "") +
-      "</li>";
-  }).join("") + "</ul>";
+  const parModele = {};
+  for (const d of dangers) {
+    const m = d.modele || "";
+    (parModele[m] = parModele[m] || []).push(d);
+  }
+  return Object.keys(parModele).map(function(m) {
+    return "<h3>🧭 Dangers prévus sur la route" + (m ? " — modèle " + m : "") + "</h3><ul>" +
+      parModele[m].map(function(d) {
+        return "<li><b>" + d.label + "</b> : " + d.max + " " + d.unite +
+          " prévu le " + heureFr(d.heureMax) +
+          (typeof d.distance_mn === "number" ? " à " + d.distance_mn + " mn du départ" : "") +
+          (typeof d.latitude === "number" ? " (" + d.latitude.toFixed(2) + ", " + d.longitude.toFixed(2) + ")" : "") +
+          "</li>";
+      }).join("") + "</ul>";
+  }).join("");
 }
 
 async function verifierAlertes() {
   const maintenant = new Date();
-  const routage = lireRoutage();
+  const routages = lireRoutages();
+  const routageRef = routages.find(function(r) { return r.modele === "gfs_seamless"; }) || routages[0] || null;
   // En mode routage (destination active) : on exploite l'horizon de prévision
-  // disponible dans meteo.json, mais borné par l'ETA — au-delà de l'arrivée,
-  // l'alerte locale ne sert plus (le bateau est à la destination, couvert par
-  // sa position courante). Hors routage : fenêtre de 24 h.
+  // disponible dans meteo.json, mais borné par l'ETA le plus tard des modèles —
+  // au-delà de l'arrivée, l'alerte locale ne sert plus (le bateau est à la
+  // destination, couvert par sa position courante). Hors routage : fenêtre de 24 h.
   let fenetreHeures = FENETRE_HEURES;
-  if (routage) {
+  if (routages.length > 0) {
     let horizonHeures = Infinity;
     if (Array.isArray(meteo.hourly) && meteo.hourly.length > 0) {
       const dernier = new Date(meteo.hourly[meteo.hourly.length - 1].time + "Z");
       horizonHeures = (dernier.getTime() - maintenant.getTime()) / 3600000;
     }
-    if (routage.eta) {
-      const etaMs = new Date(routage.eta).getTime();
-      fenetreHeures = Math.max(0, Math.min(horizonHeures, (etaMs - maintenant.getTime()) / 3600000));
+    let etaMaxMs = null;
+    for (const r of routages) {
+      if (!r.data.eta) continue;
+      const t = new Date(r.data.eta).getTime();
+      if (etaMaxMs === null || t > etaMaxMs) etaMaxMs = t;
+    }
+    if (etaMaxMs !== null) {
+      fenetreHeures = Math.max(0, Math.min(horizonHeures, (etaMaxMs - maintenant.getTime()) / 3600000));
     } else {
       fenetreHeures = Math.max(FENETRE_HEURES, horizonHeures);
     }
@@ -203,7 +220,11 @@ async function verifierAlertes() {
     }
   }
 
-  const dangersRoute = routage && Array.isArray(routage.dangersRoute) ? routage.dangersRoute : [];
+  const dangersRoute = [];
+  for (const r of routages) {
+    const liste = Array.isArray(r.data.dangersRoute) ? r.data.dangersRoute : [];
+    for (const d of liste) dangersRoute.push(Object.assign({ modele: r.modele }, d));
+  }
   const active = risques.length > 0 || dangersRoute.length > 0;
 
   let ancienne = { active: false };
@@ -220,13 +241,15 @@ async function verifierAlertes() {
     : "inconnue";
 
   if (active && !ancienne.active) {
+    const modelesDangereux = [...new Set(dangersRoute.map(function(d) { return d.modele; }))];
     const sujet = risques.length > 0
       ? "⛔ Alerte météo dans les " + Math.round(fenetreHeures) + " h — position " + coordonnees
       : "⛔ Danger météo prévu sur la route" +
-        (routage && routage.destination && routage.destination.nom ? " vers " + routage.destination.nom : "");
+        (modelesDangereux.length > 0 ? " (modèles : " + modelesDangereux.join(", ") + ")" : "") +
+        (routageRef && routageRef.data.destination && routageRef.data.destination.nom ? " vers " + routageRef.data.destination.nom : "");
     console.log("DANGER détecté" +
       (risques.length > 0 ? " dans les " + Math.round(fenetreHeures) + " h : " + risques.map(r => r.label).join(", ") : "") +
-      (dangersRoute.length > 0 ? " sur la route : " + dangersRoute.map(d => d.label).join(", ") : ""));
+      (dangersRoute.length > 0 ? " sur la route : " + dangersRoute.map(d => d.label + " [" + d.modele + "]").join(", ") : ""));
     let html = "<h2>⛔ Alerte météo</h2>";
     if (risques.length > 0) {
       html += "<p>Au moins un seuil de danger est prévu dans les prochaines " + Math.round(fenetreHeures) + " h " +
@@ -234,7 +257,7 @@ async function verifierAlertes() {
         "<ul>" + htmlRisques(risques) + "</ul>";
     }
     html += htmlDangersRoute(dangersRoute) +
-      htmlRoutage(routage) +
+      routages.map(function(r) { return htmlRoutage(r.data, r.modele); }).join("") +
       "<p>Données : Open-Meteo, " + (meteo.updatedAt || "") + ".</p>";
     await envoyerEmail(sujet, html, capturerCartes());
   } else if (!active && ancienne.active) {
@@ -243,12 +266,12 @@ async function verifierAlertes() {
       "✅ Fin d'alerte météo — position " + coordonnees,
       "<h2>✅ Fin d'alerte météo</h2><p>Plus aucun seuil de danger n'est prévu dans les prochaines " +
       Math.round(fenetreHeures) + " h autour de la position (" + coordonnees + ").</p>" +
-      htmlRoutage(routage),
+      routages.map(function(r) { return htmlRoutage(r.data, r.modele); }).join(""),
       capturerCartes()
     );
   } else if (active) {
     console.log("Alerte déjà active, pas de nouvel e-mail. Risques : " +
-      risques.map(r => r.label).concat(dangersRoute.map(d => d.label + " (route)")).join(", "));
+      risques.map(r => r.label).concat(dangersRoute.map(d => d.label + " [" + d.modele + "] (route)")).join(", "));
   } else {
     console.log("Aucun danger prévu dans les " + Math.round(fenetreHeures) + " h.");
   }
@@ -259,6 +282,9 @@ async function verifierAlertes() {
     active: active,
     risques: risques,
     dangersRoute: dangersRoute,
+    routages: routages.map(function(r) {
+      return { modele: r.modele, eta: r.data.eta || null, duree_h: r.data.duree_h };
+    }),
     position: position ? { latitude: position.latitude, longitude: position.longitude } : null
   };
   fs.writeFileSync(alertesFile, JSON.stringify(out, null, 2));
