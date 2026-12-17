@@ -218,13 +218,16 @@ async function getJson(url, tentative) {
 async function previsionsRoute(points) {
   const lats = points.map(function(p) { return p.latitude.toFixed(4); }).join(",");
   const lons = points.map(function(p) { return p.longitude.toFixed(4); }).join(",");
-  const common = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}&models=${MODELE_METEO}`;
+  // Le modèle choisi ne s'applique qu'au vent (API forecast) : l'API marine
+  // ne propose pas tous les modèles, on reste sur son modèle par défaut (GFS).
+  const commonVent = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}&models=${MODELE_METEO}`;
+  const commonMer = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}`;
   const forecast = await getJson(
-    `https://api.open-meteo.com/v1/forecast?${common}` +
+    `https://api.open-meteo.com/v1/forecast?${commonVent}` +
     `&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn`
   );
   const marine = await getJson(
-    `https://marine-api.open-meteo.com/v1/marine?${common}` +
+    `https://marine-api.open-meteo.com/v1/marine?${commonMer}` +
     `&hourly=wind_wave_height,wind_wave_direction,swell_wave_height,swell_wave_direction`
   );
 
@@ -989,7 +992,7 @@ async function calculerRoutage() {
 
   fs.writeFileSync(routageFile, JSON.stringify(out, null, 2));
   console.log(
-    `Routage [${mode}] (modèle ${MODELE_METEO}) vers ${out.destination.nom || "waypoint"} : ` +
+    `Routage [${mode}] (vent : modèle ${MODELE_METEO}, mer : appel marine inchangé, sans models) vers ${out.destination.nom || "waypoint"} : ` +
     `${out.distance_mn} mn, cap ${out.cap_deg}°, ` +
     (eta ? `ETA ${out.eta} (${out.duree_h} h à ${out.vitesse_moyenne_nd} nd en moyenne)` : "ETA hors horizon de simulation") +
     (dangersRoute.length > 0 ? ` — ${dangersRoute.length} danger(s) détecté(s) sur la route` : "") +
