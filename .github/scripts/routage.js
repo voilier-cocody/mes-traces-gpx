@@ -277,12 +277,12 @@ tentative = tentative || 1;
 const response = await fetch(url);
 if ((response.status === 429 || response.status >= 500) && tentative < 6) {
 const attente = tentative * 10000;
-console.warn(API ${response.status}, nouvelle tentative dans ${attente / 1000} s...);
+console.warn(`API ${response.status}, nouvelle tentative dans ${attente / 1000} s...`);
 await new Promise(function(r) { setTimeout(r, attente); });
 return getJson(url, tentative + 1);
 }
 if (!response.ok) {
-throw new Error(Erreur API (${response.status}) : ${url.slice(0, 120)}...);
+throw new Error(`Erreur API (${response.status}) : ${url.slice(0, 120)}...`);
 }
 return response.json();
 }
@@ -395,11 +395,11 @@ ws.push(a); wd.push(b); wg.push(c);
 }
 f = { time: grille.times, wind_speed_10m: ws, wind_direction_10m: wd, wind_gusts_10m: wg };
 } else {
-console.warn(vent-${MODELE_METEO}.json illisible : repli sur l'API forecast (modèle ${MODELE_METEO}).);
-const commonVent = latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}&models=${MODELE_METEO};
+console.warn(`vent-${MODELE_METEO}.json illisible : repli sur l'API forecast (modèle ${MODELE_METEO}).`);
+const commonVent = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}&models=${MODELE_METEO}`;
 const forecast = await getJson(
-https://open-meteo.com{commonVent} +
-&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn
+`https://api.open-meteo.com/v1/forecast?${commonVent}` +
+    `&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn`
 );
 f = normaliser(forecast, ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m"]);
 }
@@ -409,10 +409,10 @@ if (mer) {
 m = mer;
 } else {
 console.warn("mer.json absent ou route différente : repli sur l'API marine (sans models).");
-const commonMer = latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS};
+const commonMer = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}`;
 const marine = await getJson(
-https://open-meteo.com{commonMer} +
-&hourly=wind_wave_height,wind_wave_direction,swell_wave_height,swell_wave_direction
+`https://marine-api.open-meteo.com/v1/marine?${commonMer}` +
+    `&hourly=wind_wave_height,wind_wave_direction,swell_wave_height,swell_wave_direction`
 );
 m = normaliser(marine, ["wind_wave_height", "wind_wave_direction", "swell_wave_height", "swell_wave_direction"]);
 }
@@ -653,10 +653,10 @@ const tws = new Float64Array(pts.length).fill(8);
 const wdir = new Float64Array(pts.length).fill(0);
 for (let b = 0; b < pts.length; b += 400) {
 const chunk = pts.slice(b, b + 400);
-const url = "open-meteo.com" +
+const url = "https://api.open-meteo.com/v1/forecast?latitude=" +
 chunk.map(function(p) { return p[0]; }).join(",") +
 "&longitude=" + chunk.map(function(p) { return p[1]; }).join(",") +
-&timezone=UTC&forecast_days=${FORECAST_DAYS}&models=${MODELE_METEO}&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn;
+`&timezone=UTC&forecast_days=${FORECAST_DAYS}&models=${MODELE_METEO}&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn`;
 const j = await getJson(url);
 if (j && j.error) throw new Error("API vent : " + (j.reason || "erreur"));
 const parPoint = Array.isArray(j) ? j : [j];
@@ -1011,14 +1011,12 @@ const twa = out.twa_recommande_deg != null ? Math.round(out.twa_recommande_deg) 
 const spd = out.vitesse_moyenne_nd != null ? out.vitesse_moyenne_nd.toFixed(1) : "-";
 const dtw = out.distance_mn != null ? Math.round(out.distance_mn) : "-";
 const eta = out.eta ? out.eta.slice(5, 16).replace("T", " ") + "Z" : "NA";
-const age = out.position_age_min != null ?  AGE${out.position_age_min}M : "";
+const age = out.position_age_min != null ? ` AGE${out.position_age_min}M` : "";
 const danger = out.dangersRoute && out.dangersRoute.length > 0
-?  WARN:${out.dangersRoute[0].code.slice(0, 4).toUpperCase()}${out.dangersRoute[0].max}
+? ` WARN:${out.dangersRoute[0].code.slice(0, 4).toUpperCase()}${out.dangersRoute[0].max}`
 : "";
-return RTG ${hhmm} HDG${hdg} TWA${twa} ${spd}kt D${dtw}NM ETA ${eta}${age}${danger}
-.replace(/[^\x20-\x7E]/
-g, "")
-.slice(0, 160);
+return `RTG ${hhmm} HDG${hdg} TWA${twa} ${spd}kt D${dtw}NM ETA ${eta}${age}${danger}`
+    .replace(/[^\x20-\x7E]/g, "").slice(0, 160);
 }
 function previsionAuWaypoint(prev, nbPoints, eta) {
 const i = nbPoints - 1;
@@ -1046,7 +1044,7 @@ return Math.round(value * factor) / factor;
 }
 // --- GPX DE LA TRAJECTOIRE SIMULÉE ---
 function xmlEscape(s) {
-return String(s).replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">").replace(/"/g, """);
+return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 function fabriquerGpx(titre, segments) {
 const pts = segments.map(function(e) {
@@ -1094,7 +1092,7 @@ updatedAt: new Date().toISOString(),
 active: false
 }, null, 2));
 ecrireGpx("Aucun routage actif", []);
-console.log(Aucun waypoint d'arrivée actif : routage-${MODELE_METEO}.json marqué inactif.);
+console.log(`Aucun waypoint d'arrivée actif : routage-${MODELE_METEO}.json marqué inactif.`);
 process.exit(0);
 }
 const maintenantMs = Date.now();
@@ -1145,7 +1143,7 @@ const masque = construireMasqueTerre();
 const margeTerreMn = typeof destination.margeTerre_mn === "number" && destination.margeTerre_mn >= 0
 ? destination.margeTerre_mn : MARGE_TERRE_DEFAUT_MN;
 if (masque) {
-console.log(Masque terre : grille raster ${masque.resDeg}°, marge de sécurité ${margeTerreMn} mn.);
+console.log(`Masque terre : grille raster ${masque.resDeg}°, marge de sécurité ${margeTerreMn} mn.`);
 } else {
 console.warn("routage/masque-terre.json absent : routage sans contournement d'obstacles.");
 }
@@ -1188,7 +1186,7 @@ champ = champVentRepli();
 const chemin = cheminGrille(depart, arrivee, masque, margeTerreMn, champ, twaMin, vitesseVoileFn, vitesseFn);
 if (chemin && chemin.length > 1) {
 objectifs = chemin;
-console.log(Chemin optimal de repli calculé : ${chemin.length} waypoints.);
+console.log(`Chemin optimal de repli calculé : ${chemin.length} waypoints.`);
 }
 }
 sim = simulerRoute(
@@ -1239,11 +1237,11 @@ segments
 );
 fs.writeFileSync(routageFile, JSON.stringify(out, null, 2));
 console.log(
-Routage [${mode}/${out.methode_routage}] vers ${out.destination.nom || "waypoint"} :  +
-${out.distance_mn} mn, cap barre ${out.cap_recommande_deg}° (ortho ${out.cap_deg}°),  +
-(eta ? ETA ${out.eta} (${out.duree_h} h à ${out.vitesse_moyenne_nd} nd) : "ETA hors horizon") +
- | SAT: ${out.alerte_sat}
-);
+`Routage [${mode}/${out.methode_routage}] vers ${out.destination.nom || "waypoint"} : ` +
+    `${out.distance_mn} mn, cap barre ${out.cap_recommande_deg}° (ortho ${out.cap_deg}°), ` +
+    (eta ? `ETA ${out.eta} (${out.duree_h} h à ${out.vitesse_moyenne_nd} nd)` : "ETA hors horizon") +
+    ` | SAT: ${out.alerte_sat}`
+  );
 process.exit(0);
 }
 calculerRoutage().catch(function(error) {
