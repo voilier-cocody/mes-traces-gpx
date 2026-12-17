@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-17T15:58:07.693Z",
+  "updatedAt": "2026-12-17T16:09:16.174Z",
   "active": true,
   "mode": "polaire",
   "methode_routage": "dijkstra_simulation",
@@ -13,12 +13,12 @@
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "position_age_min": 67544,
+  "position_age_min": 67555,
   "distance_mn": 187.7,
   "cap_deg": 118,
   "cap_recommande_deg": 183,
   "twa_recommande_deg": 52,
-  "eta": "2026-12-19T02:58:07.693Z",
+  "eta": "2026-12-19T03:09:16.174Z",
   "eta_dans_prevision": true,
   "duree_h": 35,
   "vitesse_moyenne_nd": 5.36,
@@ -31,5 +31,5 @@
     "wave_height_m": 0.64,
     "swell_height_m": 1.78
   },
-  "alerte_sat": "RTG 1558Z HDG183 TWA52 5.4kt D188NM ETA 12-19 02:58Z AGE67544M"
+  "alerte_sat": "RTG 1609Z HDG183 TWA52 5.4kt D188NM ETA 12-19 03:09Z AGE67555M"
 }
