@@ -1,7 +1,8 @@
 {
-  "updatedAt": "2026-12-17T15:26:18.740Z",
+  "updatedAt": "2026-12-17T15:58:07.693Z",
   "active": true,
   "mode": "polaire",
+  "methode_routage": "dijkstra_simulation",
   "destination": {
     "nom": "Destination",
     "latitude": 41.880979325548644,
@@ -12,19 +13,23 @@
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
+  "position_age_min": 67544,
   "distance_mn": 187.7,
   "cap_deg": 118,
-  "eta": "2026-12-19T06:26:18.738Z",
+  "cap_recommande_deg": 183,
+  "twa_recommande_deg": 52,
+  "eta": "2026-12-19T02:58:07.693Z",
   "eta_dans_prevision": true,
-  "duree_h": 39,
-  "vitesse_moyenne_nd": 4.81,
+  "duree_h": 35,
+  "vitesse_moyenne_nd": 5.36,
   "dangersRoute": [],
   "previsionArrivee": {
-    "time": "2026-12-19T06:00",
-    "wind_speed_kn": 0.6653907219540748,
-    "wind_direction": 184.4223508244219,
-    "wind_gusts_kn": 0.9315470107357047,
-    "wave_height_m": 0.02,
-    "swell_height_m": 1.84
-  }
+    "time": "2026-12-19T03:00",
+    "wind_speed_kn": 5.15721629770976,
+    "wind_direction": 243.60172856697065,
+    "wind_gusts_kn": 7.220102816793664,
+    "wave_height_m": 0.64,
+    "swell_height_m": 1.78
+  },
+  "alerte_sat": "RTG 1558Z HDG183 TWA52 5.4kt D188NM ETA 12-19 02:58Z AGE67544M"
 }

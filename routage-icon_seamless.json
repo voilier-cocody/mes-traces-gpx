@@ -1,7 +1,8 @@
 {
-  "updatedAt": "2026-12-17T15:26:18.679Z",
+  "updatedAt": "2026-12-17T15:58:06.625Z",
   "active": true,
   "mode": "polaire",
+  "methode_routage": "dijkstra_simulation",
   "destination": {
     "nom": "Destination",
     "latitude": 41.880979325548644,
@@ -12,30 +13,44 @@
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
+  "position_age_min": 67544,
   "distance_mn": 187.7,
   "cap_deg": 118,
-  "eta": "2026-12-19T07:26:18.677Z",
+  "cap_recommande_deg": 180,
+  "twa_recommande_deg": 52,
+  "eta": "2026-12-19T02:58:06.625Z",
   "eta_dans_prevision": true,
-  "duree_h": 40,
-  "vitesse_moyenne_nd": 4.69,
+  "duree_h": 35,
+  "vitesse_moyenne_nd": 5.36,
   "dangersRoute": [
     {
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 30.9,
-      "heureMax": "2026-12-17T20:26",
-      "latitude": 43.029,
-      "longitude": 5.181,
-      "distance_mn": 15
+      "max": 36.5,
+      "heureMax": "2026-12-17T19:58",
+      "latitude": 43.16,
+      "longitude": 5.29,
+      "distance_mn": 17
+    },
+    {
+      "code": "vent_fort",
+      "label": "Vent fort",
+      "unite": "nd",
+      "max": 26.1,
+      "heureMax": "2026-12-17T19:58",
+      "latitude": 43.16,
+      "longitude": 5.29,
+      "distance_mn": 17
     }
   ],
   "previsionArrivee": {
-    "time": "2026-12-19T07:00",
-    "wind_speed_kn": 1.2105845796279955,
-    "wind_direction": 204.2562863411743,
-    "wind_gusts_kn": 1.6948184114791935,
-    "wave_height_m": 0.02,
-    "swell_height_m": 1.76
-  }
+    "time": "2026-12-19T03:00",
+    "wind_speed_kn": 3.589475577309685,
+    "wind_direction": 246.85599740991398,
+    "wind_gusts_kn": 5.025265808233559,
+    "wave_height_m": 0.64,
+    "swell_height_m": 1.78
+  },
+  "alerte_sat": "RTG 1558Z HDG180 TWA52 5.4kt D188NM ETA 12-19 02:58Z AGE67544M WARN:RAFA36.5"
 }
