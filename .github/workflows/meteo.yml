@@ -34,6 +34,12 @@ jobs:
       - name: Récupérer la météo
         run: node .github/scripts/meteo.js
 
+      # Non bloquant : mer.json est un repli pour les routages (qui retombent sur
+      # l'API marine s'il est absent ou périmé).
+      - name: Mer le long de la route (appel marine unique, sans models — la mer ne dépend pas du modèle)
+        continue-on-error: true
+        run: node .github/scripts/mer.js
+
       # Non bloquant : si une grille vent échoue (rate limit Open-Meteo), on valide quand
       # même meteo.json/routage-*.json ; le routage retombe sur l'API forecast directe.
       - name: Grilles de vent, une par modèle (mêmes prévisions que les routages)
@@ -59,7 +65,7 @@ jobs:
         run: |
           git config user.name "meteo-bot"
           git config user.email "actions@github.com"
-          git add meteo.json alertes.json
+          git add meteo.json alertes.json mer.json 2>/dev/null || true
           git add vent-*.json 2>/dev/null || true
           git add routage-*.json 2>/dev/null || true
           git add routage/routage-*.gpx 2>/dev/null || true

@@ -12,6 +12,9 @@ const gpxFile = path.join(__dirname, `../../routage/routage-${MODELE_METEO}.gpx`
 // Grille de vent du même modèle, écrite par vent.js juste avant : le routage
 // s'appuie dessus (mêmes prévisions que les particules de la carte).
 const grilleVentFile = path.join(__dirname, `../../vent-${MODELE_METEO}.json`);
+// Prévisions marine le long de la route, écrites par mer.js (mer.json) : la mer ne
+// dépend pas du modèle météo, un seul fichier suffit pour les 3 routages.
+const merFile = path.join(__dirname, "../../mer.json");
 // Côtes du monde embarquées (Natural Earth 110m) : masque de terre statique,
 // zéro appel API en CI (l'API elevation est trop souvent en 429 sur les runners).
 const masqueFile = path.join(__dirname, "../../routage/masque-terre.json");
@@ -218,8 +221,7 @@ async function getJson(url, tentative) {
   return response.json();
 }
 
-// Grille de vent du modèle courant, écrite par vent.js (vent-<modele>.json) :
-// u/v en nd, idx = j*nx+i avec j=0 au nord (la1) et i=0 à l'ouest (lo1).
+// Grille de vent du modèle courant, écrite par vent.js (vent-<modele>.json) :// u/v en nd, idx = j*nx+i avec j=0 au nord (la1) et i=0 à l'ouest (lo1).
 function lireGrilleVent() {
   const g = lireJson(grilleVentFile);
   if (!g || !Array.isArray(g.times) || !Array.isArray(g.u) || !Array.isArray(g.v) ||
@@ -263,6 +265,27 @@ function normaliser(reponse, variables) {
   return out;
 }
 
+// Mer le long de la route : mer.json (mer.js) quand il correspond à la route
+// courante (mêmes départ/arrivée), sinon null → repli sur l'API marine.
+function lireMer(points) {
+  const m = lireJson(merFile);
+  if (!m || !Array.isArray(m.times) || !Array.isArray(m.points) ||
+      !Array.isArray(m.wind_wave_height) || m.points.length !== points.length) return null;
+  const p0 = m.points[0], pN = m.points[m.points.length - 1];
+  const a = points[0], b = points[points.length - 1];
+  const memeRoute = p0 && pN &&
+    Math.abs(p0.latitude - a.latitude) < 1e-3 && Math.abs(p0.longitude - a.longitude) < 1e-3 &&
+    Math.abs(pN.latitude - b.latitude) < 1e-3 && Math.abs(pN.longitude - b.longitude) < 1e-3;
+  if (!memeRoute) return null;
+  return {
+    time: m.times,
+    wind_wave_height: m.wind_wave_height,
+    wind_wave_direction: m.wind_wave_direction,
+    swell_wave_height: m.swell_wave_height,
+    swell_wave_direction: m.swell_wave_direction
+  };
+}
+
 async function previsionsRoute(points) {
   const lats = points.map(function(p) { return p.latitude.toFixed(4); }).join(",");
   const lons = points.map(function(p) { return p.longitude.toFixed(4); }).join(",");
@@ -291,12 +314,19 @@ async function previsionsRoute(points) {
     );
     f = normaliser(forecast, ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m"]);
   }
-  const commonMer = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}`;
-  const marine = await getJson(
-    `https://marine-api.open-meteo.com/v1/marine?${commonMer}` +
-    `&hourly=wind_wave_height,wind_wave_direction,swell_wave_height,swell_wave_direction`
-  );
-  const m = normaliser(marine, ["wind_wave_height", "wind_wave_direction", "swell_wave_height", "swell_wave_direction"]);
+  const mer = lireMer(points);
+  let m;
+  if (mer) {
+    m = mer;
+  } else {
+    console.warn("mer.json absent ou route différente : repli sur l'API marine (sans models).");
+    const commonMer = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}`;
+    const marine = await getJson(
+      `https://marine-api.open-meteo.com/v1/marine?${commonMer}` +
+      `&hourly=wind_wave_height,wind_wave_direction,swell_wave_height,swell_wave_direction`
+    );
+    m = normaliser(marine, ["wind_wave_height", "wind_wave_direction", "swell_wave_height", "swell_wave_direction"]);
+  }
 
   return {
     times: f.time,
