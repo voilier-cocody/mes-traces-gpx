@@ -1047,32 +1047,32 @@ function xmlEscape(s) {
 return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 function fabriquerGpx(titre, segments) {
-const pts = segments.map(function(e) {
-const cap = norm360(e.cap);
-return '    ' +
-'' + new Date(e.t).toISOString() + '' +
-'' +
-'rtx:cap' + Math.round(cap) + '</rtx:cap>' +
-'rtx:twa' + Math.round(e.twa) + '</rtx:twa>' +
-'rtx:vent_nd' + (Math.round(e.tws * 10) / 10) + '</rtx:vent_nd>' +
-(typeof e.wdir === "number" ? 'rtx:vent_dir_deg' + Math.round(e.wdir) + '</rtx:vent_dir_deg>' : '') +
-(typeof e.gusts === "number" ? 'rtx:rafales_nd' + (Math.round(e.gusts * 10) / 10) + '</rtx:rafales_nd>' : '') +
-'rtx:vitesse_nd' + (Math.round(e.vitesse * 100) / 100) + '</rtx:vitesse_nd>' +
-(typeof e.wave === "number" ? 'rtx:vagues_m' + (Math.round(e.wave * 10) / 10) + '</rtx:vagues_m>' : '') +
-(typeof e.waveDir === "number" ? 'rtx:dir_vagues_deg' + Math.round(e.waveDir) + '</rtx:dir_vagues_deg>' : '') +
-(typeof e.swell === "number" ? 'rtx:houle_m' + (Math.round(e.swell * 10) / 10) + '</rtx:houle_m>' : '') +
-(typeof e.swellDir === "number" ? 'rtx:dir_houle_deg' + Math.round(e.swellDir) + '</rtx:dir_houle_deg>' : '') +
-(e.contournement ? 'rtx:contournement1</rtx:contournement>' : '') +
-'';
-}).join("\n");
-return '\n' +
-'<gpx version="1.1" creator="routage.js (voilier-cocody/mes-traces-gpx)" ' +
-'xmlns="topografix.com" ' +
-'xmlns:rtx="github.com" ' +
-'xmlns:xsi="w3.org" ' +
-'xsi:schemaLocation="topografix.com topografix.com">\n' +
-'' + xmlEscape(titre) + '' + new Date().toISOString() + '\n' +
-'' + xmlEscape(titre) + '\n' + (pts || '    ') + '\n  \n\n';
+  const pts = segments.map(function(e) {
+    const cap = norm360(e.cap);
+    return '    <trkpt lat="' + e.lat.toFixed(4) + '" lon="' + e.lon.toFixed(4) + '">' +
+      '<time>' + new Date(e.t).toISOString() + '</time>' +
+      '<extensions>' +
+      '<rtx:cap>' + Math.round(cap) + '</rtx:cap>' +
+      '<rtx:twa>' + Math.round(e.twa) + '</rtx:twa>' +
+      '<rtx:vent_nd>' + (Math.round(e.tws * 10) / 10) + '</rtx:vent_nd>' +
+      (typeof e.wdir === "number" ? '<rtx:vent_dir_deg>' + Math.round(e.wdir) + '</rtx:vent_dir_deg>' : '') +
+      (typeof e.gusts === "number" ? '<rtx:rafales_nd>' + (Math.round(e.gusts * 10) / 10) + '</rtx:rafales_nd>' : '') +
+      '<rtx:vitesse_nd>' + (Math.round(e.vitesse * 100) / 100) + '</rtx:vitesse_nd>' +
+      (typeof e.wave === "number" ? '<rtx:vagues_m>' + (Math.round(e.wave * 10) / 10) + '</rtx:vagues_m>' : '') +
+      (typeof e.waveDir === "number" ? '<rtx:dir_vagues_deg>' + Math.round(e.waveDir) + '</rtx:dir_vagues_deg>' : '') +
+      (typeof e.swell === "number" ? '<rtx:houle_m>' + (Math.round(e.swell * 10) / 10) + '</rtx:houle_m>' : '') +
+      (typeof e.swellDir === "number" ? '<rtx:dir_houle_deg>' + Math.round(e.swellDir) + '</rtx:dir_houle_deg>' : '') +
+      (e.contournement ? '<rtx:contournement>1</rtx:contournement>' : '') +
+      '</extensions></trkpt>';
+  }).join("\n");
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<gpx version="1.1" creator="routage.js (voilier-cocody/mes-traces-gpx)" ' +
+    'xmlns="http://www.topografix.com/GPX/1/1" ' +
+    'xmlns:rtx="https://github.com/voilier-cocody/mes-traces-gpx/routage" ' +
+    'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ' +
+    'xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">\n' +
+    '<metadata><name>' + xmlEscape(titre) + '</name><time>' + new Date().toISOString() + '</time></metadata>\n' +
+    '<trk><name>' + xmlEscape(titre) + '</name><trkseg>\n' + (pts || '    <!-- aucun segment -->') + '\n  </trkseg></trk>\n</gpx>\n';
 }
 function ecrireGpx(titre, segments) {
 fs.mkdirSync(path.dirname(gpxFile), { recursive: true });
