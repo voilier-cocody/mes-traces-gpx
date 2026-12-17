@@ -29,16 +29,20 @@ function lireJson(f) {
 }
 
 // Bbox brute de la route.
-// Source : tous les points de tous les routage/routage-*.gpx (départ -> arrivée
-// réelle de chaque modèle), sinon routage-*.json (depuis/destination), sinon position.json.
+// Source : d'abord le GPX du MÊME modèle (routage/routage-<modele>.gpx), pour que
+// le centre de la grille corresponde à la route affichée côté client ; sinon l'union
+// de tous les routage-*.gpx, sinon routage-*.json, sinon position.json.
 function bboxRouteBrute() {
   const dirRoutage = path.join(REPO, "routage");
-  const gpxFiles = fs.existsSync(dirRoutage)
-    ? fs.readdirSync(dirRoutage).filter((f) => /^routage-.*\.gpx$/.test(f)).sort()
-    : [];
+  const gpxPerso = path.join(dirRoutage, `routage-${MODELE}.gpx`);
+  const gpxFiles = fs.existsSync(gpxPerso)
+    ? [gpxPerso]
+    : (fs.existsSync(dirRoutage)
+        ? fs.readdirSync(dirRoutage).filter((f) => /^routage-.*\.gpx$/.test(f)).sort().map((f) => path.join(dirRoutage, f))
+        : []);
   let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity, nbPts = 0;
-  for (const f of gpxFiles) {
-    const xml = fs.readFileSync(path.join(dirRoutage, f), "utf-8");
+  for (const gpxFile of gpxFiles) {
+    const xml = fs.readFileSync(gpxFile, "utf-8");
     const pts = [...xml.matchAll(/<trkpt lat="([-\d.]+)" lon="([-\d.]+)"/g)]
       .map((m) => ({ lat: +m[1], lon: +m[2] }));
     for (const p of pts) {
