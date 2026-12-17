@@ -256,17 +256,18 @@ async function verifierAlertes() {
         "autour de la position (" + coordonnees + ") :</p>" +
         "<ul>" + htmlRisques(risques) + "</ul>";
     }
-    html += htmlDangersRoute(dangersRoute) +
-      routages.map(function(r) { return htmlRoutage(r.data, r.modele); }).join("") +
-      "<p>Données : Open-Meteo, " + (meteo.updatedAt || "") + ".</p>";
+    html += htmlDangersRoute(dangersRoute);
+    if (dangersRoute.length > 0) {
+      html += routages.map(function(r) { return htmlRoutage(r.data, r.modele); }).join("");
+    }
+    html += "<p>Données : Open-Meteo, " + (meteo.updatedAt || "") + ".</p>";
     await envoyerEmail(sujet, html, capturerCartes());
   } else if (!active && ancienne.active) {
     console.log("Fin d'alerte : plus de danger prévu dans les " + Math.round(fenetreHeures) + " h.");
     await envoyerEmail(
       "✅ Fin d'alerte météo — position " + coordonnees,
       "<h2>✅ Fin d'alerte météo</h2><p>Plus aucun seuil de danger n'est prévu dans les prochaines " +
-      Math.round(fenetreHeures) + " h autour de la position (" + coordonnees + ").</p>" +
-      routages.map(function(r) { return htmlRoutage(r.data, r.modele); }).join(""),
+      Math.round(fenetreHeures) + " h autour de la position (" + coordonnees + ").</p>",
       capturerCartes()
     );
   } else if (active) {
