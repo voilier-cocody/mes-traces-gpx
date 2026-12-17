@@ -47,6 +47,8 @@ jobs:
       # meteo.json/routage.json ; le client retombe sur Open-Meteo direct pour les particules.
       - name: Grille de vent pour les particules de la carte (mêmes prévisions que le routage)
         continue-on-error: true
+        env:
+          MODELE_METEO: ${{ inputs.modele || 'gfs_seamless' }}
         run: node .github/scripts/vent.js
 
       - name: Commit si changement
