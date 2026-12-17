@@ -6,9 +6,10 @@ const fs = require("fs");
 const path = require("path");
 
 const REPO = path.join(__dirname, "../../");
-const routageFile = path.join(REPO, "routage.json");
 const positionFile = path.join(REPO, "position.json");
-const ventFile = path.join(REPO, "vent.json");
+const MODELE = process.env.MODELE_METEO || "gfs_seamless"; // modèle Open-Meteo (passé par meteo.yml)
+const routageFile = path.join(REPO, `routage-${MODELE}.json`);
+const ventFile = path.join(REPO, `vent-${MODELE}.json`);
 
 // Grille vent : on tente d'abord un pas de 0,25° ; si Open-Meteo répond 429
 // (rate limit, volume de points x heures), on retombe sur 0,5°.
@@ -18,7 +19,6 @@ const ventFile = path.join(REPO, "vent.json");
 // demandées soient snappées par Open-Meteo).
 const PAS_HAUTE_RES = 0.25;
 const PAS_REPLI = 0.5;
-const MODELE = process.env.MODELE_METEO || "gfs_seamless"; // modèle Open-Meteo (passé par meteo.yml)
 const MARGE_DEG = 1;
 // 4 jours : au-delà, le volume points x heures x variables d'une requête
 // dépasse la limite d'Open-Meteo (HTTP 400). Un routage dépasse rarement 4 jours.
@@ -29,33 +29,38 @@ function lireJson(f) {
 }
 
 // Bbox brute de la route.
-// Source : tous les points de routage/routage.gpx (départ -> arrivée réelle),
-// sinon routage.json (depuis/destination), sinon position.json.
+// Source : tous les points de tous les routage/routage-*.gpx (départ -> arrivée
+// réelle de chaque modèle), sinon routage-*.json (depuis/destination), sinon position.json.
 function bboxRouteBrute() {
-  const gpxFile = path.join(REPO, "routage/routage.gpx");
-  if (fs.existsSync(gpxFile)) {
-    const xml = fs.readFileSync(gpxFile, "utf-8");
+  const dirRoutage = path.join(REPO, "routage");
+  const gpxFiles = fs.existsSync(dirRoutage)
+    ? fs.readdirSync(dirRoutage).filter((f) => /^routage-.*\.gpx$/.test(f)).sort()
+    : [];
+  let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity, nbPts = 0;
+  for (const f of gpxFiles) {
+    const xml = fs.readFileSync(path.join(dirRoutage, f), "utf-8");
     const pts = [...xml.matchAll(/<trkpt lat="([-\d.]+)" lon="([-\d.]+)"/g)]
       .map((m) => ({ lat: +m[1], lon: +m[2] }));
-    if (pts.length) {
-      let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
-      pts.forEach((p) => {
-        if (p.lat < minLat) minLat = p.lat;
-        if (p.lat > maxLat) maxLat = p.lat;
-        if (p.lon < minLon) minLon = p.lon;
-        if (p.lon > maxLon) maxLon = p.lon;
-      });
-      return { minLat, maxLat, minLon, maxLon };
+    for (const p of pts) {
+      nbPts++;
+      if (p.lat < minLat) minLat = p.lat;
+      if (p.lat > maxLat) maxLat = p.lat;
+      if (p.lon < minLon) minLon = p.lon;
+      if (p.lon > maxLon) maxLon = p.lon;
     }
   }
-  const r = lireJson(routageFile);
-  if (r && r.depuis && r.destination) {
-    return {
-      minLat: Math.min(r.depuis.latitude, r.destination.latitude),
-      maxLat: Math.max(r.depuis.latitude, r.destination.latitude),
-      minLon: Math.min(r.depuis.longitude, r.destination.longitude),
-      maxLon: Math.max(r.depuis.longitude, r.destination.longitude),
-    };
+  if (nbPts) return { minLat, maxLat, minLon, maxLon };
+  const dirRepo = fs.readdirSync(REPO).filter((f) => /^routage-.*\.json$/.test(f)).sort();
+  for (const f of dirRepo) {
+    const r = lireJson(path.join(REPO, f));
+    if (r && r.depuis && r.destination) {
+      return {
+        minLat: Math.min(r.depuis.latitude, r.destination.latitude),
+        maxLat: Math.max(r.depuis.latitude, r.destination.latitude),
+        minLon: Math.min(r.depuis.longitude, r.destination.longitude),
+        maxLon: Math.max(r.depuis.longitude, r.destination.longitude),
+      };
+    }
   }
   const p = lireJson(positionFile);
   if (p && typeof p.latitude === "number") {
@@ -225,7 +230,7 @@ async function getGrilleMultiPoints(lats, lons) {
 async function main() {
   const brut = bboxRouteBrute();
   if (!brut) {
-    console.error("Erreur : aucune bbox (ni routage.gpx ni routage.json ni position.json).");
+    console.error("Erreur : aucune bbox (ni routage-*.gpx ni routage-*.json ni position.json).");
     process.exit(1);
   }
   let grille = null, bbox = null;
@@ -258,7 +263,7 @@ async function main() {
   };
   fs.writeFileSync(ventFile, JSON.stringify(payload));
   const tailleKo = Math.round(fs.statSync(ventFile).size / 1024);
-  console.log(`vent.json écrit : ${grille.times.length} heures x ${grille.nx * grille.ny} points à ${grille.dx}° (${tailleKo} Ko)`);
+  console.log(`${path.basename(ventFile)} écrit : ${grille.times.length} heures x ${grille.nx * grille.ny} points à ${grille.dx}° (${tailleKo} Ko)`);
 }
 
 if (require.main === module) {

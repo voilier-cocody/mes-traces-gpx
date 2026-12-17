@@ -6,19 +6,15 @@ on:
   workflow_dispatch:
     inputs:
       modele:
-        description: "Modèle météo Open-Meteo pour le routage"
+        description: "Modèle météo Open-Meteo (vide = les 3 modèles : GFS, ICON, ECMWF)"
         required: false
-        default: "gfs_seamless"
+        default: ""
         type: choice
         options:
+          - ""
           - gfs_seamless
           - ecmwf_ifs025
           - icon_seamless
-          - gfs_graphcast
-          - ecmwf_ifs04
-          - bom_access_global
-          - metoffice_unified_model_global
-          - jma_msm
 
 permissions:
   contents: write
@@ -38,25 +34,36 @@ jobs:
       - name: Récupérer la météo
         run: node .github/scripts/meteo.js
 
-      - name: Calculer le routage vers le waypoint d'arrivée (polaire du voilier)
-        env:
-          MODELE_METEO: ${{ inputs.modele || 'gfs_seamless' }}
-        run: node .github/scripts/routage.js
-
-      # Non bloquant : si vent.json échoue (rate limit Open-Meteo), on valide quand même
-      # meteo.json/routage.json ; le client retombe sur Open-Meteo direct pour les particules.
-      - name: Grille de vent pour les particules de la carte (mêmes prévisions que le routage)
+      # Non bloquant : si une grille vent échoue (rate limit Open-Meteo), on valide quand
+      # même meteo.json/routage-*.json ; le routage retombe sur l'API forecast directe.
+      - name: Grilles de vent, une par modèle (mêmes prévisions que les routages)
         continue-on-error: true
         env:
-          MODELE_METEO: ${{ inputs.modele || 'gfs_seamless' }}
-        run: node .github/scripts/vent.js
+          MODELES: ${{ inputs.modele || 'gfs_seamless icon_seamless ecmwf_ifs025' }}
+        run: |
+          for m in $MODELES; do
+            echo "=== Grille vent $m ==="
+            MODELE_METEO=$m node .github/scripts/vent.js || echo "vent $m en échec (non bloquant)"
+          done
+
+      - name: Calculer les routages vers le waypoint d'arrivée (un par modèle, polaire du voilier)
+        env:
+          MODELES: ${{ inputs.modele || 'gfs_seamless icon_seamless ecmwf_ifs025' }}
+        run: |
+          for m in $MODELES; do
+            echo "=== Routage $m ==="
+            MODELE_METEO=$m node .github/scripts/routage.js || exit 1
+          done
 
       - name: Commit si changement
         run: |
           git config user.name "meteo-bot"
           git config user.email "actions@github.com"
-          git add meteo.json alertes.json routage.json routage/routage.gpx
-          git add vent.json 2>/dev/null || true # vent.json peut manquer si vent.js a échoué (étape non bloquante)
+          git add meteo.json alertes.json
+          git add vent-*.json 2>/dev/null || true
+          git add routage-*.json 2>/dev/null || true
+          git add routage/routage-*.gpx 2>/dev/null || true
+          git rm -f -q vent.json routage.json routage/routage.gpx 2>/dev/null || true
           git diff --cached --quiet && echo "Pas de changement" && exit 0
           git commit -m "Météo et alertes $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
           git remote set-url origin "https://voilier-cocody:${{ secrets.MAIN_PUSH_PAT }}@github.com/voilier-cocody/mes-traces-gpx.git"
