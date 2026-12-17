@@ -1,16 +1,16 @@
 {
   "latitude": 43.40022145200273,
   "longitude": 5.03229944569878,
-  "updatedAt": "2026-12-17T16:07:40.071Z",
+  "updatedAt": "2026-12-17T17:20:22.468Z",
   "source": "Open-Meteo",
   "current": {
-    "time": "2026-12-17T16:00",
-    "wind_speed_kn": 9.9,
-    "wind_direction": 116,
-    "wind_gusts_kn": 19.4,
+    "time": "2026-12-17T17:15",
+    "wind_speed_kn": 14.7,
+    "wind_direction": 131,
+    "wind_gusts_kn": 29.2,
     "wave_height_m": 0.88,
     "wave_direction": 133,
-    "swell_height_m": 0.54,
+    "swell_height_m": 0.52,
     "swell_direction": 192,
     "sea_surface_temperature_c": 15.3
   },
@@ -145,8 +145,8 @@
     },
     {
       "time": "2026-12-17T16:00",
-      "wind_speed_kn": 9.9,
-      "wind_direction": 116,
+      "wind_speed_kn": 10.6,
+      "wind_direction": 98,
       "wind_gusts_kn": 19.4,
       "wave_height_m": 0.88,
       "swell_height_m": 0.54
@@ -154,48 +154,48 @@
     {
       "time": "2026-12-17T17:00",
       "wind_speed_kn": 15,
-      "wind_direction": 136,
+      "wind_direction": 132,
       "wind_gusts_kn": 29,
       "wave_height_m": 0.88,
       "swell_height_m": 0.54
     },
     {
       "time": "2026-12-17T18:00",
-      "wind_speed_kn": 14.3,
-      "wind_direction": 133,
-      "wind_gusts_kn": 27.6,
+      "wind_speed_kn": 14.9,
+      "wind_direction": 131,
+      "wind_gusts_kn": 29.2,
       "wave_height_m": 0.86,
       "swell_height_m": 0.52
     },
     {
       "time": "2026-12-17T19:00",
-      "wind_speed_kn": 13.2,
-      "wind_direction": 135,
-      "wind_gusts_kn": 26.5,
+      "wind_speed_kn": 13.9,
+      "wind_direction": 134,
+      "wind_gusts_kn": 27.6,
       "wave_height_m": 0.94,
       "swell_height_m": 0.44
     },
     {
       "time": "2026-12-17T20:00",
-      "wind_speed_kn": 15,
-      "wind_direction": 132,
-      "wind_gusts_kn": 32.2,
+      "wind_speed_kn": 14.8,
+      "wind_direction": 133,
+      "wind_gusts_kn": 32.7,
       "wave_height_m": 1.04,
       "swell_height_m": 0.38
     },
     {
       "time": "2026-12-17T21:00",
-      "wind_speed_kn": 13.3,
-      "wind_direction": 133,
-      "wind_gusts_kn": 28.9,
+      "wind_speed_kn": 13.4,
+      "wind_direction": 131,
+      "wind_gusts_kn": 28.3,
       "wave_height_m": 1.12,
       "swell_height_m": 0.3
     },
     {
       "time": "2026-12-17T22:00",
-      "wind_speed_kn": 15,
+      "wind_speed_kn": 15.1,
       "wind_direction": 128,
-      "wind_gusts_kn": 29.2,
+      "wind_gusts_kn": 31.2,
       "wave_height_m": 1.02,
       "swell_height_m": 0.46
     },
