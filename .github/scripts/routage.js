@@ -4,16 +4,19 @@ const path = require("path");
 const positionFile = path.join(__dirname, "../../position.json");
 const destinationFile = path.join(__dirname, "../../destination.json");
 const polaireFile = path.join(__dirname, "../../polaire.json");
-const routageFile = path.join(__dirname, "../../routage.json");
+const MODELE_METEO = process.env.MODELE_METEO || "gfs_seamless"; // modèle Open-Meteo (passé par meteo.yml)
+const routageFile = path.join(__dirname, `../../routage-${MODELE_METEO}.json`);
 // GPX de la trajectoire simulée, dans un sous-dossier : la carte publique ne
 // charge que les .gpx à la racine du dépôt, le routage reste donc privé.
-const gpxFile = path.join(__dirname, "../../routage/routage.gpx");
+const gpxFile = path.join(__dirname, `../../routage/routage-${MODELE_METEO}.gpx`);
+// Grille de vent du même modèle, écrite par vent.js juste avant : le routage
+// s'appuie dessus (mêmes prévisions que les particules de la carte).
+const grilleVentFile = path.join(__dirname, `../../vent-${MODELE_METEO}.json`);
 // Côtes du monde embarquées (Natural Earth 110m) : masque de terre statique,
 // zéro appel API en CI (l'API elevation est trop souvent en 429 sur les runners).
 const masqueFile = path.join(__dirname, "../../routage/masque-terre.json");
 
 const FORECAST_DAYS = 7; // maximum de l'API marine Open-Meteo
-const MODELE_METEO = process.env.MODELE_METEO || "gfs_seamless"; // modèle Open-Meteo (passé par meteo.yml)
 const RAYON_TERRE_MN = 3440.065;
 const VITESSE_CONSTANTE_DEFAUT_ND = 5;
 const SEUIL_MOTEUR_ND = 3;   // sous 3 nd à la voile, on met le moteur
@@ -215,41 +218,84 @@ async function getJson(url, tentative) {
   return response.json();
 }
 
+// Grille de vent du modèle courant, écrite par vent.js (vent-<modele>.json) :
+// u/v en nd, idx = j*nx+i avec j=0 au nord (la1) et i=0 à l'ouest (lo1).
+function lireGrilleVent() {
+  const g = lireJson(grilleVentFile);
+  if (!g || !Array.isArray(g.times) || !Array.isArray(g.u) || !Array.isArray(g.v) ||
+      typeof g.nx !== "number" || typeof g.ny !== "number" ||
+      typeof g.lo1 !== "number" || typeof g.la1 !== "number" ||
+      typeof g.dx !== "number" || typeof g.dy !== "number") return null;
+  return {
+    times: g.times,
+    ventAuPoint: function(lat, lon, h) {
+      const x = (lon - g.lo1) / g.dx;
+      const y = (g.la1 - lat) / g.dy;
+      const i = Math.min(g.nx - 2, Math.max(0, Math.floor(x)));
+      const j = Math.min(g.ny - 2, Math.max(0, Math.floor(y)));
+      const fx = Math.min(1, Math.max(0, x - i));
+      const fy = Math.min(1, Math.max(0, y - j));
+      const idx = function(jj, ii) { return jj * g.nx + ii; };
+      const u = lerp(lerp(g.u[h][idx(j, i)], g.u[h][idx(j, i + 1)], fx), lerp(g.u[h][idx(j + 1, i)], g.u[h][idx(j + 1, i + 1)], fx), fy);
+      const v = lerp(lerp(g.v[h][idx(j, i)], g.v[h][idx(j, i + 1)], fx), lerp(g.v[h][idx(j + 1, i)], g.v[h][idx(j + 1, i + 1)], fx), fy);
+      const tws = Math.sqrt(u * u + v * v);
+      const wdir = (Math.atan2(-u, -v) * 180 / Math.PI + 360) % 360;
+      return { tws: tws, wdir: wdir };
+    }
+  };
+}
+
+// En multi-coordonnées, Open-Meteo renvoie un TABLEAU (un objet par point,
+// chacun avec son propre "hourly") ; en mono-point, un objet unique.
+// On normalise dans les deux cas en tableaux indexés par point.
+function normaliser(reponse, variables) {
+  if (reponse && reponse.error) {
+    throw new Error("API Open-Meteo : " + (reponse.reason || "erreur inconnue"));
+  }
+  const parPoint = Array.isArray(reponse) ? reponse : [reponse];
+  if (!parPoint[0] || !parPoint[0].hourly || !Array.isArray(parPoint[0].hourly.time)) {
+    throw new Error("Réponse API Open-Meteo sans prévisions horaires (hourly)");
+  }
+  const out = { time: parPoint[0].hourly.time };
+  for (const v of variables) {
+    out[v] = parPoint.map(function(p) { return p.hourly ? p.hourly[v] : null; });
+  }
+  return out;
+}
+
 async function previsionsRoute(points) {
   const lats = points.map(function(p) { return p.latitude.toFixed(4); }).join(",");
   const lons = points.map(function(p) { return p.longitude.toFixed(4); }).join(",");
-  // Le modèle choisi ne s'applique qu'au vent (API forecast) : l'API marine
-  // ne propose pas tous les modèles, on reste sur son modèle par défaut (GFS).
-  const commonVent = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}&models=${MODELE_METEO}`;
+  // Vent : grille vent-<modele>.json écrite par vent.js dans le même run (mêmes
+  // prévisions que les particules). Repli : appel API forecast avec le modèle.
+  // Mer : appel API marine inchangé, sans models (comportement d'origine).
+  const grille = lireGrilleVent();
+  let f;
+  if (grille) {
+    const ws = [], wd = [], wg = [];
+    for (let i = 0; i < points.length; i++) {
+      const a = [], b = [], c = [];
+      for (let h = 0; h < grille.times.length; h++) {
+        const v = grille.ventAuPoint(points[i].latitude, points[i].longitude, h);
+        a.push(v.tws); b.push(v.wdir); c.push(v.tws * 1.4);
+      }
+      ws.push(a); wd.push(b); wg.push(c);
+    }
+    f = { time: grille.times, wind_speed_10m: ws, wind_direction_10m: wd, wind_gusts_10m: wg };
+  } else {
+    console.warn(`vent-${MODELE_METEO}.json illisible : repli sur l'API forecast (modèle ${MODELE_METEO}).`);
+    const commonVent = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}&models=${MODELE_METEO}`;
+    const forecast = await getJson(
+      `https://api.open-meteo.com/v1/forecast?${commonVent}` +
+      `&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn`
+    );
+    f = normaliser(forecast, ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m"]);
+  }
   const commonMer = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}`;
-  const forecast = await getJson(
-    `https://api.open-meteo.com/v1/forecast?${commonVent}` +
-    `&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn`
-  );
   const marine = await getJson(
     `https://marine-api.open-meteo.com/v1/marine?${commonMer}` +
     `&hourly=wind_wave_height,wind_wave_direction,swell_wave_height,swell_wave_direction`
   );
-
-  // En multi-coordonnées, Open-Meteo renvoie un TABLEAU (un objet par point,
-  // chacun avec son propre "hourly") ; en mono-point, un objet unique.
-  // On normalise dans les deux cas en tableaux indexés par point.
-  function normaliser(reponse, variables) {
-    if (reponse && reponse.error) {
-      throw new Error("API Open-Meteo : " + (reponse.reason || "erreur inconnue"));
-    }
-    const parPoint = Array.isArray(reponse) ? reponse : [reponse];
-    if (!parPoint[0] || !parPoint[0].hourly || !Array.isArray(parPoint[0].hourly.time)) {
-      throw new Error("Réponse API Open-Meteo sans prévisions horaires (hourly)");
-    }
-    const out = { time: parPoint[0].hourly.time };
-    for (const v of variables) {
-      out[v] = parPoint.map(function(p) { return p.hourly ? p.hourly[v] : null; });
-    }
-    return out;
-  }
-
-  const f = normaliser(forecast, ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m"]);
   const m = normaliser(marine, ["wind_wave_height", "wind_wave_direction", "swell_wave_height", "swell_wave_direction"]);
 
   return {
@@ -322,8 +368,15 @@ function vitesseAvecMoteur(polaire, tws, twa) {
 }
 
 // Champ de vent statique (heure de départ) sur une grille couvrant la route :
-// sert au calcul du chemin optimal (Dijkstra). Un appel multi-coordonnées par lot de 100.
+// sert au calcul du chemin optimal (Dijkstra). Source : la grille vent-<modele>.json
+// de vent.js quand elle existe, sinon appel API multi-coordonnées par lot de 400.
 async function construireChampVent(depart, arrivee) {
+  const grille = lireGrilleVent();
+  if (grille) {
+    return {
+      ventEn: function(lat, lon) { return grille.ventAuPoint(lat, lon, 0); }
+    };
+  }
   const marge = 2;
   const latMin = Math.min(depart.latitude, arrivee.latitude) - marge;
   const latMax = Math.max(depart.latitude, arrivee.latitude) + marge;
@@ -844,7 +897,7 @@ async function calculerRoutage() {
       active: false
     }, null, 2));
     ecrireGpx("Aucun routage actif", []);
-    console.log("Aucun waypoint d'arrivée actif : routage.json marqué inactif.");
+    console.log(`Aucun waypoint d'arrivée actif : routage-${MODELE_METEO}.json marqué inactif.`);
     process.exit(0);
   }
 

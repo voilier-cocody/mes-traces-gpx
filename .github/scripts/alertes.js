@@ -5,7 +5,14 @@ const { execSync } = require("child_process");
 const meteoFile = path.join(__dirname, "../../meteo.json");
 const positionFile = path.join(__dirname, "../../position.json");
 const alertesFile = path.join(__dirname, "../../alertes.json");
-const routageFile = path.join(__dirname, "../../routage.json");
+function fichierRoutage() {
+  const ref = path.join(__dirname, "../../routage-gfs_seamless.json");
+  if (fs.existsSync(ref)) return ref;
+  const dir = path.join(__dirname, "../../");
+  const trouve = fs.readdirSync(dir).filter((f) => /^routage-.*\.json$/.test(f)).sort()[0];
+  return trouve ? path.join(dir, trouve) : ref;
+}
+const routageFile = fichierRoutage();
 const captureFiles = [
   path.join(__dirname, "../../capture-carte-vent.png"),
   path.join(__dirname, "../../capture-carte-mer.png")
