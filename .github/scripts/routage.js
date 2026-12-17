@@ -992,7 +992,7 @@ async function calculerRoutage() {
 
   fs.writeFileSync(routageFile, JSON.stringify(out, null, 2));
   console.log(
-    `Routage [${mode}] (vent : modèle ${MODELE_METEO}, mer : GFS par défaut) vers ${out.destination.nom || "waypoint"} : ` +
+    `Routage [${mode}] (vent : modèle ${MODELE_METEO}, mer : appel marine inchangé, sans models) vers ${out.destination.nom || "waypoint"} : ` +
     `${out.distance_mn} mn, cap ${out.cap_deg}°, ` +
     (eta ? `ETA ${out.eta} (${out.duree_h} h à ${out.vitesse_moyenne_nd} nd en moyenne)` : "ETA hors horizon de simulation") +
     (dangersRoute.length > 0 ? ` — ${dangersRoute.length} danger(s) détecté(s) sur la route` : "") +
