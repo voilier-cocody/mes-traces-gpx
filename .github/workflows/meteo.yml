@@ -16,6 +16,10 @@ on:
           - ecmwf_ifs025
           - icon_seamless
 
+concurrency:
+  group: mes-traces-gpx-production
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -25,13 +29,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          persist-credentials: true
 
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
 
       - name: Récupérer la météo
+        id: meteo
         run: node .github/scripts/meteo.js
 
       # Non bloquant : mer.json est un repli pour les routages (qui retombent sur
@@ -53,6 +58,7 @@ jobs:
           done
 
       - name: Calculer les routages vers le waypoint d'arrivée (un par modèle, polaire du voilier)
+        id: routage
         env:
           MODELES: ${{ inputs.modele || 'gfs_seamless icon_seamless ecmwf_ifs025' }}
         run: |
@@ -61,7 +67,16 @@ jobs:
             MODELE_METEO=$m node .github/scripts/routage.js || exit 1
           done
 
+      - name: Vérifier les dangers météo (24 h) et alerter par e-mail si seuil dépassé
+        if: always() && steps.meteo.outcome == 'success'
+        env:
+          INCLURE_ROUTAGES: ${{ steps.routage.outcome == 'success' }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+        run: node .github/scripts/alertes.js
+
       - name: Commit si changement
+        if: always() && steps.meteo.outcome == 'success'
         run: |
           git config user.name "meteo-bot"
           git config user.email "actions@github.com"
@@ -72,11 +87,4 @@ jobs:
           git rm -f -q vent.json routage.json routage/routage.gpx 2>/dev/null || true
           git diff --cached --quiet && echo "Pas de changement" && exit 0
           git commit -m "Météo et alertes $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
-          git remote set-url origin "https://voilier-cocody:${{ secrets.MAIN_PUSH_PAT }}@github.com/voilier-cocody/mes-traces-gpx.git"
           git push
-
-      - name: Vérifier les dangers météo (24 h) et alerter par e-mail si seuil dépassé
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
-        run: node .github/scripts/alertes.js

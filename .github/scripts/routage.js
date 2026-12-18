@@ -542,6 +542,7 @@ waveDir: m.waveDir,
 swell: m.swell,
 swellDir: m.swellDir,
 vitesse: evalA.vitesse,
+auMoteur: evalA.auMoteur,
 amure: evalA.amure,
 penaliteH: penaliteH,
 contournement: Math.abs(ecartCap(evalA.cap, capBut)) > 45,
@@ -593,6 +594,7 @@ waveDir: b.waveDir,
 swell: b.swell,
 swellDir: b.swellDir,
 vitesse: b.vitesse,
+auMoteur: b.auMoteur,
 contournement: b.contournement
 });
 }
@@ -614,6 +616,7 @@ waveDir: mf.waveDir,
 swell: mf.swell,
 swellDir: mf.swellDir,
 vitesse: 0,
+auMoteur: false,
 contournement: false
 });
 const eta = new Date(dernier.t);
@@ -776,7 +779,7 @@ lat: arrivee.latitude, lon: arrivee.longitude,
 cap: capArrivee, twa: Math.abs(ecartCap(mf.wdir, capArrivee)),
 tws: mf.tws, gusts: mf.gusts, wdir: mf.wdir,
 wave: mf.wave, waveDir: mf.waveDir, swell: mf.swell, swellDir: mf.swellDir,
-vitesse: 0, contournement: false
+vitesse: 0, auMoteur: false, contournement: false
 });
 break;
 }
@@ -888,7 +891,7 @@ track.push({
 t: t, s: s, lat: pos.latitude, lon: pos.longitude,
 cap: norm360(cap), twa: twa, tws: m.tws, gusts: m.gusts, wdir: m.wdir,
 wave: m.wave, waveDir: m.waveDir, swell: m.swell, swellDir: m.swellDir,
-vitesse: vitesse, contournement: contournement
+vitesse: vitesse, auMoteur: evalA.auMoteur, contournement: contournement
 });
 pos = nextPos;
 t += pasCetHour * 3600000;
@@ -1058,6 +1061,7 @@ function fabriquerGpx(titre, segments) {
       (typeof e.wdir === "number" ? '<rtx:vent_dir_deg>' + Math.round(e.wdir) + '</rtx:vent_dir_deg>' : '') +
       (typeof e.gusts === "number" ? '<rtx:rafales_nd>' + (Math.round(e.gusts * 10) / 10) + '</rtx:rafales_nd>' : '') +
       '<rtx:vitesse_nd>' + (Math.round(e.vitesse * 100) / 100) + '</rtx:vitesse_nd>' +
+      (typeof e.auMoteur === "boolean" ? '<rtx:moteur>' + (e.auMoteur ? "1" : "0") + '</rtx:moteur>' : '') +
       (typeof e.wave === "number" ? '<rtx:vagues_m>' + (Math.round(e.wave * 10) / 10) + '</rtx:vagues_m>' : '') +
       (typeof e.waveDir === "number" ? '<rtx:dir_vagues_deg>' + Math.round(e.waveDir) + '</rtx:dir_vagues_deg>' : '') +
       (typeof e.swell === "number" ? '<rtx:houle_m>' + (Math.round(e.swell * 10) / 10) + '</rtx:houle_m>' : '') +
@@ -1244,7 +1248,11 @@ console.log(
   );
 process.exit(0);
 }
+if (require.main === module) {
 calculerRoutage().catch(function(error) {
 console.error("Erreur lors du calcul de routage :", error.message);
 process.exit(1);
 });
+}
+
+module.exports = { fabriquerGpx, polarVitesse, previsionsAuPoint };

@@ -145,7 +145,8 @@ function htmlDangersRoute(dangers) {
 
 async function verifierAlertes() {
   const maintenant = new Date();
-  const routages = lireRoutages();
+  const routagesIndisponibles = process.env.INCLURE_ROUTAGES === "false";
+  const routages = routagesIndisponibles ? [] : lireRoutages();
   const routageRef = routages.find(function(r) { return r.modele === "gfs_seamless"; }) || routages[0] || null;
   // En mode routage (destination active) : on exploite l'horizon de prévision
   // disponible dans meteo.json, mais borné par l'ETA le plus tard des modèles —
@@ -208,11 +209,18 @@ async function verifierAlertes() {
     }
   }
 
+  let notificationActive = typeof ancienne.notificationActive === "boolean"
+    ? ancienne.notificationActive
+    : ancienne.active === true;
+  let notificationEnvoyee = true;
+  let notificationTentee = false;
+
   const coordonnees = position && typeof position.latitude === "number"
     ? position.latitude.toFixed(3) + ", " + position.longitude.toFixed(3)
     : "inconnue";
 
-  if (active && !ancienne.active) {
+  if (active && !notificationActive) {
+    notificationTentee = true;
     const modelesDangereux = [...new Set(dangersRoute.map(function(d) { return d.modele; }))];
     const sujet = risques.length > 0
       ? "⛔ Alerte météo dans les " + Math.round(fenetreHeures) + " h — position " + coordonnees
@@ -233,14 +241,17 @@ async function verifierAlertes() {
       html += routages.map(function(r) { return htmlRoutage(r.data, r.modele); }).join("");
     }
     html += "<p>Données : Open-Meteo, " + (meteo.updatedAt || "") + ".</p>";
-    await envoyerEmail(sujet, html);
-  } else if (!active && ancienne.active) {
+    notificationEnvoyee = await envoyerEmail(sujet, html);
+  } else if (!active && notificationActive && !routagesIndisponibles) {
+    notificationTentee = true;
     console.log("Fin d'alerte : plus de danger prévu dans les " + Math.round(fenetreHeures) + " h.");
-    await envoyerEmail(
+    notificationEnvoyee = await envoyerEmail(
       "✅ Fin d'alerte météo — position " + coordonnees,
       "<h2>✅ Fin d'alerte météo</h2><p>Plus aucun seuil de danger n'est prévu dans les prochaines " +
       Math.round(fenetreHeures) + " h autour de la position (" + coordonnees + ").</p>"
     );
+  } else if (routagesIndisponibles && !active) {
+    console.log("Routage indisponible : absence de danger non confirmée, pas de notification de fin.");
   } else if (active) {
     console.log("Alerte déjà active, pas de nouvel e-mail. Risques : " +
       risques.map(r => r.label).concat(dangersRoute.map(d => d.label + " [" + d.modele + "] (route)")).join(", "));
@@ -248,10 +259,16 @@ async function verifierAlertes() {
     console.log("Aucun danger prévu dans les " + Math.round(fenetreHeures) + " h.");
   }
 
+  if (notificationTentee && notificationEnvoyee) {
+    notificationActive = active;
+  }
+
   const out = {
     updatedAt: new Date().toISOString(),
     fenetreHeures: Math.round(fenetreHeures * 10) / 10,
     active: active,
+    indetermine: routagesIndisponibles,
+    notificationActive: notificationActive,
     risques: risques,
     dangersRoute: dangersRoute,
     routages: routages.map(function(r) {
@@ -260,8 +277,8 @@ async function verifierAlertes() {
     position: position ? { latitude: position.latitude, longitude: position.longitude } : null
   };
   fs.writeFileSync(alertesFile, JSON.stringify(out, null, 2));
-  console.log("Fichier alertes.json mis à jour (active=" + active + ").");
-  process.exit(0);
+  console.log("Fichier alertes.json mis à jour (active=" + active + ", notificationActive=" + notificationActive + ").");
+  process.exit(notificationEnvoyee ? 0 : 1);
 }
 
 verifierAlertes().catch(function(error) {
