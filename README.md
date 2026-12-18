@@ -54,6 +54,17 @@ et les bibliothèques Leaflet depuis un CDN : prévoir une connexion Internet.
 **Secrets requis** (Settings → Secrets and variables → Actions) :
 `VESSELAPI_KEY`, `RESEND_API_KEY`, `ALERT_EMAIL`.
 
+Les pushs des workflows utilisent le `GITHUB_TOKEN` natif avec la permission `contents: write` ;
+aucun PAT de push n'est nécessaire.
+
+## Tests
+
+Avec Node.js 22 :
+
+```bash
+node --test tests/*.test.js
+```
+
 ## Outils manuels (`outils/`)
 
 - `transform_blogspot.py` : migre un article Blogspot ancien vers le format du blog
