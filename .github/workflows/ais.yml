@@ -11,6 +11,7 @@ concurrency:
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   update-position:
@@ -30,11 +31,13 @@ jobs:
           MMSI: "227620210"
         run: node .github/scripts/ais.js
 
-      - name: Commit si changement
+      - name: Publier la position dans une PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCHE_PR: automation/ais
+          TITRE_PR: Position AIS automatique
+          MESSAGE_COMMIT: Position AIS
+          AUTO_MERGE: "true"
         run: |
-          git config user.name "ais-bot"
-          git config user.email "actions@github.com"
           git add position.json
-          git diff --cached --quiet && echo "Pas de changement" && exit 0
-          git commit -m "Position AIS $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
-          git push
+          node .github/scripts/publier-pr.js

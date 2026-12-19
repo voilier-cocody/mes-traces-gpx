@@ -22,6 +22,7 @@ concurrency:
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   update-meteo:
@@ -75,16 +76,18 @@ jobs:
           ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
         run: node .github/scripts/alertes.js
 
-      - name: Commit si changement
+      - name: Publier les données dans une PR
         if: always() && steps.meteo.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCHE_PR: automation/meteo
+          TITRE_PR: Données météo et routage automatiques
+          MESSAGE_COMMIT: Météo et alertes
+          AUTO_MERGE: "true"
         run: |
-          git config user.name "meteo-bot"
-          git config user.email "actions@github.com"
           git add meteo.json alertes.json mer.json 2>/dev/null || true
           git add vent-*.json 2>/dev/null || true
           git add routage-*.json 2>/dev/null || true
           git add routage/routage-*.gpx 2>/dev/null || true
           git rm -f -q vent.json routage.json routage/routage.gpx 2>/dev/null || true
-          git diff --cached --quiet && echo "Pas de changement" && exit 0
-          git commit -m "Météo et alertes $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
-          git push
+          node .github/scripts/publier-pr.js
