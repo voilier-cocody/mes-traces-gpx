@@ -290,18 +290,45 @@ function parseTimeUtcMs(t) {
 const s = String(t);
 return Date.parse(/[zZ]|[+-]\d{2}:?\d{2}$/.test(s) ? s : s + "Z");
 }
-function lireGrilleVent() {
-const g = lireJson(grilleVentFile);
-if (!g || !Array.isArray(g.times) || g.times.length === 0 ||
-!Array.isArray(g.u) || !Array.isArray(g.v) ||
-typeof g.nx !== "number" || typeof g.ny !== "number" ||
-typeof g.lo1 !== "number" || typeof g.la1 !== "number" ||
-typeof g.dx !== "number" || typeof g.dy !== "number") return null;
+const AGE_MAX_DONNEES_MS = 6 * 60 * 60 * 1000;
+function estDonneeFraiche(data, maintenantMs = Date.now(), runId = process.env.GITHUB_RUN_ID || "") {
+if (!data || typeof data.updatedAt !== "string") return false;
+const updatedMs = Date.parse(data.updatedAt);
+if (!Number.isFinite(updatedMs)) return false;
+const ageMs = maintenantMs - updatedMs;
+return ageMs >= -300000 && ageMs <= AGE_MAX_DONNEES_MS && (!runId || data.runId === runId);
+}
+function timesCouvrentInstant(timesMs, maintenantMs) {
+if (!Array.isArray(timesMs) || timesMs.length < 2 || !timesMs.every((t) => Number.isFinite(t))) return false;
+for (let i = 1; i < timesMs.length; i++) {
+if (timesMs[i] <= timesMs[i - 1]) return false;
+}
+return timesMs[0] <= maintenantMs + 300000 && timesMs[timesMs.length - 1] >= maintenantMs - 300000;
+}
+function serieGrilleValide(serie, nbTimes, nbCellules) {
+return Array.isArray(serie) && serie.length === nbTimes && serie.every((ligne) =>
+Array.isArray(ligne) && ligne.length === nbCellules && ligne.every((v) => typeof v === "number" && Number.isFinite(v))
+);
+}
+function grilleVentValide(g, maintenantMs = Date.now(), runId = process.env.GITHUB_RUN_ID || "") {
+if (!g || !Array.isArray(g.times) || g.times.length < 2 ||
+!Number.isInteger(g.nx) || !Number.isInteger(g.ny) || g.nx < 2 || g.ny < 2 ||
+!Number.isFinite(g.lo1) || !Number.isFinite(g.la1) || !Number.isFinite(g.dx) || !Number.isFinite(g.dy) || g.dx <= 0 || g.dy <= 0) return false;
+const nbCellules = g.nx * g.ny;
+if (!serieGrilleValide(g.u, g.times.length, nbCellules) ||
+!serieGrilleValide(g.v, g.times.length, nbCellules) ||
+!serieGrilleValide(g.gusts, g.times.length, nbCellules)) return false;
+const timesMs = g.times.map(parseTimeUtcMs);
+return timesCouvrentInstant(timesMs, maintenantMs) && estDonneeFraiche(g, maintenantMs, runId);
+}
+function lireGrilleVent(maintenantMs = Date.now(), data = lireJson(grilleVentFile), runId = process.env.GITHUB_RUN_ID || "") {
+const g = data;
+if (!grilleVentValide(g, maintenantMs, runId)) return null;
 const timesMs = g.times.map(parseTimeUtcMs);
 const stepMs = timesMs.length > 1 ? Math.max(60000, timesMs[1] - timesMs[0]) : 3600000;
 const maxLon = g.lo1 + (g.nx - 1) * g.dx;
 const minLat = g.la1 - (g.ny - 1) * g.dy;
-function uvEn(lat, lon, hIdx) {
+function champEn(champ, lat, lon, hIdx) {
 const x = (lon - g.lo1) / g.dx;
 const y = (g.la1 - lat) / g.dy;
 const i = Math.min(g.nx - 2, Math.max(0, Math.floor(x)));
@@ -309,17 +336,14 @@ const j = Math.min(g.ny - 2, Math.max(0, Math.floor(y)));
 const fx = Math.min(1, Math.max(0, x - i));
 const fy = Math.min(1, Math.max(0, y - j));
 const idx = function(jj, ii) { return jj * g.nx + ii; };
-const u = lerp(
-lerp(g.u[hIdx][idx(j, i)], g.u[hIdx][idx(j, i + 1)], fx),
-lerp(g.u[hIdx][idx(j + 1, i)], g.u[hIdx][idx(j + 1, i + 1)], fx),
+return lerp(
+lerp(champ[hIdx][idx(j, i)], champ[hIdx][idx(j, i + 1)], fx),
+lerp(champ[hIdx][idx(j + 1, i)], champ[hIdx][idx(j + 1, i + 1)], fx),
 fy
 );
-const v = lerp(
-lerp(g.v[hIdx][idx(j, i)], g.v[hIdx][idx(j, i + 1)], fx),
-lerp(g.v[hIdx][idx(j + 1, i)], g.v[hIdx][idx(j + 1, i + 1)], fx),
-fy
-);
-return { u: u, v: v };
+}
+function uvEn(lat, lon, hIdx) {
+return { u: champEn(g.u, lat, lon, hIdx), v: champEn(g.v, lat, lon, hIdx) };
 }
 function ventAuTemps(lat, lon, tMs) {
 const posT = (tMs - timesMs[0]) / stepMs;
@@ -332,7 +356,8 @@ const u = lerp(a.u, b.u, ft);
 const v = lerp(a.v, b.v, ft);
 const tws = Math.sqrt(u * u + v * v);
 const wdir = norm360(Math.atan2(-u, -v) * 180 / Math.PI);
-return { tws: tws, wdir: wdir, gusts: tws * 1.4 };
+const gusts = lerp(champEn(g.gusts, lat, lon, h0), champEn(g.gusts, lat, lon, h1), ft);
+return { tws: tws, wdir: wdir, gusts: gusts };
 }
 return {
 times: g.times,
@@ -361,16 +386,24 @@ out[v] = parPoint.map(function(p) { return p.hourly ? p.hourly[v] : null; });
 }
 return out;
 }
-function lireMer(points) {
-const m = lireJson(merFile);
+function merValide(m, points, maintenantMs = Date.now(), runId = process.env.GITHUB_RUN_ID || "") {
 if (!m || !Array.isArray(m.times) || !Array.isArray(m.points) ||
-!Array.isArray(m.wind_wave_height) || m.points.length !== points.length) return null;
+!Array.isArray(m.wind_wave_height) || !Array.isArray(m.wind_wave_direction) ||
+!Array.isArray(m.swell_wave_height) || !Array.isArray(m.swell_wave_direction) ||
+m.points.length !== points.length || m.wind_wave_height.length !== points.length ||
+m.wind_wave_direction.length !== points.length || m.swell_wave_height.length !== points.length ||
+m.swell_wave_direction.length !== points.length ||
+!estDonneeFraiche(m, maintenantMs, runId) ||
+!timesCouvrentInstant(m.times.map(parseTimeUtcMs), maintenantMs)) return false;
 const p0 = m.points[0], pN = m.points[m.points.length - 1];
 const a = points[0], b = points[points.length - 1];
-const memeRoute = p0 && pN &&
+return p0 && pN && a && b &&
 Math.abs(p0.latitude - a.latitude) < 1e-3 && Math.abs(p0.longitude - a.longitude) < 1e-3 &&
 Math.abs(pN.latitude - b.latitude) < 1e-3 && Math.abs(pN.longitude - b.longitude) < 1e-3;
-if (!memeRoute) return null;
+}
+function lireMer(points, maintenantMs = Date.now()) {
+const m = lireJson(merFile);
+if (!merValide(m, points, maintenantMs)) return null;
 return {
 time: m.times,
 wind_wave_height: m.wind_wave_height,
@@ -379,9 +412,13 @@ swell_wave_height: m.swell_wave_height,
 swell_wave_direction: m.swell_wave_direction
 };
 }
-async function previsionsRoute(points, grille) {
+async function previsionsRoute(points, grille, maintenantMs = Date.now()) {
 const lats = points.map(function(p) { return p.latitude.toFixed(4); }).join(",");
 const lons = points.map(function(p) { return p.longitude.toFixed(4); }).join(",");
+if (grille && points.some((p) => !grille.couvre(p.latitude, p.longitude))) {
+console.warn(`vent-${MODELE_METEO}.json ne couvre pas toute la route : repli sur l'API forecast.`);
+grille = null;
+}
 let f;
 if (grille) {
 const ws = [], wd = [], wg = [];
@@ -395,20 +432,24 @@ ws.push(a); wd.push(b); wg.push(c);
 }
 f = { time: grille.times, wind_speed_10m: ws, wind_direction_10m: wd, wind_gusts_10m: wg };
 } else {
-console.warn(`vent-${MODELE_METEO}.json illisible : repli sur l'API forecast (modèle ${MODELE_METEO}).`);
+console.warn(`vent-${MODELE_METEO}.json absent, périmé ou incomplet : repli sur l'API forecast (modèle ${MODELE_METEO}).`);
 const commonVent = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}&models=${MODELE_METEO}`;
 const forecast = await getJson(
 `https://api.open-meteo.com/v1/forecast?${commonVent}` +
     `&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn`
 );
 f = normaliser(forecast, ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m"]);
+const rafalesValides = Array.isArray(f.wind_gusts_10m) && f.wind_gusts_10m.length === points.length &&
+f.wind_gusts_10m.every((serie) => Array.isArray(serie) && serie.length === f.time.length &&
+serie.every((v) => typeof v === "number" && Number.isFinite(v)));
+if (!rafalesValides) throw new Error("Rafales Open-Meteo indisponibles ou incomplètes");
 }
-const mer = lireMer(points);
+const mer = lireMer(points, maintenantMs);
 let m;
 if (mer) {
 m = mer;
 } else {
-console.warn("mer.json absent ou route différente : repli sur l'API marine (sans models).");
+console.warn("mer.json absent, périmé ou route différente : repli sur l'API marine (sans models).");
 const commonMer = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}`;
 const marine = await getJson(
 `https://marine-api.open-meteo.com/v1/marine?${commonMer}` +
@@ -1112,10 +1153,10 @@ for (let k = 0; k < ECHANTILLONS_ROUTE; k++) {
 route.push(pointRoute(depart, arrivee, k / (ECHANTILLONS_ROUTE - 1)));
 }
 const pasMn = distanceTotale / (ECHANTILLONS_ROUTE - 1);
-const grille = lireGrilleVent();
+const grille = lireGrilleVent(maintenantMs);
 let prev;
 try {
-prev = await previsionsRoute(route, grille);
+prev = await previsionsRoute(route, grille, maintenantMs);
 } catch (error) {
 console.error("Impossible de récupérer les prévisions sur la route :", error.message);
 process.exit(1);
@@ -1255,4 +1296,14 @@ process.exit(1);
 });
 }
 
-module.exports = { fabriquerGpx, polarVitesse, previsionsAuPoint };
+module.exports = {
+fabriquerGpx,
+polarVitesse,
+previsionsAuPoint,
+estDonneeFraiche,
+timesCouvrentInstant,
+grilleVentValide,
+merValide,
+lireGrilleVent,
+previsionsRoute,
+};

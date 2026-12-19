@@ -85,6 +85,7 @@ async function main() {
   }
   const payload = {
     updatedAt: new Date().toISOString(),
+    runId: process.env.GITHUB_RUN_ID || null,
     source: "Open-Meteo marine (sans models, modèle par défaut)",
     depuis: depart,
     destination: arrivee,

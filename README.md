@@ -57,6 +57,11 @@ et les bibliothèques Leaflet depuis un CDN : prévoir une connexion Internet.
 Les pushs des workflows utilisent le `GITHUB_TOKEN` natif avec la permission `contents: write` ;
 aucun PAT de push n'est nécessaire.
 
+Les grilles `vent-*.json` et `mer.json` portent le `runId` du workflow. Le routeur refuse une
+grille d'un autre run, trop ancienne (plus de 6 h), incomplète ou ne couvrant pas l'instant
+courant ; il utilise alors le repli API. Les rafales sont les valeurs `wind_gusts_10m` d'Open-Meteo,
+et non une estimation à partir de la vitesse du vent.
+
 ## Tests
 
 Avec Node.js 22 :
