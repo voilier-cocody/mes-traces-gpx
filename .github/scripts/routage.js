@@ -27,6 +27,7 @@ const ECHANTILLONS_ROUTE = 25;
 const PAS_SIMULATION_H = 1;
 const ECHANTILLON_TRAJECTOIRE_H = 1;
 const HORIZON_SIMULATION_H = 20 * 24;
+const POSITION_MAX_AGE_MIN = Math.max(1, Number(process.env.POSITION_MAX_AGE_MIN) || 360);
 const MARGE_TERRE_DEFAUT_MN = 1;
 const OPTIMISATION_TRACE = false;
 
@@ -72,6 +73,10 @@ function extraireAgePositionMin(position, maintenantMs) {
     : Date.parse(String(brut));
   if (!Number.isFinite(ts)) return null;
   return Math.max(0, Math.round((maintenantMs - ts) / 60000));
+}
+
+function positionEstPerimee(ageMin) {
+  return ageMin === null || !Number.isFinite(ageMin) || ageMin > POSITION_MAX_AGE_MIN;
 }
 
 // --- GÉOMÉTRIE ---
@@ -303,7 +308,18 @@ if (!Array.isArray(timesMs) || timesMs.length < 2 || !timesMs.every((t) => Numbe
 for (let i = 1; i < timesMs.length; i++) {
 if (timesMs[i] <= timesMs[i - 1]) return false;
 }
-return timesMs[0] <= maintenantMs + 300000 && timesMs[timesMs.length - 1] >= maintenantMs - 300000;
+return timesMs[0] <= maintenantMs && timesMs[timesMs.length - 1] >= maintenantMs;
+}
+function horizonPrevision(prev) {
+if (!prev || !Array.isArray(prev.times) || prev.times.length < 2) throw new Error("Horizon de prévision invalide");
+const debutMs = parseTimeUtcMs(prev.times[0]);
+const finMs = parseTimeUtcMs(prev.times[prev.times.length - 1]);
+if (!Number.isFinite(debutMs) || !Number.isFinite(finMs) || finMs <= debutMs) throw new Error("Horizon de prévision invalide");
+return { debutMs, finMs };
+}
+function estDansHorizon(prev, tMs) {
+const horizon = horizonPrevision(prev);
+return Number.isFinite(tMs) && tMs >= horizon.debutMs && tMs <= horizon.finMs;
 }
 function serieGrilleValide(serie, nbTimes, nbCellules) {
 return Array.isArray(serie) && serie.length === nbTimes && serie.every((ligne) =>
@@ -346,6 +362,7 @@ function uvEn(lat, lon, hIdx) {
 return { u: champEn(g.u, lat, lon, hIdx), v: champEn(g.v, lat, lon, hIdx) };
 }
 function ventAuTemps(lat, lon, tMs) {
+if (tMs < timesMs[0] || tMs > timesMs[timesMs.length - 1]) throw new Error("Hors horizon de prévision de la grille");
 const posT = (tMs - timesMs[0]) / stepMs;
 const h0 = Math.min(g.times.length - 1, Math.max(0, Math.floor(posT)));
 const h1 = Math.min(g.times.length - 1, h0 + 1);
@@ -486,6 +503,8 @@ return lerpAngle(a, b, g);
 }
 function previsionsAuPoint(prev, nbPoints, pasMn, s, tMs, lat, lon) {
 const t0 = parseTimeUtcMs(prev.times[0]);
+const tFin = parseTimeUtcMs(prev.times[prev.times.length - 1]);
+if (!Number.isFinite(tMs) || tMs < t0 || tMs > tFin) throw new Error("Hors horizon de prévision");
 const H = prev.times.length;
 const x = Math.min(Math.max(s / (pasMn || 1), 0), nbPoints - 1.001);
 const i = Math.floor(x);
@@ -518,6 +537,7 @@ swellDir: prev.marine.swell_wave_direction ? anglePoint(prev.marine.swell_wave_d
 // --- ROUTEUR ISOCHRONE DÉPENDANT DU TEMPS ---
 function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, distanceTotale, vitesseFn, vitesseVoileFn, twaMin, rayonArriveeMn, masque, margeTerreMn) {
 if (!ISOCHRONE_ACTIF) return null;
+const horizon = horizonPrevision(prev);
 const debut = {
 lat: depart.latitude,
 lon: depart.longitude,
@@ -540,7 +560,7 @@ parent: null
 };
 let front = [debut];
 let meilleurArrivee = null;
-const maxPas = Math.min(ISOCHRONE_MAX_H, HORIZON_SIMULATION_H);
+const maxPas = Math.max(0, Math.min(ISOCHRONE_MAX_H, HORIZON_SIMULATION_H, Math.floor((horizon.finMs - tDepartMs) / 3600000)));
 for (let step = 0; step < maxPas && front.length > 0; step++) {
 const t = tDepartMs + step * 3600000;
 const secteurs = new Array(ISOCHRONE_SECTEURS).fill(null);
@@ -589,6 +609,7 @@ penaliteH: penaliteH,
 contournement: Math.abs(ecartCap(evalA.cap, capBut)) > 45,
 parent: noeud
 };
+if (suivant.t > horizon.finMs) continue;
 const distArr = distanceMn(pNext.latitude, pNext.lon, arrivee.latitude, arrivee.longitude);
 if (distArr <= rayonArriveeMn) {
 const score = (suivant.t - tDepartMs) / 3600000 + penaliteH + distArr / Math.max(1, evalA.vitesse);
@@ -664,6 +685,7 @@ const eta = new Date(dernier.t);
 const dureeH = (eta.getTime() - tDepartMs) / 3600000;
 return {
 methode: "isochrone",
+horizonAtteint: false,
 eta: eta,
 duree_h: dureeH,
 vitesse_moyenne_nd: dureeH > 0 ? dernier.s / dureeH : null,
@@ -799,7 +821,8 @@ chemin[chemin.length - 1] = { latitude: arrivee.latitude, longitude: arrivee.lon
 return chemin;
 }
 function simulerRoute(depart, arrivee, objectifs, tDepartMs, prev, nbPoints, pasMn, distanceTotale, vitesseFn, vitesseVoileFn, twaMin, rayonArriveeMn, masque, margeTerreMn) {
-const limite = tDepartMs + HORIZON_SIMULATION_H * 3600000;
+const horizon = horizonPrevision(prev);
+const limite = Math.min(tDepartMs + HORIZON_SIMULATION_H * 3600000, horizon.finMs);
 let pos = { latitude: depart.latitude, longitude: depart.longitude };
 let t = tDepartMs;
 let eta = null;
@@ -944,6 +967,7 @@ const trackOpt = OPTIMISATION_TRACE
 const etaNet = eta && trackOpt.length > 0 ? new Date(trackOpt[trackOpt.length - 1].t) : eta;
 return {
 methode: "dijkstra_simulation",
+horizonAtteint: !eta && t > limite,
 eta: etaNet,
 duree_h: etaNet ? (etaNet.getTime() - tDepartMs) / 3600000 : null,
 vitesse_moyenne_nd: etaNet ? distanceTotale / ((etaNet.getTime() - tDepartMs) / 3600000) : null,
@@ -1019,9 +1043,10 @@ const SEUILS = [
 { code: "houle",     label: "Forte houle",       variable: "swell", seuil: 2,  unite: "m"  }
 ];
 function dangersSurRoute(prev, nbPoints, pasMn, track, tHorizonMs) {
+const horizon = horizonPrevision(prev);
 const episodes = {};
 for (const etape of track) {
-if (etape.t > tHorizonMs) continue;
+if (etape.t < horizon.debutMs || etape.t > tHorizonMs) continue;
 const m = previsionsAuPoint(prev, nbPoints, pasMn, etape.s, etape.t, etape.lat, etape.lon);
 const heure = new Date(etape.t).toISOString().slice(0, 16);
 for (const s of SEUILS) {
@@ -1063,8 +1088,9 @@ return `RTG ${hhmm} HDG${hdg} TWA${twa} ${spd}kt D${dtw}NM ETA ${eta}${age}${dan
     .replace(/[^\x20-\x7E]/g, "").slice(0, 160);
 }
 function previsionAuWaypoint(prev, nbPoints, eta) {
+if (!eta || !estDansHorizon(prev, eta.getTime())) return null;
 const i = nbPoints - 1;
-const cible = eta ? eta.getTime() : Date.now();
+const cible = eta.getTime();
 let j = 0;
 let ecartMin = Infinity;
 for (let k = 0; k < prev.times.length; k++) {
@@ -1090,7 +1116,19 @@ return Math.round(value * factor) / factor;
 function xmlEscape(s) {
 return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
-function fabriquerGpx(titre, segments) {
+function extensionsMetadata(horizon) {
+if (!horizon) return "";
+const extensions = [];
+if (Number.isFinite(horizon.debutMs)) extensions.push('<rtx:horizon_debut>' + new Date(horizon.debutMs).toISOString() + '</rtx:horizon_debut>');
+if (Number.isFinite(horizon.finMs)) extensions.push('<rtx:horizon_fin>' + new Date(horizon.finMs).toISOString() + '</rtx:horizon_fin>');
+if (typeof horizon.routeComplete === "boolean") extensions.push('<rtx:route_complete>' + (horizon.routeComplete ? "1" : "0") + '</rtx:route_complete>');
+if (typeof horizon.horizonAtteint === "boolean") extensions.push('<rtx:horizon_atteint>' + (horizon.horizonAtteint ? "1" : "0") + '</rtx:horizon_atteint>');
+if (typeof horizon.positionPerimee === "boolean") extensions.push('<rtx:position_perimee>' + (horizon.positionPerimee ? "1" : "0") + '</rtx:position_perimee>');
+if (Number.isFinite(horizon.positionAgeMin)) extensions.push('<rtx:position_age_min>' + horizon.positionAgeMin + '</rtx:position_age_min>');
+if (horizon.runId) extensions.push('<rtx:run_id>' + xmlEscape(horizon.runId) + '</rtx:run_id>');
+return extensions.length > 0 ? '<extensions>' + extensions.join("") + '</extensions>' : "";
+}
+function fabriquerGpx(titre, segments, horizon = null) {
   const pts = segments.map(function(e) {
     const cap = norm360(e.cap);
     return '    <trkpt lat="' + e.lat.toFixed(4) + '" lon="' + e.lon.toFixed(4) + '">' +
@@ -1116,12 +1154,14 @@ function fabriquerGpx(titre, segments) {
     'xmlns:rtx="https://github.com/voilier-cocody/mes-traces-gpx/routage" ' +
     'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ' +
     'xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">\n' +
-    '<metadata><name>' + xmlEscape(titre) + '</name><time>' + new Date().toISOString() + '</time></metadata>\n' +
+    '<metadata><name>' + xmlEscape(titre) + '</name><time>' + new Date().toISOString() + '</time>' +
+    extensionsMetadata(horizon) +
+    '</metadata>\n' +
     '<trk><name>' + xmlEscape(titre) + '</name><trkseg>\n' + (pts || '    <!-- aucun segment -->') + '\n  </trkseg></trk>\n</gpx>\n';
 }
-function ecrireGpx(titre, segments) {
+function ecrireGpx(titre, segments, horizon = null) {
 fs.mkdirSync(path.dirname(gpxFile), { recursive: true });
-fs.writeFileSync(gpxFile, fabriquerGpx(titre, segments));
+fs.writeFileSync(gpxFile, fabriquerGpx(titre, segments, horizon));
 }
 // --- PROGRAMME PRINCIPAL ---
 async function calculerRoutage() {
@@ -1161,8 +1201,12 @@ prev = await previsionsRoute(route, grille, maintenantMs);
 console.error("Impossible de récupérer les prévisions sur la route :", error.message);
 process.exit(1);
 }
+const horizon = horizonPrevision(prev);
+if (!estDansHorizon(prev, maintenantMs)) {
+throw new Error("L'instant de départ est hors de l'horizon de prévision");
+}
 const polaire = lirePolaire();
-const tHorizonMs = parseTimeUtcMs(prev.times[prev.times.length - 1]);
+const tHorizonMs = horizon.finMs;
 const twaMin = polaire && typeof polaire.twaMinimum_deg === "number" ? polaire.twaMinimum_deg : 30;
 let mode, vitesseFn, vitesseVoileFn;
 if (polaire) {
@@ -1248,6 +1292,12 @@ const premierPas = sim.track.length > 0 ? sim.track[0] : null;
 const out = {
 updatedAt: new Date(maintenantMs).toISOString(),
 active: true,
+route_complete: Boolean(eta),
+horizon_atteint: sim.horizonAtteint === true,
+horizon_prevision: {
+debut: new Date(horizon.debutMs).toISOString(),
+fin: new Date(horizon.finMs).toISOString()
+},
 mode: mode,
 methode_routage: sim.methode,
 destination: {
@@ -1258,6 +1308,8 @@ rayonArrivee_mn: rayonArriveeMn
 },
 depuis: { latitude: depart.latitude, longitude: depart.longitude },
 position_age_min: positionAgeMin,
+position_perimee: positionEstPerimee(positionAgeMin),
+position_max_age_min: POSITION_MAX_AGE_MIN,
 distance_mn: round(distanceTotale, 1),
 cap_deg: round(capInitial, 0),
 cap_recommande_deg: premierPas ? round(norm360(premierPas.cap), 0) : round(capInitial, 0),
@@ -1278,7 +1330,16 @@ segments.push(Object.assign({}, e, { contournement: groupe.some(function(g) { re
 }
 ecrireGpx(
 "Routage vers " + (out.destination.nom || "waypoint") + " — ETA " + (out.eta || "inconnue"),
-segments
+segments,
+{
+debutMs: horizon.debutMs,
+finMs: horizon.finMs,
+routeComplete: Boolean(eta),
+horizonAtteint: sim.horizonAtteint === true,
+positionPerimee: positionEstPerimee(positionAgeMin),
+positionAgeMin: positionAgeMin,
+runId: process.env.GITHUB_RUN_ID || null
+}
 );
 fs.writeFileSync(routageFile, JSON.stringify(out, null, 2));
 console.log(
@@ -1302,8 +1363,15 @@ polarVitesse,
 previsionsAuPoint,
 estDonneeFraiche,
 timesCouvrentInstant,
+horizonPrevision,
+estDansHorizon,
+positionEstPerimee,
+POSITION_MAX_AGE_MIN,
 grilleVentValide,
 merValide,
 lireGrilleVent,
 previsionsRoute,
+previsionAuWaypoint,
+simulerRoute,
+dangersSurRoute,
 };

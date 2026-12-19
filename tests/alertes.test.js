@@ -89,4 +89,15 @@ test("réessaie les notifications et ne confirme pas une fin sans routage", (t) 
   assert.equal(state().indetermine, true);
   assert.equal(state().notificationActive, true);
   assert.equal(calls(), 4);
+
+  fs.writeFileSync(path.join(root, "position.json"), JSON.stringify({ latitude: 43, longitude: 5, date: new Date(Date.now() - 7 * 3600000).toISOString() }));
+  fs.writeFileSync(alertesPath, JSON.stringify({ active: false, notificationActive: false }));
+  writeMeteo(30);
+  result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(state().active, true);
+  assert.equal(state().indetermine, true);
+  assert.equal(state().position_perimee, true);
+  assert.equal(state().notificationActive, false);
+  assert.equal(calls(), 4);
 });

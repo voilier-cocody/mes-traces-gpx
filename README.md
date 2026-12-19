@@ -62,6 +62,12 @@ grille d'un autre run, trop ancienne (plus de 6 h), incomplète ou ne couvrant p
 courant ; il utilise alors le repli API. Les rafales sont les valeurs `wind_gusts_10m` d'Open-Meteo,
 et non une estimation à partir de la vitesse du vent.
 
+La position de départ est considérée comme périmée après 6 h par défaut (variable
+`POSITION_MAX_AGE_MIN`). Les simulations s’arrêtent à la fin des prévisions : les champs
+`route_complete`, `horizon_atteint` et `horizon_prevision`, ainsi que les métadonnées GPX
+correspondantes, rendent cette limite explicite. Une position ou un routage indéterminé
+empêche les notifications de danger ou de fin basées sur des données non fiables.
+
 ## Tests
 
 Avec Node.js 22 :
