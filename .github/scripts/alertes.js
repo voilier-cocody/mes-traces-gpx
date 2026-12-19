@@ -14,6 +14,20 @@ const SEUILS = [
   { code: "houle",      label: "Forte houle",           variable: "swell_height_m", seuil: 2,  unite: "m"  }
 ];
 
+const POSITION_MAX_AGE_MIN = Math.max(1, Number(process.env.POSITION_MAX_AGE_MIN) || 360);
+
+function agePositionMin(position, maintenantMs) {
+  const brut = position && (position.timestamp || position.updatedAt || position.time || position.date);
+  if (!brut) return null;
+  const ts = typeof brut === "number" ? (brut < 1e12 ? brut * 1000 : brut) : Date.parse(String(brut));
+  if (!Number.isFinite(ts)) return null;
+  return Math.max(0, Math.round((maintenantMs - ts) / 60000));
+}
+
+function positionEstPerimee(ageMin) {
+  return ageMin === null || !Number.isFinite(ageMin) || ageMin > POSITION_MAX_AGE_MIN;
+}
+
 if (!fs.existsSync(meteoFile)) {
   console.error("Erreur : meteo.json introuvable (lancer meteo.js d'abord).");
   process.exit(1);
@@ -145,6 +159,8 @@ function htmlDangersRoute(dangers) {
 
 async function verifierAlertes() {
   const maintenant = new Date();
+  const positionAgeMin = agePositionMin(position, maintenant.getTime());
+  const positionIncertaine = positionEstPerimee(positionAgeMin);
   const routagesIndisponibles = process.env.INCLURE_ROUTAGES === "false";
   const routages = routagesIndisponibles ? [] : lireRoutages();
   const routageRef = routages.find(function(r) { return r.modele === "gfs_seamless"; }) || routages[0] || null;
@@ -199,6 +215,7 @@ async function verifierAlertes() {
     for (const d of liste) dangersRoute.push(Object.assign({ modele: r.modele }, d));
   }
   const active = risques.length > 0 || dangersRoute.length > 0;
+  const donneesIncertaines = routagesIndisponibles || positionIncertaine || routages.some((r) => r.data.position_perimee === true);
 
   let ancienne = { active: false };
   if (fs.existsSync(alertesFile)) {
@@ -219,7 +236,7 @@ async function verifierAlertes() {
     ? position.latitude.toFixed(3) + ", " + position.longitude.toFixed(3)
     : "inconnue";
 
-  if (active && !notificationActive) {
+  if (active && !notificationActive && !donneesIncertaines) {
     notificationTentee = true;
     const modelesDangereux = [...new Set(dangersRoute.map(function(d) { return d.modele; }))];
     const sujet = risques.length > 0
@@ -242,7 +259,7 @@ async function verifierAlertes() {
     }
     html += "<p>Données : Open-Meteo, " + (meteo.updatedAt || "") + ".</p>";
     notificationEnvoyee = await envoyerEmail(sujet, html);
-  } else if (!active && notificationActive && !routagesIndisponibles) {
+  } else if (!active && notificationActive && !donneesIncertaines) {
     notificationTentee = true;
     console.log("Fin d'alerte : plus de danger prévu dans les " + Math.round(fenetreHeures) + " h.");
     notificationEnvoyee = await envoyerEmail(
@@ -250,8 +267,8 @@ async function verifierAlertes() {
       "<h2>✅ Fin d'alerte météo</h2><p>Plus aucun seuil de danger n'est prévu dans les prochaines " +
       Math.round(fenetreHeures) + " h autour de la position (" + coordonnees + ").</p>"
     );
-  } else if (routagesIndisponibles && !active) {
-    console.log("Routage indisponible : absence de danger non confirmée, pas de notification de fin.");
+  } else if (donneesIncertaines) {
+    console.log("Données indéterminées : aucune notification de danger ou de fin basée sur des données périmées ou indisponibles.");
   } else if (active) {
     console.log("Alerte déjà active, pas de nouvel e-mail. Risques : " +
       risques.map(r => r.label).concat(dangersRoute.map(d => d.label + " [" + d.modele + "] (route)")).join(", "));
@@ -267,7 +284,9 @@ async function verifierAlertes() {
     updatedAt: new Date().toISOString(),
     fenetreHeures: Math.round(fenetreHeures * 10) / 10,
     active: active,
-    indetermine: routagesIndisponibles,
+    indetermine: donneesIncertaines,
+    position_age_min: positionAgeMin,
+    position_perimee: positionIncertaine,
     notificationActive: notificationActive,
     risques: risques,
     dangersRoute: dangersRoute,

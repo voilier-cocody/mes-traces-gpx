@@ -1,6 +1,6 @@
-// vent.js — calcule la grille de vent (séries horaires U/V) pour les particules
+// vent.js — calcule la grille de vent (séries horaires U/V et rafales) pour les particules
 // de la carte de routage (gps-app/routage.html) et l'écrit dans vent.json.
-// Lancé par le workflow meteo.yml juste après routage.js : les particules utilisent
+// Lancé par le workflow meteo.yml avant routage.js : les particules utilisent
 // ainsi les MÊMES prévisions Open-Meteo que le routage (même run, même heures).
 const fs = require("fs");
 const path = require("path");
@@ -118,14 +118,15 @@ function construireGrille(reponses, lats, lons, pas) {
   const lo1 = lons[0], lo2 = lons[nx - 1];
   const la1 = lats[ny - 1], la2 = lats[0];
 
-  const avecHoraires = reponses.find((r) => r && r.hourly && Array.isArray(r.hourly.time) && Array.isArray(r.hourly.wind_speed_10m));
+  const avecHoraires = reponses.find((r) => r && r.hourly && Array.isArray(r.hourly.time) && Array.isArray(r.hourly.wind_speed_10m) && Array.isArray(r.hourly.wind_gusts_10m));
   if (!avecHoraires) return null;
   const times = avecHoraires.hourly.time;
 
-  const serieU = [], serieV = [];
+  const serieU = [], serieV = [], serieG = [];
   for (let h = 0; h < times.length; h++) {
     serieU.push(new Array(nx * ny).fill(NaN));
     serieV.push(new Array(nx * ny).fill(NaN));
+    serieG.push(new Array(nx * ny).fill(NaN));
   }
   reponses.forEach((r) => {
     if (!r || !r.hourly || !Array.isArray(r.hourly.wind_speed_10m)) return;
@@ -134,41 +135,55 @@ function construireGrille(reponses, lats, lons, pas) {
     const idx = j * nx + i;
     for (let h = 0; h < times.length; h++) {
       const spd = r.hourly.wind_speed_10m[h];
-      if (typeof spd !== "number") {
-        if (h > 0) { serieU[h][idx] = serieU[h - 1][idx]; serieV[h][idx] = serieV[h - 1][idx]; }
-        continue;
+      const gust = Array.isArray(r.hourly.wind_gusts_10m) ? r.hourly.wind_gusts_10m[h] : null;
+      if (typeof spd === "number") {
+        const dir = typeof r.hourly.wind_direction_10m[h] === "number" ? r.hourly.wind_direction_10m[h] : 0;
+        const d = dir * Math.PI / 180;
+        serieU[h][idx] = -spd * Math.sin(d);
+        serieV[h][idx] = -spd * Math.cos(d);
+      } else if (h > 0) {
+        serieU[h][idx] = serieU[h - 1][idx];
+        serieV[h][idx] = serieV[h - 1][idx];
       }
-      const dir = typeof r.hourly.wind_direction_10m[h] === "number" ? r.hourly.wind_direction_10m[h] : 0;
-      const d = (dir * Math.PI) / 180; // direction d'où vient le vent, depuis le nord, sens horaire
-      serieU[h][idx] = -spd * Math.sin(d); // le vent souffle VERS la direction opposée
-      serieV[h][idx] = -spd * Math.cos(d);
+      if (typeof gust === "number") serieG[h][idx] = gust;
+      else if (h > 0) serieG[h][idx] = serieG[h - 1][idx];
     }
   });
 
-  // Remplit les cellules NaN par la moyenne des voisins (6 passes), puis 0
+  function moyenneVoisins(serie, h, j, i) {
+    let somme = 0, n = 0;
+    for (const [dj, di] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const jj = j + dj, ii = i + di;
+      if (jj < 0 || jj >= ny || ii < 0 || ii >= nx) continue;
+      const valeur = serie[h][jj * nx + ii];
+      if (!isNaN(valeur)) { somme += valeur; n++; }
+    }
+    return n > 0 ? somme / n : NaN;
+  }
+
+  // Remplit les cellules NaN par la moyenne des voisins (6 passes), puis 0 pour U/V
   for (let h = 0; h < times.length; h++) {
     for (let pass = 0; pass < 6; pass++) {
       for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
           const idx = j * nx + i;
-          if (!isNaN(serieU[h][idx])) continue;
-          let sU = 0, sV = 0, n = 0;
-          [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dj, di]) => {
-            const jj = j + dj, ii = i + di;
-            if (jj < 0 || jj >= ny || ii < 0 || ii >= nx) return;
-            const v = serieU[h][jj * nx + ii];
-            if (!isNaN(v)) { sU += v; sV += serieV[h][jj * nx + ii]; n++; }
-          });
-          if (n > 0) { serieU[h][idx] = sU / n; serieV[h][idx] = sV / n; }
+          if (isNaN(serieU[h][idx])) serieU[h][idx] = moyenneVoisins(serieU, h, j, i);
+          if (isNaN(serieV[h][idx])) serieV[h][idx] = moyenneVoisins(serieV, h, j, i);
+          if (isNaN(serieG[h][idx])) serieG[h][idx] = moyenneVoisins(serieG, h, j, i);
         }
       }
     }
     for (let k = 0; k < nx * ny; k++) {
-      if (isNaN(serieU[h][k])) { serieU[h][k] = 0; serieV[h][k] = 0; }
+      if (isNaN(serieU[h][k])) serieU[h][k] = 0;
+      if (isNaN(serieV[h][k])) serieV[h][k] = 0;
     }
   }
 
-  return { nx, ny, lo1, la1, lo2, la2, dx: pas, dy: pas, times, u: serieU, v: serieV };
+  if (serieG.some((ligne) => ligne.some((valeur) => typeof valeur !== "number" || !Number.isFinite(valeur)))) {
+    return null;
+  }
+
+  return { nx, ny, lo1, la1, lo2, la2, dx: pas, dy: pas, times, u: serieU, v: serieV, gusts: serieG };
 }
 
 const DELAI_BASE_MS = 2000;
@@ -236,7 +251,7 @@ async function getGrilleMultiPoints(lats, lons) {
     const url =
       "https://api.open-meteo.com/v1/forecast?latitude=" + lons.map(() => lat).join(",") +
       "&longitude=" + lons.join(",") +
-      "&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&timezone=UTC" +
+      "&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn&timezone=UTC" +
       `&forecast_days=${FORECAST_DAYS}&models=${MODELE}`;
     const partie = await getJsonAvecRetry(url);
     if (Array.isArray(partie)) reponses.push(...partie);
@@ -274,6 +289,7 @@ async function main() {
 
   const payload = {
     updatedAt: new Date().toISOString(),
+    runId: process.env.GITHUB_RUN_ID || null,
     source: "Open-Meteo " + MODELE,
     modeleMeteo: MODELE,
     bbox,
