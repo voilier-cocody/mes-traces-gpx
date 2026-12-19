@@ -54,8 +54,14 @@ et les bibliothèques Leaflet depuis un CDN : prévoir une connexion Internet.
 **Secrets requis** (Settings → Secrets and variables → Actions) :
 `VESSELAPI_KEY`, `RESEND_API_KEY`, `ALERT_EMAIL`.
 
-Les pushs des workflows utilisent le `GITHUB_TOKEN` natif avec la permission `contents: write` ;
-aucun PAT de push n'est nécessaire.
+Les workflows publient les données dans des PR automatiques (`automation/meteo` et
+`automation/ais`) au lieu de pousser directement sur `main`. Une PR existante est réutilisée et
+le merge automatique est demandé lorsque le ruleset l'autorise ; sinon, la PR reste ouverte pour
+une fusion manuelle. Le `GITHUB_TOKEN` natif utilise les permissions `contents: write` et
+`pull-requests: write` ; aucun PAT de push n'est nécessaire. Les runs successifs ajoutent des
+commits sans force-push. Dans **Settings → Actions → General**, il faut autoriser **Allow GitHub
+Actions to create pull requests**. Pour une autonomie complète, **Allow auto-merge** doit aussi
+être activé dans les réglages des PR et autorisé par le ruleset.
 
 Les grilles `vent-*.json` et `mer.json` portent le `runId` du workflow. Le routeur refuse une
 grille d'un autre run, trop ancienne (plus de 6 h), incomplète ou ne couvrant pas l'instant
