@@ -4,6 +4,7 @@ const {
   bboxDepuisPoints,
   arrondirBbox,
   construireGrilleMer,
+  cacheMerValide,
   getGrilleMultiPoints,
 } = require("../.github/scripts/mer.js");
 const {
@@ -224,6 +225,29 @@ test("valide la fraîcheur, le run et l’intégralité de la grille marine", ()
     swell_wave_height: data.swell_wave_height.slice(1),
   }, NOW, "run-1"), false);
   assert.equal(lireGrilleMer(NOW, { ...data, runId: "run-2" }, "run-1"), null);
+});
+
+test("accepte un cache marin frais couvrant la zone et refuse son expiration", () => {
+  const data = {
+    ...grilleMerData(),
+    updatedAt: new Date(NOW - 2 * 3600000).toISOString(),
+    runId: "ancien-run",
+    lo1: 3,
+    la1: 45,
+    dx: 4,
+    dy: 4,
+  };
+  const brut = { minLat: 43, maxLat: 43, minLon: 5, maxLon: 5 };
+
+  assert.equal(cacheMerValide(data, brut, NOW), true);
+  const lue = lireGrilleMer(NOW, data);
+  assert.ok(lue);
+  assert.equal(lue.runId, "ancien-run");
+  assert.equal(cacheMerValide(data, { ...brut, minLon: 8, maxLon: 8 }, NOW), false);
+  assert.equal(cacheMerValide({
+    ...data,
+    updatedAt: new Date(NOW - 7 * 3600000).toISOString(),
+  }, brut, NOW), false);
 });
 
 test("interpole les vagues dans l’espace et le temps et les directions angulairement", () => {

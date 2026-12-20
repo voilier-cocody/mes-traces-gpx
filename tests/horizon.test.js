@@ -80,7 +80,7 @@ test("marque une position absente ou trop ancienne comme périmée", () => {
 
 test("écrit l’horizon dans les métadonnées GPX", () => {
   const point = { lat: 43, lon: 5, t: start, cap: 10, twa: 50, tws: 10, vitesse: 5 };
-  const gpx = fabriquerGpx("Test", [point], { debutMs: start, finMs: end, routeComplete: false, horizonAtteint: true, positionPerimee: true, positionAgeMin: 420, runId: "run-1" });
+  const gpx = fabriquerGpx("Test", [point], { debutMs: start, finMs: end, routeComplete: false, horizonAtteint: true, positionPerimee: true, positionAgeMin: 420, runId: "run-1", donneesRunId: "data-run" });
   assert.match(gpx, /<rtx:horizon_debut>2026-01-01T00:00:00\.000Z<\/rtx:horizon_debut>/);
   assert.match(gpx, /<rtx:horizon_fin>2026-01-01T02:00:00\.000Z<\/rtx:horizon_fin>/);
   assert.match(gpx, /<rtx:route_complete>0<\/rtx:route_complete>/);
@@ -88,4 +88,5 @@ test("écrit l’horizon dans les métadonnées GPX", () => {
   assert.match(gpx, /<rtx:position_perimee>1<\/rtx:position_perimee>/);
   assert.match(gpx, /<rtx:position_age_min>420<\/rtx:position_age_min>/);
   assert.match(gpx, /<rtx:run_id>run-1<\/rtx:run_id>/);
+  assert.match(gpx, /<rtx:donnees_run_id>data-run<\/rtx:donnees_run_id>/);
 });

@@ -12,6 +12,7 @@ test("calcule une route complète avec des API simulées", (t) => {
   const scripts = path.join(root, ".github", "scripts");
   fs.mkdirSync(scripts, { recursive: true });
   fs.copyFileSync(path.join(__dirname, "../.github/scripts/routage.js"), path.join(scripts, "routage.js"));
+  fs.copyFileSync(path.join(__dirname, "../.github/scripts/fraicheur.js"), path.join(scripts, "fraicheur.js"));
   fs.copyFileSync(path.join(__dirname, "../polaire.json"), path.join(root, "polaire.json"));
   fs.writeFileSync(path.join(root, "position.json"), JSON.stringify({ latitude: 43.4, longitude: 5.03, date: new Date().toISOString(), source: "test" }));
   fs.writeFileSync(path.join(root, "destination.json"), JSON.stringify({ nom: "Test", latitude: 43.4, longitude: 5.3, active: true, rayonArrivee_mn: 1 }));
@@ -73,11 +74,16 @@ test("calcule une route complète avec des API simulées", (t) => {
   const out = JSON.parse(fs.readFileSync(path.join(root, "routage-gfs_seamless.json"), "utf8"));
   assert.equal(out.position_perimee, false);
   assert.equal(out.route_complete, true);
+  assert.equal(out.runId, "smoke-run");
+  assert.equal(out.vent_run_id, "smoke-run");
+  assert.equal(out.mer_run_id, "smoke-run");
+  assert.equal(out.donnees_en_cache, false);
   assert.ok(out.horizon_prevision.debut);
   assert.ok(out.horizon_prevision.fin);
 
   const gpx = fs.readFileSync(path.join(root, "routage", "routage-gfs_seamless.gpx"), "utf8");
   assert.match(gpx, /<rtx:run_id>smoke-run<\/rtx:run_id>/);
+  assert.match(gpx, /<rtx:donnees_run_id>smoke-run<\/rtx:donnees_run_id>/);
   assert.match(gpx, /<rtx:horizon_debut>/);
   assert.match(gpx, /<rtx:rafales_nd>15<\/rtx:rafales_nd>/);
   assert.doesNotMatch(gpx, /<rtx:rafales_nd>14<\/rtx:rafales_nd>/);
@@ -90,6 +96,7 @@ test("échoue avant tout appel API si la grille marine 2D est absente", (t) => {
   const scripts = path.join(root, ".github", "scripts");
   fs.mkdirSync(scripts, { recursive: true });
   fs.copyFileSync(path.join(__dirname, "../.github/scripts/routage.js"), path.join(scripts, "routage.js"));
+  fs.copyFileSync(path.join(__dirname, "../.github/scripts/fraicheur.js"), path.join(scripts, "fraicheur.js"));
   fs.writeFileSync(path.join(root, "position.json"), JSON.stringify({ latitude: 43.4, longitude: 5.03, date: new Date().toISOString() }));
   fs.writeFileSync(path.join(root, "destination.json"), JSON.stringify({ latitude: 43.4, longitude: 5.3, active: true }));
 

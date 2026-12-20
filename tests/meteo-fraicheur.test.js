@@ -23,11 +23,20 @@ const grille = {
   gusts: [[10, 20, 30, 40], [15, 25, 35, 45], [20, 30, 40, 50]],
 };
 
-test("accepte une grille fraîche du même run et refuse les autres runs", () => {
+test("peut exiger un runId explicite et refuse alors les autres runs", () => {
   assert.equal(estDonneeFraiche(grille, now, "run-1"), true);
   assert.equal(grilleVentValide(grille, now, "run-1"), true);
   assert.equal(grilleVentValide(grille, now, "run-2"), false);
   assert.equal(grilleVentValide({ ...grille, gusts: undefined }, now, "run-1"), false);
+});
+
+test("accepte un cache frais sans exiger le même run par défaut", () => {
+  const cache = { ...grille, runId: "ancien-run" };
+  assert.equal(grilleVentValide(cache, now), true);
+  const lue = lireGrilleVent(now, cache);
+  assert.ok(lue);
+  assert.equal(lue.runId, "ancien-run");
+  assert.equal(lue.updatedAt, cache.updatedAt);
 });
 
 test("refuse une grille trop ancienne ou qui ne couvre pas l’instant courant", () => {

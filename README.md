@@ -63,10 +63,14 @@ commits sans force-push. Dans **Settings → Actions → General**, il faut auto
 Actions to create pull requests**. Pour une autonomie complète, **Allow auto-merge** doit aussi
 être activé dans les réglages des PR et autorisé par le ruleset.
 
-Les grilles `vent-*.json` et `mer.json` portent le `runId` du workflow. Le routeur refuse une
-grille d'un autre run, trop ancienne (plus de 6 h), incomplète ou ne couvrant pas l'instant
-courant. Le vent dispose d'un repli API ; la mer exige une grille 2D valide couvrant toute la
-zone A* avec sa marge de 2°, sans repli sur la ligne directe. Chaque réponse est associée à sa
+Les scripts `meteo.js`, `vent.js` et `mer.js` réutilisent un cache de moins de 6 h lorsque la
+position, le modèle, la bbox et les horaires sont compatibles, ce qui évite les appels Open-Meteo
+inutiles. Une donnée périmée ou incompatible n’est pas silencieusement acceptée : le script tente
+un rafraîchissement et échoue explicitement si l’API est indisponible. Le routeur enregistre
+séparément `runId`, `vent_run_id`, `mer_run_id`, leurs dates et `donnees_en_cache` ; le GPX porte
+`donnees_run_id` pour que `gps-app` affiche la grille effectivement utilisée. Le vent dispose d’un
+repli API ; la mer exige une grille 2D valide couvrant toute la zone A* avec sa marge de 2°, sans
+repli sur la ligne directe. Chaque réponse est associée à sa
 coordonnée demandée pour éviter les doublons dus au snapping Open-Meteo. Les valeurs `null`
 explicitement terrestres sont extrapolées au plus proche voisin fini et comptées dans
 `land_cells_extrapolated`. Un null en mer ou une réponse absente reste bloquant. Les vagues et la
