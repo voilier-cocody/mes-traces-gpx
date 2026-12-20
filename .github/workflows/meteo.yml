@@ -40,10 +40,7 @@ jobs:
         id: meteo
         run: node .github/scripts/meteo.js
 
-      # Non bloquant : mer.json est un repli pour les routages (qui retombent sur
-      # l'API marine s'il est absent ou périmé).
-      - name: Mer le long de la route (appel marine unique, sans models — la mer ne dépend pas du modèle)
-        continue-on-error: true
+      - name: Grille marine 2D sur toute la zone de routage
         run: node .github/scripts/mer.js
 
       # Non bloquant : si une grille vent échoue (rate limit Open-Meteo), on valide quand

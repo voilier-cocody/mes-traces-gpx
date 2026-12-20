@@ -12,8 +12,7 @@ const gpxFile = path.join(__dirname, `../../routage/routage-${MODELE_METEO}.gpx`
 // Grille de vent du même modèle, écrite par vent.js juste avant : le routage
 // s'appuie dessus (mêmes prévisions que les particules de la carte).
 const grilleVentFile = path.join(__dirname, `../../vent-${MODELE_METEO}.json`);
-// Prévisions marine le long de la route, écrites par mer.js (mer.json) : la mer ne
-// dépend pas du modèle météo, un seul fichier suffit pour les 3 routages.
+// Grille marine 2D écrite par mer.js, commune aux trois modèles météo.
 const merFile = path.join(__dirname, "../../mer.json");
 // Masque de terre rasterisé (routage/masque-terre.json) : lecture O(1) en CI.
 const masqueFile = path.join(__dirname, "../../routage/masque-terre.json");
@@ -405,33 +404,87 @@ out[v] = parPoint.map(function(p) { return p.hourly ? p.hourly[v] : null; });
 }
 return out;
 }
-function merValide(m, points, maintenantMs = Date.now(), runId = process.env.GITHUB_RUN_ID || "") {
-if (!m || !Array.isArray(m.times) || !Array.isArray(m.points) ||
-!Array.isArray(m.wind_wave_height) || !Array.isArray(m.wind_wave_direction) ||
-!Array.isArray(m.swell_wave_height) || !Array.isArray(m.swell_wave_direction) ||
-m.points.length !== points.length || m.wind_wave_height.length !== points.length ||
-m.wind_wave_direction.length !== points.length || m.swell_wave_height.length !== points.length ||
-m.swell_wave_direction.length !== points.length ||
-!estDonneeFraiche(m, maintenantMs, runId) ||
-!timesCouvrentInstant(m.times.map(parseTimeUtcMs), maintenantMs)) return false;
-const p0 = m.points[0], pN = m.points[m.points.length - 1];
-const a = points[0], b = points[points.length - 1];
-return p0 && pN && a && b &&
-Math.abs(p0.latitude - a.latitude) < 1e-3 && Math.abs(p0.longitude - a.longitude) < 1e-3 &&
-Math.abs(pN.latitude - b.latitude) < 1e-3 && Math.abs(pN.longitude - b.longitude) < 1e-3;
+const VARIABLES_MER = [
+  "wind_wave_height",
+  "wind_wave_direction",
+  "swell_wave_height",
+  "swell_wave_direction",
+];
+function grilleMerValide(m, maintenantMs = Date.now(), runId = process.env.GITHUB_RUN_ID || "") {
+  if (!m || !Array.isArray(m.times) || m.times.length < 2 ||
+    !Number.isInteger(m.nx) || !Number.isInteger(m.ny) || m.nx < 2 || m.ny < 2 ||
+    !Number.isFinite(m.lo1) || !Number.isFinite(m.la1) ||
+    !Number.isFinite(m.dx) || !Number.isFinite(m.dy) || m.dx <= 0 || m.dy <= 0) return false;
+  const nbCellules = m.nx * m.ny;
+  for (const v of VARIABLES_MER) {
+    if (!serieGrilleValide(m[v], m.times.length, nbCellules)) return false;
+  }
+  const timesMs = m.times.map(parseTimeUtcMs);
+  return timesCouvrentInstant(timesMs, maintenantMs) && estDonneeFraiche(m, maintenantMs, runId);
 }
-function lireMer(points, maintenantMs = Date.now()) {
-const m = lireJson(merFile);
-if (!merValide(m, points, maintenantMs)) return null;
-return {
-time: m.times,
-wind_wave_height: m.wind_wave_height,
-wind_wave_direction: m.wind_wave_direction,
-swell_wave_height: m.swell_wave_height,
-swell_wave_direction: m.swell_wave_direction
-};
+function lireGrilleMer(maintenantMs = Date.now(), data = lireJson(merFile), runId = process.env.GITHUB_RUN_ID || "") {
+  const g = data;
+  if (!grilleMerValide(g, maintenantMs, runId)) return null;
+  const timesMs = g.times.map(parseTimeUtcMs);
+  const stepMs = timesMs.length > 1 ? Math.max(60000, timesMs[1] - timesMs[0]) : 3600000;
+  const maxLon = g.lo1 + (g.nx - 1) * g.dx;
+  const minLat = g.la1 - (g.ny - 1) * g.dy;
+
+  function couvre(lat, lon) {
+    return Number.isFinite(lat) && Number.isFinite(lon) &&
+      lat >= minLat - 1e-9 && lat <= g.la1 + 1e-9 &&
+      lon >= g.lo1 - 1e-9 && lon <= maxLon + 1e-9;
+  }
+
+  function champEn(serie, lat, lon, hIdx, angulaire = false) {
+    if (!couvre(lat, lon)) throw new Error("Position hors de la grille marine");
+    const x = (lon - g.lo1) / g.dx;
+    const y = (g.la1 - lat) / g.dy;
+    const i = Math.min(g.nx - 2, Math.max(0, Math.floor(x)));
+    const j = Math.min(g.ny - 2, Math.max(0, Math.floor(y)));
+    const fx = Math.min(1, Math.max(0, x - i));
+    const fy = Math.min(1, Math.max(0, y - j));
+    const idx = (jj, ii) => jj * g.nx + ii;
+    const v00 = serie[hIdx][idx(j, i)];
+    const v01 = serie[hIdx][idx(j, i + 1)];
+    const v10 = serie[hIdx][idx(j + 1, i)];
+    const v11 = serie[hIdx][idx(j + 1, i + 1)];
+    if (angulaire) {
+      return lerpAngle(lerpAngle(v00, v01, fx), lerpAngle(v10, v11, fx), fy);
+    }
+    return lerp(lerp(v00, v01, fx), lerp(v10, v11, fx), fy);
+  }
+
+  function serieAuTemps(serie, lat, lon, tMs, angulaire = false) {
+    if (tMs < timesMs[0] || tMs > timesMs[timesMs.length - 1]) {
+      throw new Error("Hors horizon de prévision marine");
+    }
+    const posT = (tMs - timesMs[0]) / stepMs;
+    const h0 = Math.min(g.times.length - 1, Math.max(0, Math.floor(posT)));
+    const h1 = Math.min(g.times.length - 1, h0 + 1);
+    const ft = h0 === h1 ? 0 : Math.min(1, Math.max(0, posT - h0));
+    const a = champEn(serie, lat, lon, h0, angulaire);
+    const b = ft > 0 ? champEn(serie, lat, lon, h1, angulaire) : a;
+    return angulaire ? lerpAngle(a, b, ft) : lerp(a, b, ft);
+  }
+
+  return {
+    times: g.times,
+    timesMs,
+    couvre,
+    merAuTemps: function(lat, lon, tMs) {
+      return {
+        wave: serieAuTemps(g.wind_wave_height, lat, lon, tMs),
+        waveDir: serieAuTemps(g.wind_wave_direction, lat, lon, tMs, true),
+        swell: serieAuTemps(g.swell_wave_height, lat, lon, tMs),
+        swellDir: serieAuTemps(g.swell_wave_direction, lat, lon, tMs, true),
+      };
+    },
+  };
 }
 async function previsionsRoute(points, grille, maintenantMs = Date.now()) {
+const grilleMer = lireGrilleMer(maintenantMs);
+if (!grilleMer) throw new Error("mer.json absent, périmé ou incomplet : grille marine 2D requise");
 const lats = points.map(function(p) { return p.latitude.toFixed(4); }).join(",");
 const lons = points.map(function(p) { return p.longitude.toFixed(4); }).join(",");
 if (grille && points.some((p) => !grille.couvre(p.latitude, p.longitude))) {
@@ -463,32 +516,14 @@ f.wind_gusts_10m.every((serie) => Array.isArray(serie) && serie.length === f.tim
 serie.every((v) => typeof v === "number" && Number.isFinite(v)));
 if (!rafalesValides) throw new Error("Rafales Open-Meteo indisponibles ou incomplètes");
 }
-const mer = lireMer(points, maintenantMs);
-let m;
-if (mer) {
-m = mer;
-} else {
-console.warn("mer.json absent, périmé ou route différente : repli sur l'API marine (sans models).");
-const commonMer = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}`;
-const marine = await getJson(
-`https://marine-api.open-meteo.com/v1/marine?${commonMer}` +
-    `&hourly=wind_wave_height,wind_wave_direction,swell_wave_height,swell_wave_direction`
-);
-m = normaliser(marine, ["wind_wave_height", "wind_wave_direction", "swell_wave_height", "swell_wave_direction"]);
-}
 return {
 times: f.time,
 grille: grille || null,
+grilleMer,
 forecast: {
 wind_speed_10m: f.wind_speed_10m,
 wind_direction_10m: f.wind_direction_10m,
 wind_gusts_10m: f.wind_gusts_10m
-},
-marine: {
-wind_wave_height: m.wind_wave_height,
-wind_wave_direction: m.wind_wave_direction,
-swell_wave_height: m.swell_wave_height,
-swell_wave_direction: m.swell_wave_direction
 }
 };
 }
@@ -526,14 +561,18 @@ tws = valeurPoint(prev.forecast.wind_speed_10m, i, f, j, g);
 wdir = anglePoint(prev.forecast.wind_direction_10m, i, f, j, g);
 gusts = valeurPoint(prev.forecast.wind_gusts_10m, i, f, j, g);
 }
+if (!prev.grilleMer || !prev.grilleMer.couvre(lat, lon)) {
+  throw new Error("Position hors de la grille marine");
+}
+const mer = prev.grilleMer.merAuTemps(lat, lon, tMs);
 return {
-tws: tws,
-wdir: wdir,
-gusts: gusts,
-wave: valeurPoint(prev.marine.wind_wave_height, i, f, j, g),
-waveDir: prev.marine.wind_wave_direction ? anglePoint(prev.marine.wind_wave_direction, i, f, j, g) : null,
-swell: valeurPoint(prev.marine.swell_wave_height, i, f, j, g),
-swellDir: prev.marine.swell_wave_direction ? anglePoint(prev.marine.swell_wave_direction, i, f, j, g) : null
+  tws,
+  wdir,
+  gusts,
+  wave: mer.wave,
+  waveDir: mer.waveDir,
+  swell: mer.swell,
+  swellDir: mer.swellDir,
 };
 }
 // --- ROUTEUR ISOCHRONE DÉPENDANT DU TEMPS ---
@@ -770,25 +809,20 @@ const danger = out.dangersRoute && out.dangersRoute.length > 0
 return `RTG ${hhmm} HDG${hdg} TWA${twa} ${spd}kt D${dtw}NM ETA ${eta}${age}${danger}`
     .replace(/[^\x20-\x7E]/g, "").slice(0, 160);
 }
-function previsionAuWaypoint(prev, nbPoints, eta) {
-if (!eta || !estDansHorizon(prev, eta.getTime())) return null;
-const i = nbPoints - 1;
-const cible = eta.getTime();
-let j = 0;
-let ecartMin = Infinity;
-for (let k = 0; k < prev.times.length; k++) {
-const t = parseTimeUtcMs(prev.times[k]);
-const ecart = Math.abs(t - cible);
-if (ecart < ecartMin) { ecartMin = ecart; j = k; }
-}
-return {
-time: prev.times[j],
-wind_speed_kn: prev.forecast.wind_speed_10m[i][j],
-wind_direction: prev.forecast.wind_direction_10m[i][j],
-wind_gusts_kn: prev.forecast.wind_gusts_10m[i][j],
-wave_height_m: prev.marine.wind_wave_height[i][j],
-swell_height_m: prev.marine.swell_wave_height[i][j]
-};
+function previsionAuWaypoint(prev, nbPoints, pasMn, distanceTotale, eta, arrivee) {
+  if (!eta || !arrivee || !estDansHorizon(prev, eta.getTime())) return null;
+  const cible = eta.getTime();
+  const m = previsionsAuPoint(
+    prev, nbPoints, pasMn, distanceTotale, cible, arrivee.latitude, arrivee.longitude
+  );
+  return {
+    time: new Date(cible).toISOString().slice(0, 16),
+    wind_speed_kn: m.tws,
+    wind_direction: m.wdir,
+    wind_gusts_kn: m.gusts,
+    wave_height_m: m.wave,
+    swell_height_m: m.swell,
+  };
 }
 function round(value, digits) {
 if (typeof value !== "number" || Number.isNaN(value)) return null;
@@ -969,7 +1003,7 @@ eta_dans_prevision: eta ? eta <= dernierHorizon : false,
 duree_h: round(duree_h, 1),
 vitesse_moyenne_nd: round(vitesse_moyenne_nd, 2),
 dangersRoute: dangersRoute,
-previsionArrivee: previsionAuWaypoint(prev, ECHANTILLONS_ROUTE, eta)
+previsionArrivee: previsionAuWaypoint(prev, ECHANTILLONS_ROUTE, pasMn, distanceTotale, eta, arrivee)
 };
 out.alerte_sat = construireAlerteSat(out);
 const segments = [];
@@ -1019,8 +1053,9 @@ routageIsochrone,
 positionEstPerimee,
 POSITION_MAX_AGE_MIN,
 grilleVentValide,
-merValide,
+grilleMerValide,
 lireGrilleVent,
+lireGrilleMer,
 previsionsRoute,
 previsionAuWaypoint,
 dangersSurRoute,

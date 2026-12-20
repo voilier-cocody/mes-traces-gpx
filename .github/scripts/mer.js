@@ -6,98 +6,207 @@ const positionFile = path.join(REPO, "position.json");
 const destinationFile = path.join(REPO, "destination.json");
 const merFile = path.join(REPO, "mer.json");
 
-const FORECAST_DAYS = 7; // maximum de l'API marine Open-Meteo
-const ECHANTILLONS = 25;
-const RAYON_TERRE_MN = 3440.065;
+const FORECAST_DAYS = 7;
+const PAS_HAUTE_RES = 0.25;
+const PAS_REPLI = 0.5;
+const MARGE_DEG = 2;
+const VARIABLES = [
+  "wind_wave_height",
+  "wind_wave_direction",
+  "swell_wave_height",
+  "swell_wave_direction",
+];
 
 function lireJson(f) {
   try { return JSON.parse(fs.readFileSync(f, "utf-8")); } catch (e) { return null; }
 }
 
-function toRad(d) { return d * Math.PI / 180; }
-function toDeg(r) { return r * 180 / Math.PI; }
-
-function pointRoute(depart, arrivee, f) {
-  const lat1 = toRad(depart.latitude), lon1 = toRad(depart.longitude);
-  const lat2 = toRad(arrivee.latitude), lon2 = toRad(arrivee.longitude);
-  const d = 2 * Math.asin(Math.sqrt(
-    Math.sin((lat2 - lat1) / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin((lon2 - lon1) / 2) ** 2
-  ));
-  if (d === 0) return { latitude: depart.latitude, longitude: depart.longitude };
-  const A = Math.sin((1 - f) * d) / Math.sin(d);
-  const B = Math.sin(f * d) / Math.sin(d);
-  const x = A * Math.cos(lat1) * Math.cos(lon1) + B * Math.cos(lat2) * Math.cos(lon2);
-  const y = A * Math.cos(lat1) * Math.sin(lon1) + B * Math.cos(lat2) * Math.sin(lon2);
-  const z = A * Math.sin(lat1) + B * Math.sin(lat2);
-  return { latitude: toDeg(Math.atan2(z, Math.sqrt(x * x + y * y))), longitude: toDeg(Math.atan2(y, x)) };
+function bboxDepuisPoints(depart, arrivee) {
+  return {
+    minLat: Math.min(depart.latitude, arrivee.latitude),
+    maxLat: Math.max(depart.latitude, arrivee.latitude),
+    minLon: Math.min(depart.longitude, arrivee.longitude),
+    maxLon: Math.max(depart.longitude, arrivee.longitude),
+  };
 }
 
-async function getJson(url, tentative) {
-  tentative = tentative || 1;
-  const response = await fetch(url);
-  if ((response.status === 429 || response.status >= 500) && tentative < 6) {
-    const attente = tentative * 10000;
-    console.warn(`API ${response.status}, nouvelle tentative dans ${attente / 1000} s...`);
-    await new Promise(function(r) { setTimeout(r, attente); });
-    return getJson(url, tentative + 1);
-  }
-  if (!response.ok) {
-    throw new Error(`Erreur API (${response.status}) : ${url.slice(0, 120)}...`);
-  }
-  return response.json();
-}
-
-async function main() {
+function lireZoneRoutage() {
   const position = lireJson(positionFile);
   const destination = lireJson(destinationFile);
   if (!position || typeof position.latitude !== "number" || typeof position.longitude !== "number") {
-    console.error("Erreur : position.json invalide.");
-    process.exit(1);
+    throw new Error("position.json invalide");
   }
   const depart = { latitude: position.latitude, longitude: position.longitude };
   const arrivee = destination && destination.active === true &&
     typeof destination.latitude === "number" && typeof destination.longitude === "number"
     ? { latitude: destination.latitude, longitude: destination.longitude }
     : depart;
+  return { depart, arrivee, bbox: bboxDepuisPoints(depart, arrivee) };
+}
 
-  const points = [];
-  for (let k = 0; k < ECHANTILLONS; k++) {
-    points.push(pointRoute(depart, arrivee, k / (ECHANTILLONS - 1)));
+function arrondirBbox(b, pas) {
+  const f = (v) => Math.floor((v - MARGE_DEG) / pas) * pas;
+  const c = (v) => Math.ceil((v + MARGE_DEG) / pas) * pas;
+  return { latMin: f(b.minLat), latMax: c(b.maxLat), lonMin: f(b.minLon), lonMax: c(b.maxLon) };
+}
+
+function grilleDepuisBbox(bbox, pas) {
+  const lats = [], lons = [];
+  for (let la = bbox.latMin; la <= bbox.latMax + 1e-9; la += pas) lats.push(Number(la.toFixed(3)));
+  for (let lo = bbox.lonMin; lo <= bbox.lonMax + 1e-9; lo += pas) lons.push(Number(lo.toFixed(3)));
+  return { lats, lons };
+}
+
+function indexLePlusProche(arr, v) {
+  let best = 0, bd = Infinity;
+  for (let i = 0; i < arr.length; i++) {
+    const d = Math.abs(arr[i] - v);
+    if (d < bd) { best = i; bd = d; }
   }
-  const lats = points.map(function(p) { return p.latitude.toFixed(4); }).join(",");
-  const lons = points.map(function(p) { return p.longitude.toFixed(4); }).join(",");
-  const url = `https://marine-api.open-meteo.com/v1/marine?latitude=${lats}&longitude=${lons}` +
-    `&timezone=UTC&forecast_days=${FORECAST_DAYS}` +
-    `&hourly=wind_wave_height,wind_wave_direction,swell_wave_height,swell_wave_direction`;
-  console.log(`Mer le long de la route (${ECHANTILLONS} points, ${FORECAST_DAYS} j, appel marine sans models)...`);
-  const rep = await getJson(url);
-  if (rep && rep.error) throw new Error("API marine : " + (rep.reason || "erreur inconnue"));
-  const parPoint = Array.isArray(rep) ? rep : [rep];
-  if (!parPoint[0] || !parPoint[0].hourly || !Array.isArray(parPoint[0].hourly.time)) {
-    throw new Error("Réponse API marine sans prévisions horaires");
+  return best;
+}
+
+function construireGrilleMer(reponses, lats, lons, pas) {
+  const reference = reponses.find((r) => r && r.hourly && Array.isArray(r.hourly.time) &&
+    VARIABLES.every((v) => Array.isArray(r.hourly[v])));
+  if (!reference || reference.hourly.time.length < 2) return null;
+
+  const times = reference.hourly.time;
+  const nx = lons.length, ny = lats.length;
+  const series = Object.fromEntries(VARIABLES.map((v) => [
+    v,
+    Array.from({ length: times.length }, () => new Array(nx * ny).fill(NaN)),
+  ]));
+
+  for (const r of reponses) {
+    if (!r || !r.hourly || !Array.isArray(r.hourly.time) ||
+      r.hourly.time.length !== times.length ||
+      r.hourly.time.some((t, i) => t !== times[i]) ||
+      typeof r.latitude !== "number" || typeof r.longitude !== "number") continue;
+    const j = ny - 1 - indexLePlusProche(lats, r.latitude);
+    const i = indexLePlusProche(lons, r.longitude);
+    const idx = j * nx + i;
+    for (const v of VARIABLES) {
+      if (!Array.isArray(r.hourly[v])) continue;
+      for (let h = 0; h < times.length; h++) {
+        const valeur = r.hourly[v][h];
+        if (typeof valeur === "number" && Number.isFinite(valeur)) series[v][h][idx] = valeur;
+      }
+    }
   }
-  const times = parPoint[0].hourly.time;
-  const vars = ["wind_wave_height", "wind_wave_direction", "swell_wave_height", "swell_wave_direction"];
-  const donnees = {};
-  for (const v of vars) {
-    donnees[v] = parPoint.map(function(p) { return p.hourly ? p.hourly[v] : null; });
+
+  for (const v of VARIABLES) {
+    if (!series[v].every((ligne) => ligne.every((valeur) => typeof valeur === "number" && Number.isFinite(valeur)))) {
+      return null;
+    }
   }
+
+  return {
+    nx,
+    ny,
+    lo1: lons[0],
+    la1: lats[ny - 1],
+    lo2: lons[nx - 1],
+    la2: lats[0],
+    dx: pas,
+    dy: pas,
+    times,
+    ...series,
+  };
+}
+
+async function getJson(url, tentative = 1) {
+  let response;
+  try {
+    response = await fetch(url);
+  } catch (error) {
+    if (tentative < 6) {
+      const attente = tentative * 10000;
+      console.warn(`Erreur réseau marine, nouvelle tentative dans ${attente / 1000} s...`);
+      await new Promise((r) => setTimeout(r, attente));
+      return getJson(url, tentative + 1);
+    }
+    throw error;
+  }
+  if ((response.status === 429 || response.status >= 500) && tentative < 6) {
+    const attente = tentative * 10000;
+    console.warn(`API ${response.status}, nouvelle tentative dans ${attente / 1000} s...`);
+    await new Promise((r) => setTimeout(r, attente));
+    return getJson(url, tentative + 1);
+  }
+  if (!response.ok) {
+    throw new Error(`Erreur API (${response.status}) : ${url.slice(0, 120)}...`);
+  }
+  const data = await response.json();
+  if (data && data.error) throw new Error("API marine : " + (data.reason || "erreur inconnue"));
+  return data;
+}
+
+async function getGrilleMultiPoints(lats, lons) {
+  const reponses = [];
+  for (const lat of lats) {
+    const url = "https://marine-api.open-meteo.com/v1/marine?latitude=" + lons.map(() => lat).join(",") +
+      "&longitude=" + lons.join(",") +
+      `&timezone=UTC&forecast_days=${FORECAST_DAYS}` +
+      `&hourly=${VARIABLES.join(",")}`;
+    const partie = await getJson(url);
+    if (Array.isArray(partie)) reponses.push(...partie);
+    else reponses.push(partie);
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return reponses;
+}
+
+async function main() {
+  const zone = lireZoneRoutage();
+  let grille = null, bbox = null;
+  for (const pas of [PAS_HAUTE_RES, PAS_REPLI]) {
+    bbox = arrondirBbox(zone.bbox, pas);
+    const { lats, lons } = grilleDepuisBbox(bbox, pas);
+    console.log(`Récupération grille marine ${lats.length}x${lons.length} à ${pas}° sur la zone A* + ${MARGE_DEG}° : ${lats.length * lons.length} points.`);
+    try {
+      const reponses = await getGrilleMultiPoints(lats, lons);
+      grille = construireGrilleMer(reponses, lats, lons, pas);
+      if (!grille) throw new Error("Réponse marine incomplète ou incohérente");
+      break;
+    } catch (e) {
+      if (pas === PAS_HAUTE_RES && /\b429\b/.test(e.message)) {
+        console.warn(`429 en ${pas}° après retries : repli sur ${PAS_REPLI}°.`);
+        continue;
+      }
+      throw e;
+    }
+  }
+  if (!grille) throw new Error(`Grille marine indisponible à ${PAS_HAUTE_RES}° et ${PAS_REPLI}°`);
+
   const payload = {
     updatedAt: new Date().toISOString(),
     runId: process.env.GITHUB_RUN_ID || null,
-    source: "Open-Meteo marine (sans models, modèle par défaut)",
-    depuis: depart,
-    destination: arrivee,
-    points: points,
-    times: times,
-    ...donnees,
+    source: "Open-Meteo marine (modèle par défaut)",
+    depuis: zone.depart,
+    destination: zone.arrivee,
+    bbox,
+    ...grille,
   };
   fs.writeFileSync(merFile, JSON.stringify(payload));
-  console.log(`mer.json écrit : ${times.length} heures x ${points.length} points (${Math.round(fs.statSync(merFile).size / 1024)} Ko).`);
+  console.log(`mer.json écrit : ${grille.times.length} heures x ${grille.nx * grille.ny} points à ${grille.dx}° (${Math.round(fs.statSync(merFile).size / 1024)} Ko).`);
 }
 
-main().catch(function(e) {
-  console.error("Erreur mer.js :", e.message);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((e) => {
+    console.error("Erreur mer.js :", e.message);
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  bboxDepuisPoints,
+  arrondirBbox,
+  grilleDepuisBbox,
+  construireGrilleMer,
+  getGrilleMultiPoints,
+  PAS_HAUTE_RES,
+  PAS_REPLI,
+  MARGE_DEG,
+  FORECAST_DAYS,
+};

@@ -23,11 +23,9 @@ function makePrev() {
       wind_direction_10m: [[0, 0, 0], [0, 0, 0]],
       wind_gusts_10m: [[15, 15, 15], [15, 15, 15]],
     },
-    marine: {
-      wind_wave_height: [[1, 1, 1], [1, 1, 1]],
-      wind_wave_direction: [[0, 0, 0], [0, 0, 0]],
-      swell_wave_height: [[1, 1, 1], [1, 1, 1]],
-      swell_wave_direction: [[0, 0, 0], [0, 0, 0]],
+    grilleMer: {
+      couvre: () => true,
+      merAuTemps: () => ({ wave: 1, waveDir: 0, swell: 1, swellDir: 0 }),
     },
   };
 }
@@ -44,9 +42,10 @@ test("borne explicitement l’horizon de prévision", () => {
 
 test("ne fournit pas de prévision d’arrivée sans ETA valide", () => {
   const prev = makePrev();
-  assert.equal(previsionAuWaypoint(prev, 2, null), null);
-  assert.equal(previsionAuWaypoint(prev, 2, new Date(end + 3600000)), null);
-  assert.equal(previsionAuWaypoint(prev, 2, new Date(start)).time, times[0]);
+  const arrivee = { latitude: 43, longitude: 6 };
+  assert.equal(previsionAuWaypoint(prev, 2, 1, 1, null, arrivee), null);
+  assert.equal(previsionAuWaypoint(prev, 2, 1, 1, new Date(end + 3600000), arrivee), null);
+  assert.equal(previsionAuWaypoint(prev, 2, 1, 1, new Date(start), arrivee).time, times[0]);
 });
 
 test("échoue explicitement si la destination est hors horizon", () => {
