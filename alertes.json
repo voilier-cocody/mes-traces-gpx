@@ -1,8 +1,10 @@
 {
-  "updatedAt": "2026-12-19T21:40:56.532Z",
-  "fenetreHeures": 28,
+  "updatedAt": "2026-12-20T12:09:19.617Z",
+  "fenetreHeures": 23,
   "active": true,
-  "indetermine": false,
+  "indetermine": true,
+  "position_age_min": 71635,
+  "position_perimee": true,
   "notificationActive": true,
   "risques": [],
   "dangersRoute": [
@@ -11,72 +13,116 @@
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 31.2,
-      "heureMax": "2026-12-20T20:40",
-      "latitude": 42.497,
-      "longitude": 3.241,
-      "distance_mn": 93
+      "max": 50.6,
+      "heureMax": "2026-12-21T00:09",
+      "latitude": 42.436,
+      "longitude": 4.115,
+      "distance_mn": 54
+    },
+    {
+      "modele": "ecmwf_ifs025",
+      "code": "vent_fort",
+      "label": "Vent fort",
+      "unite": "nd",
+      "max": 35.8,
+      "heureMax": "2026-12-20T22:09",
+      "latitude": 42.558,
+      "longitude": 4.32,
+      "distance_mn": 46
+    },
+    {
+      "modele": "ecmwf_ifs025",
+      "code": "vagues",
+      "label": "Mer très forte",
+      "unite": "m",
+      "max": 2.8,
+      "heureMax": "2026-12-21T01:09",
+      "latitude": 42.417,
+      "longitude": 4.015,
+      "distance_mn": 59
     },
     {
       "modele": "gfs_seamless",
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 42,
-      "heureMax": "2026-12-20T13:40",
-      "latitude": 42.857,
-      "longitude": 3.571,
-      "distance_mn": 71
+      "max": 49.7,
+      "heureMax": "2026-12-21T03:09",
+      "latitude": 42.427,
+      "longitude": 3.749,
+      "distance_mn": 70
     },
     {
       "modele": "gfs_seamless",
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 30,
-      "heureMax": "2026-12-20T13:40",
-      "latitude": 42.857,
-      "longitude": 3.571,
-      "distance_mn": 71
+      "max": 40.1,
+      "heureMax": "2026-12-21T04:09",
+      "latitude": 42.414,
+      "longitude": 3.647,
+      "distance_mn": 75
     },
     {
-      "modele": "icon_seamless",
-      "code": "vent_fort",
-      "label": "Vent fort",
-      "unite": "nd",
-      "max": 30.2,
-      "heureMax": "2026-12-20T22:40",
-      "latitude": 42.513,
-      "longitude": 3.361,
-      "distance_mn": 88
+      "modele": "gfs_seamless",
+      "code": "vagues",
+      "label": "Mer très forte",
+      "unite": "m",
+      "max": 2.7,
+      "heureMax": "2026-12-21T01:09",
+      "latitude": 42.451,
+      "longitude": 3.95,
+      "distance_mn": 62
     },
     {
       "modele": "icon_seamless",
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 42.3,
-      "heureMax": "2026-12-20T22:40",
-      "latitude": 42.513,
-      "longitude": 3.361,
-      "distance_mn": 88
+      "max": 55.6,
+      "heureMax": "2026-12-21T01:09",
+      "latitude": 42.428,
+      "longitude": 4.02,
+      "distance_mn": 59
+    },
+    {
+      "modele": "icon_seamless",
+      "code": "vent_fort",
+      "label": "Vent fort",
+      "unite": "nd",
+      "max": 36.5,
+      "heureMax": "2026-12-21T01:09",
+      "latitude": 42.428,
+      "longitude": 4.02,
+      "distance_mn": 59
+    },
+    {
+      "modele": "icon_seamless",
+      "code": "vagues",
+      "label": "Mer très forte",
+      "unite": "m",
+      "max": 2.8,
+      "heureMax": "2026-12-21T01:09",
+      "latitude": 42.428,
+      "longitude": 4.02,
+      "distance_mn": 59
     }
   ],
   "routages": [
     {
       "modele": "ecmwf_ifs025",
-      "eta": "2026-12-20T21:40:55.351Z",
-      "duree_h": 24
+      "eta": "2026-12-21T11:09:19.177Z",
+      "duree_h": 23
     },
     {
       "modele": "gfs_seamless",
-      "eta": "2026-12-21T01:40:53.929Z",
-      "duree_h": 28
+      "eta": "2026-12-21T09:09:18.243Z",
+      "duree_h": 21
     },
     {
       "modele": "icon_seamless",
-      "eta": "2026-12-21T00:40:54.636Z",
-      "duree_h": 27
+      "eta": "2026-12-21T10:09:18.689Z",
+      "duree_h": 22
     }
   ],
   "position": {
