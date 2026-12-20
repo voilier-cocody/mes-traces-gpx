@@ -3,7 +3,6 @@ const assert = require("node:assert/strict");
 const {
   estDonneeFraiche,
   grilleVentValide,
-  merValide,
   lireGrilleVent,
 } = require("../.github/scripts/routage.js");
 
@@ -46,21 +45,4 @@ test("interpole les rafales réelles dans le temps et l’espace", () => {
   assert.equal(vent.gusts, 27.5);
   assert.notEqual(vent.gusts, vent.tws * 1.4);
   assert.equal(lireGrilleVent(now, { ...grille, runId: "run-2" }, "run-1"), null);
-});
-
-test("valide la fraîcheur et la route des données marines", () => {
-  const points = [{ latitude: 43, longitude: 5 }, { latitude: 44, longitude: 6 }];
-  const mer = {
-    updatedAt: new Date(now).toISOString(),
-    runId: "run-1",
-    times,
-    points,
-    wind_wave_height: [[1, 1, 1], [1, 1, 1]],
-    wind_wave_direction: [[0, 0, 0], [0, 0, 0]],
-    swell_wave_height: [[1, 1, 1], [1, 1, 1]],
-    swell_wave_direction: [[0, 0, 0], [0, 0, 0]],
-  };
-  assert.equal(merValide(mer, points, now, "run-1"), true);
-  assert.equal(merValide(mer, points, now, "run-2"), false);
-  assert.equal(merValide(mer, [{ latitude: 40, longitude: 5 }, points[1]], now, "run-1"), false);
 });

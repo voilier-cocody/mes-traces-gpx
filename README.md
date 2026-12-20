@@ -65,7 +65,10 @@ Actions to create pull requests**. Pour une autonomie complète, **Allow auto-me
 
 Les grilles `vent-*.json` et `mer.json` portent le `runId` du workflow. Le routeur refuse une
 grille d'un autre run, trop ancienne (plus de 6 h), incomplète ou ne couvrant pas l'instant
-courant ; il utilise alors le repli API. Les rafales sont les valeurs `wind_gusts_10m` d'Open-Meteo,
+courant. Le vent dispose d'un repli API ; la mer exige une grille 2D valide couvrant toute la
+zone A* avec sa marge de 2°, sans repli sur la ligne directe. Les vagues et la houle sont
+interpolées aux coordonnées et à l'heure réelles de chaque point, y compris pour les dangers
+sur route et la prévision d'arrivée. Les rafales sont les valeurs `wind_gusts_10m` d'Open-Meteo,
 et non une estimation à partir de la vitesse du vent.
 
 La position de départ est considérée comme périmée après 6 h par défaut (variable
@@ -88,7 +91,8 @@ Pour les scénarios de développement dont le départ ou la destination est sur 
 les exceptions signalées dans les logs concernent le premier segment, la traversée de la marge
 côtière de départ et le segment final dans le rayon d’arrivée. Hors de ces zones, les contraintes
 restent appliquées. Les tests `tests/routage-astar.test.js` couvrent l’optimalité simple, le près,
-les obstacles et ces exceptions.
+les obstacles et ces exceptions. Les tests `tests/mer.test.js` couvrent la grille marine, son
+interpolation spatio-temporelle et la détection de danger hors de la ligne directe.
 
 ## Tests
 

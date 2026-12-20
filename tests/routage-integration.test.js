@@ -15,6 +15,24 @@ test("calcule une route complète avec des API simulées", (t) => {
   fs.copyFileSync(path.join(__dirname, "../polaire.json"), path.join(root, "polaire.json"));
   fs.writeFileSync(path.join(root, "position.json"), JSON.stringify({ latitude: 43.4, longitude: 5.03, date: new Date().toISOString(), source: "test" }));
   fs.writeFileSync(path.join(root, "destination.json"), JSON.stringify({ nom: "Test", latitude: 43.4, longitude: 5.3, active: true, rayonArrivee_mn: 1 }));
+  const start = Date.now() - 2 * 3600000;
+  const times = Array.from({ length: 72 }, (_, i) => new Date(start + i * 3600000).toISOString().slice(0, 16));
+  const serie = (valeur) => Array.from({ length: times.length }, () => [valeur, valeur, valeur, valeur]);
+  fs.writeFileSync(path.join(root, "mer.json"), JSON.stringify({
+    updatedAt: new Date().toISOString(),
+    runId: "smoke-run",
+    times,
+    nx: 2,
+    ny: 2,
+    lo1: 0,
+    la1: 50,
+    dx: 10,
+    dy: 10,
+    wind_wave_height: serie(1),
+    wind_wave_direction: serie(0),
+    swell_wave_height: serie(1),
+    swell_wave_direction: serie(0),
+  }));
 
   const mock = path.join(root, "mock.cjs");
   fs.writeFileSync(mock, `
@@ -33,6 +51,7 @@ test("calcule une route complète avec des API simulées", (t) => {
       } };
     }
     global.fetch = async (url) => {
+      if (url.includes('marine-api.open-meteo.com')) throw new Error('Appel marine direct interdit');
       const count = new URL(url).searchParams.get('latitude').split(',').length;
       return { ok: true, status: 200, json: async () => Array.from({length: count}, response) };
     };
@@ -62,4 +81,32 @@ test("calcule une route complète avec des API simulées", (t) => {
   assert.match(gpx, /<rtx:horizon_debut>/);
   assert.match(gpx, /<rtx:rafales_nd>15<\/rtx:rafales_nd>/);
   assert.doesNotMatch(gpx, /<rtx:rafales_nd>14<\/rtx:rafales_nd>/);
+});
+
+test("échoue avant tout appel API si la grille marine 2D est absente", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "routage-sans-mer-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const scripts = path.join(root, ".github", "scripts");
+  fs.mkdirSync(scripts, { recursive: true });
+  fs.copyFileSync(path.join(__dirname, "../.github/scripts/routage.js"), path.join(scripts, "routage.js"));
+  fs.writeFileSync(path.join(root, "position.json"), JSON.stringify({ latitude: 43.4, longitude: 5.03, date: new Date().toISOString() }));
+  fs.writeFileSync(path.join(root, "destination.json"), JSON.stringify({ latitude: 43.4, longitude: 5.3, active: true }));
+
+  const mock = path.join(root, "mock.cjs");
+  fs.writeFileSync(mock, "global.fetch = async () => { throw new Error('Réseau interdit'); };\n");
+  const result = spawnSync(process.execPath, [path.join(scripts, "routage.js")], {
+    encoding: "utf8",
+    timeout: 120000,
+    env: {
+      ...process.env,
+      NODE_OPTIONS: `--require=${mock}`,
+      MODELE_METEO: "gfs_seamless",
+      GITHUB_RUN_ID: "smoke-run",
+    },
+  });
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /grille marine 2D requise/);
+  assert.doesNotMatch(result.stderr, /Réseau interdit/);
 });

@@ -20,7 +20,6 @@ function makePrev(hours, wdir) {
   const vent = Array(hours + 1).fill(10);
   const direction = Array(hours + 1).fill(wdir);
   const rafales = Array(hours + 1).fill(15);
-  const vagues = Array(hours + 1).fill(1);
   return {
     times,
     forecast: {
@@ -28,11 +27,9 @@ function makePrev(hours, wdir) {
       wind_direction_10m: [direction, direction],
       wind_gusts_10m: [rafales, rafales],
     },
-    marine: {
-      wind_wave_height: [vagues, vagues],
-      wind_wave_direction: [direction, direction],
-      swell_wave_height: [vagues, vagues],
-      swell_wave_direction: [direction, direction],
+    grilleMer: {
+      couvre: () => true,
+      merAuTemps: () => ({ wave: 1, waveDir: wdir, swell: 1, swellDir: wdir }),
     },
   };
 }
