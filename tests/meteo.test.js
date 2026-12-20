@@ -1,0 +1,137 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
+const {
+  calculerDelaiRetry,
+  getJson,
+  MAX_TENTATIVES,
+} = require("../.github/scripts/meteo.js");
+
+function reponse(status, body, headers = {}) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: { get: (nom) => headers[nom.toLowerCase()] ?? null },
+    json: async () => body,
+    text: async () => typeof body === "string" ? body : JSON.stringify(body),
+  };
+}
+
+function mockerDelais(t) {
+  const original = global.setTimeout;
+  t.after(() => { global.setTimeout = original; });
+  global.setTimeout = (fn) => { fn(); return null; };
+}
+
+test("calcule les délais 429, Retry-After et backoff exponentiel", () => {
+  assert.equal(calculerDelaiRetry(429, null, 1), 60000);
+  assert.equal(calculerDelaiRetry(429, "2", 1), 2000);
+  assert.equal(calculerDelaiRetry(429, "0", 1), 1000);
+  assert.equal(calculerDelaiRetry(500, null, 1), 10000);
+  assert.equal(calculerDelaiRetry(500, null, 3), 40000);
+  assert.equal(calculerDelaiRetry(500, null, 6), 60000);
+});
+
+test("réessaie un 429 puis retourne la réponse JSON", async (t) => {
+  mockerDelais(t);
+  const fetchOriginal = global.fetch;
+  t.after(() => { global.fetch = fetchOriginal; });
+  let appels = 0;
+  global.fetch = async () => {
+    appels++;
+    return appels === 1
+      ? reponse(429, { error: true, reason: "limite" }, { "retry-after": "2" })
+      : reponse(200, { ok: true });
+  };
+
+  const data = await getJson("https://example.test/meteo");
+  assert.deepEqual(data, { ok: true });
+  assert.equal(appels, 2);
+});
+
+test("réessaie une erreur réseau transitoire", async (t) => {
+  mockerDelais(t);
+  const fetchOriginal = global.fetch;
+  t.after(() => { global.fetch = fetchOriginal; });
+  let appels = 0;
+  global.fetch = async () => {
+    appels++;
+    if (appels === 1) throw new TypeError("fetch failed");
+    return reponse(200, { ok: true });
+  };
+
+  const data = await getJson("https://example.test/meteo");
+  assert.deepEqual(data, { ok: true });
+  assert.equal(appels, 2);
+});
+
+test("échoue avec le détail API après épuisement des essais", async (t) => {
+  mockerDelais(t);
+  const fetchOriginal = global.fetch;
+  t.after(() => { global.fetch = fetchOriginal; });
+  let appels = 0;
+  global.fetch = async () => {
+    appels++;
+    return reponse(429, "limite minutée", { "retry-after": "0" });
+  };
+
+  await assert.rejects(() => getJson("https://example.test/meteo"), /Erreur API \(429\).*limite minutée/);
+  assert.equal(appels, MAX_TENTATIVES);
+});
+
+test("ne réessaie pas une erreur 400", async (t) => {
+  const fetchOriginal = global.fetch;
+  t.after(() => { global.fetch = fetchOriginal; });
+  let appels = 0;
+  global.fetch = async () => {
+    appels++;
+    return reponse(400, "paramètre invalide");
+  };
+
+  await assert.rejects(() => getJson("https://example.test/meteo"), /Erreur API \(400\).*paramètre invalide/);
+  assert.equal(appels, 1);
+});
+
+test("getMeteo écrit meteo.json avec les API simulées", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "meteo-test-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const scripts = path.join(root, ".github", "scripts");
+  fs.mkdirSync(scripts, { recursive: true });
+  const script = path.join(scripts, "meteo.js");
+  fs.copyFileSync(path.join(__dirname, "../.github/scripts/meteo.js"), script);
+  fs.writeFileSync(path.join(root, "position.json"), JSON.stringify({ latitude: 43.4, longitude: 5.03 }));
+
+  const mock = path.join(root, "mock.cjs");
+  fs.writeFileSync(mock, `
+    const times = ["2026-01-01T00:00", "2026-01-01T01:00"];
+    global.fetch = async (url) => ({
+      ok: true,
+      status: 200,
+      json: async () => url.includes("marine-api")
+        ? {
+            current: { time: times[0], wind_wave_height: 1.2, wind_wave_direction: 180, swell_wave_height: 0.8, swell_wave_direction: 190, sea_surface_temperature: 14.5 },
+            hourly: { time: times, wind_wave_height: [1.2, 1.3], swell_wave_height: [0.8, 0.9] }
+          }
+        : {
+            current: { time: times[0], wind_speed_10m: 10, wind_direction_10m: 90, wind_gusts_10m: 15 },
+            hourly: { time: times, wind_speed_10m: [10, 11], wind_direction_10m: [90, 100], wind_gusts_10m: [15, 16] }
+          }
+    });
+  `);
+
+  const result = spawnSync(process.execPath, [script], {
+    encoding: "utf8",
+    env: { ...process.env, NODE_OPTIONS: `--require=${mock}` },
+  });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const out = JSON.parse(fs.readFileSync(path.join(root, "meteo.json"), "utf8"));
+  assert.equal(out.latitude, 43.4);
+  assert.equal(out.longitude, 5.03);
+  assert.equal(out.current.wind_speed_kn, 10);
+  assert.equal(out.current.wave_height_m, 1.2);
+  assert.equal(out.hourly.length, 2);
+  assert.equal(out.hourly[1].wind_speed_kn, 11);
+});
