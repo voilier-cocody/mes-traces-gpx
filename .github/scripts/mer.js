@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const { construireMasqueTerre } = require("./routage.js");
 
 const REPO = path.join(__dirname, "../../");
 const positionFile = path.join(REPO, "position.json");
@@ -66,7 +67,49 @@ function indexLePlusProche(arr, v) {
   return best;
 }
 
-function construireGrilleMer(reponses, lats, lons, pas) {
+function comblerNullsTerre(series, autorises, nx, ny) {
+  const nbCellules = nx * ny;
+  const cellules = new Set();
+  for (const v of VARIABLES) {
+    for (let h = 0; h < series[v].length; h++) {
+      const valeurs = series[v][h];
+      const autorise = autorises[v][h];
+      const sources = new Array(nbCellules).fill(-1);
+      const file = [];
+      for (let idx = 0; idx < nbCellules; idx++) {
+        if (typeof valeurs[idx] === "number" && Number.isFinite(valeurs[idx])) {
+          sources[idx] = idx;
+          file.push(idx);
+        }
+      }
+      if (file.length === 0) return null;
+
+      for (let cursor = 0; cursor < file.length; cursor++) {
+        const idx = file[cursor];
+        const j = Math.floor(idx / nx);
+        const i = idx - j * nx;
+        const voisins = [];
+        for (let dj = -1; dj <= 1; dj++) {
+          for (let di = -1; di <= 1; di++) {
+            if (di === 0 && dj === 0) continue;
+            const ii = i + di, jj = j + dj;
+            if (ii >= 0 && ii < nx && jj >= 0 && jj < ny) voisins.push(jj * nx + ii);
+          }
+        }
+        for (const nidx of voisins) {
+          if (sources[nidx] !== -1 || !autorise[nidx]) continue;
+          sources[nidx] = sources[idx];
+          valeurs[nidx] = valeurs[sources[idx]];
+          cellules.add(nidx);
+          file.push(nidx);
+        }
+      }
+    }
+  }
+  return cellules.size;
+}
+
+function construireGrilleMer(reponses, lats, lons, pas, masque = null) {
   const reference = reponses.find((r) => r && r.hourly && Array.isArray(r.hourly.time) &&
     VARIABLES.every((v) => Array.isArray(r.hourly[v])));
   if (!reference || reference.hourly.time.length < 2) return null;
@@ -77,24 +120,38 @@ function construireGrilleMer(reponses, lats, lons, pas) {
     v,
     Array.from({ length: times.length }, () => new Array(nx * ny).fill(NaN)),
   ]));
+  const autorises = Object.fromEntries(VARIABLES.map((v) => [
+    v,
+    Array.from({ length: times.length }, () => new Array(nx * ny).fill(false)),
+  ]));
 
   for (const r of reponses) {
     if (!r || !r.hourly || !Array.isArray(r.hourly.time) ||
       r.hourly.time.length !== times.length ||
       r.hourly.time.some((t, i) => t !== times[i]) ||
       typeof r.latitude !== "number" || typeof r.longitude !== "number") continue;
-    const j = ny - 1 - indexLePlusProche(lats, r.latitude);
-    const i = indexLePlusProche(lons, r.longitude);
+    const latitudeDemandee = Number.isFinite(r.requestedLatitude) ? r.requestedLatitude : r.latitude;
+    const longitudeDemandee = Number.isFinite(r.requestedLongitude) ? r.requestedLongitude : r.longitude;
+    const j = ny - 1 - indexLePlusProche(lats, latitudeDemandee);
+    const i = indexLePlusProche(lons, longitudeDemandee);
     const idx = j * nx + i;
+    const surTerre = masque && typeof masque.estSurTerre === "function" &&
+      masque.estSurTerre(r.latitude, r.longitude, 0);
     for (const v of VARIABLES) {
       if (!Array.isArray(r.hourly[v])) continue;
       for (let h = 0; h < times.length; h++) {
         const valeur = r.hourly[v][h];
-        if (typeof valeur === "number" && Number.isFinite(valeur)) series[v][h][idx] = valeur;
+        if (typeof valeur === "number" && Number.isFinite(valeur)) {
+          series[v][h][idx] = valeur;
+        } else if (valeur === null && surTerre) {
+          autorises[v][h][idx] = true;
+        }
       }
     }
   }
 
+  const cellulesTerreExtrapolées = comblerNullsTerre(series, autorises, nx, ny);
+  if (cellulesTerreExtrapolées === null) return null;
   for (const v of VARIABLES) {
     if (!series[v].every((ligne) => ligne.every((valeur) => typeof valeur === "number" && Number.isFinite(valeur)))) {
       return null;
@@ -111,6 +168,7 @@ function construireGrilleMer(reponses, lats, lons, pas) {
     dx: pas,
     dy: pas,
     times,
+    land_cells_extrapolated: cellulesTerreExtrapolées,
     ...series,
   };
 }
@@ -150,8 +208,16 @@ async function getGrilleMultiPoints(lats, lons) {
       `&timezone=UTC&forecast_days=${FORECAST_DAYS}` +
       `&hourly=${VARIABLES.join(",")}`;
     const partie = await getJson(url);
-    if (Array.isArray(partie)) reponses.push(...partie);
-    else reponses.push(partie);
+    const recu = Array.isArray(partie) ? partie : [partie];
+    if (recu.length !== lons.length) {
+      throw new Error(`Réponse marine : ${recu.length} points reçus pour ${lons.length} demandés.`);
+    }
+    recu.forEach((r, index) => {
+      if (!r || typeof r !== "object") return;
+      r.requestedLatitude = lat;
+      r.requestedLongitude = lons[index];
+    });
+    reponses.push(...recu);
     await new Promise((r) => setTimeout(r, 500));
   }
   return reponses;
@@ -159,6 +225,8 @@ async function getGrilleMultiPoints(lats, lons) {
 
 async function main() {
   const zone = lireZoneRoutage();
+  const masque = construireMasqueTerre();
+  if (!masque) console.warn("Masque terre absent : les valeurs marines nulles ne seront pas extrapolées.");
   let grille = null, bbox = null;
   for (const pas of [PAS_HAUTE_RES, PAS_REPLI]) {
     bbox = arrondirBbox(zone.bbox, pas);
@@ -166,7 +234,7 @@ async function main() {
     console.log(`Récupération grille marine ${lats.length}x${lons.length} à ${pas}° sur la zone A* + ${MARGE_DEG}° : ${lats.length * lons.length} points.`);
     try {
       const reponses = await getGrilleMultiPoints(lats, lons);
-      grille = construireGrilleMer(reponses, lats, lons, pas);
+      grille = construireGrilleMer(reponses, lats, lons, pas, masque);
       if (!grille) throw new Error("Réponse marine incomplète ou incohérente");
       break;
     } catch (e) {
