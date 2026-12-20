@@ -1,8 +1,10 @@
 {
-  "updatedAt": "2026-12-19T21:40:56.532Z",
-  "fenetreHeures": 28,
+  "updatedAt": "2026-12-20T14:15:26.126Z",
+  "fenetreHeures": 21,
   "active": true,
-  "indetermine": false,
+  "indetermine": true,
+  "position_age_min": 71761,
+  "position_perimee": true,
   "notificationActive": true,
   "risques": [],
   "dangersRoute": [
@@ -11,72 +13,116 @@
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 31.2,
-      "heureMax": "2026-12-20T20:40",
-      "latitude": 42.497,
-      "longitude": 3.241,
-      "distance_mn": 93
+      "max": 50.7,
+      "heureMax": "2026-12-21T01:15",
+      "latitude": 42.727,
+      "longitude": 3.987,
+      "distance_mn": 61
     },
     {
-      "modele": "gfs_seamless",
-      "code": "rafales",
-      "label": "Rafales violentes",
+      "modele": "ecmwf_ifs025",
+      "code": "vent_fort",
+      "label": "Vent fort",
       "unite": "nd",
-      "max": 42,
-      "heureMax": "2026-12-20T13:40",
-      "latitude": 42.857,
-      "longitude": 3.571,
-      "distance_mn": 71
+      "max": 35.7,
+      "heureMax": "2026-12-21T01:15",
+      "latitude": 42.727,
+      "longitude": 3.987,
+      "distance_mn": 61
+    },
+    {
+      "modele": "ecmwf_ifs025",
+      "code": "vagues",
+      "label": "Mer très forte",
+      "unite": "m",
+      "max": 2.7,
+      "heureMax": "2026-12-21T01:15",
+      "latitude": 42.727,
+      "longitude": 3.987,
+      "distance_mn": 61
     },
     {
       "modele": "gfs_seamless",
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 30,
-      "heureMax": "2026-12-20T13:40",
-      "latitude": 42.857,
-      "longitude": 3.571,
-      "distance_mn": 71
+      "max": 41,
+      "heureMax": "2026-12-21T04:15",
+      "latitude": 42.495,
+      "longitude": 3.665,
+      "distance_mn": 83
     },
     {
-      "modele": "icon_seamless",
-      "code": "vent_fort",
-      "label": "Vent fort",
+      "modele": "gfs_seamless",
+      "code": "rafales",
+      "label": "Rafales violentes",
       "unite": "nd",
-      "max": 30.2,
-      "heureMax": "2026-12-20T22:40",
-      "latitude": 42.513,
-      "longitude": 3.361,
-      "distance_mn": 88
+      "max": 48.7,
+      "heureMax": "2026-12-21T03:15",
+      "latitude": 42.54,
+      "longitude": 3.772,
+      "distance_mn": 77
+    },
+    {
+      "modele": "gfs_seamless",
+      "code": "vagues",
+      "label": "Mer très forte",
+      "unite": "m",
+      "max": 2.7,
+      "heureMax": "2026-12-21T00:15",
+      "latitude": 42.741,
+      "longitude": 4.066,
+      "distance_mn": 59
     },
     {
       "modele": "icon_seamless",
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 42.3,
-      "heureMax": "2026-12-20T22:40",
-      "latitude": 42.513,
-      "longitude": 3.361,
-      "distance_mn": 88
+      "max": 56.8,
+      "heureMax": "2026-12-21T03:15",
+      "latitude": 42.638,
+      "longitude": 3.787,
+      "distance_mn": 72
+    },
+    {
+      "modele": "icon_seamless",
+      "code": "vent_fort",
+      "label": "Vent fort",
+      "unite": "nd",
+      "max": 37.8,
+      "heureMax": "2026-12-21T02:15",
+      "latitude": 42.68,
+      "longitude": 3.887,
+      "distance_mn": 67
+    },
+    {
+      "modele": "icon_seamless",
+      "code": "vagues",
+      "label": "Mer très forte",
+      "unite": "m",
+      "max": 2.7,
+      "heureMax": "2026-12-21T01:15",
+      "latitude": 42.723,
+      "longitude": 3.987,
+      "distance_mn": 62
     }
   ],
   "routages": [
     {
       "modele": "ecmwf_ifs025",
-      "eta": "2026-12-20T21:40:55.351Z",
-      "duree_h": 24
+      "eta": "2026-12-21T11:15:25.883Z",
+      "duree_h": 21
     },
     {
       "modele": "gfs_seamless",
-      "eta": "2026-12-21T01:40:53.929Z",
-      "duree_h": 28
+      "eta": "2026-12-21T09:15:25.506Z",
+      "duree_h": 19
     },
     {
       "modele": "icon_seamless",
-      "eta": "2026-12-21T00:40:54.636Z",
-      "duree_h": 27
+      "eta": "2026-12-21T10:15:25.687Z",
+      "duree_h": 20
     }
   ],
   "position": {
