@@ -101,3 +101,79 @@ test("réessaie les notifications et ne confirme pas une fin sans routage", (t) 
   assert.equal(state().notificationActive, false);
   assert.equal(calls(), 4);
 });
+
+test("distingue les dangers classiques, l’alternative sûre et l’évitement impossible", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "alertes-evitement-test-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const scripts = path.join(root, ".github", "scripts");
+  fs.mkdirSync(scripts, { recursive: true });
+  const script = path.join(scripts, "alertes.js");
+  fs.copyFileSync(path.join(__dirname, "../.github/scripts/alertes.js"), script);
+
+  const bodyPath = path.join(root, "email.json");
+  const mock = path.join(root, "mock-fetch.cjs");
+  fs.writeFileSync(mock, "const fs=require('fs');global.fetch=async(url,opts)=>{fs.writeFileSync(process.env.MOCK_BODY,opts.body);return{ok:true,status:200,text:async()=>'{}'};};");
+  fs.writeFileSync(path.join(root, "position.json"), JSON.stringify({ latitude: 43, longitude: 5, date: new Date().toISOString() }));
+  const hourly = Array.from({ length: 4 }, (_, i) => ({
+    time: new Date(Date.now() + (i + 1) * 3600000).toISOString().slice(0, 16),
+    wind_speed_kn: 10, wind_gusts_kn: 15, wave_height_m: 1, swell_height_m: 1,
+  }));
+  fs.writeFileSync(path.join(root, "meteo.json"), JSON.stringify({ updatedAt: new Date().toISOString(), hourly }));
+
+  function route(evitement, active = true) {
+    const eta = new Date(Date.now() + (evitement ? 3 : 2) * 3600000).toISOString();
+    return {
+      active, eta, eta_dans_prevision: true, duree_h: evitement ? 3 : 2,
+      vitesse_moyenne_nd: 5, distance_mn: 20, cap_deg: 90,
+      destination: { nom: "Arrivée" }, previsionArrivee: null, position_perimee: false,
+      dangersRoute: !evitement && active ? [{
+        code: "vent_fort", label: "Vent fort", max: 30, unite: "nd",
+        heureMax: new Date(Date.now() + 3600000).toISOString().slice(0, 16), distance_mn: 5,
+      }] : [],
+      reutilise_routage_classique: false,
+      erreur: active ? null : "aucune_route_sure",
+      message: active ? null : "Aucune route sûre dans l’horizon.",
+    };
+  }
+
+  function run() {
+    fs.writeFileSync(path.join(root, "alertes.json"), JSON.stringify({ active: false, notificationActive: false }));
+    return spawnSync(process.execPath, [script], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        NODE_OPTIONS: `--require=${mock}`,
+        MOCK_BODY: bodyPath,
+        RESEND_API_KEY: "test",
+        ALERT_EMAIL: "test@example.com",
+        INCLURE_ROUTAGES: "true",
+      },
+    });
+  }
+
+  fs.writeFileSync(path.join(root, "routage-gfs_seamless.json"), JSON.stringify(route(false)));
+  fs.writeFileSync(path.join(root, "routage-evitement-gfs_seamless.json"), JSON.stringify(route(true)));
+  let result = run();
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  let state = JSON.parse(fs.readFileSync(path.join(root, "alertes.json"), "utf8"));
+  assert.equal(state.active, true);
+  assert.equal(state.dangersRoute.length, 1);
+  assert.equal(state.dangersRoute[0].typeRoute, "classique");
+  assert.deepEqual(state.echecsEvitement, []);
+  assert.equal(state.routages.length, 2);
+  let email = JSON.parse(fs.readFileSync(bodyPath, "utf8"));
+  assert.match(email.html, /route classique/);
+  assert.match(email.html, /route sûre trouvée/);
+  assert.match(email.html, /évitement/);
+
+  fs.writeFileSync(path.join(root, "routage-evitement-gfs_seamless.json"), JSON.stringify(route(true, false)));
+  result = run();
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  state = JSON.parse(fs.readFileSync(path.join(root, "alertes.json"), "utf8"));
+  assert.equal(state.active, true);
+  assert.equal(state.echecsEvitement.length, 1);
+  assert.equal(state.echecsEvitement[0].modele, "gfs_seamless");
+  email = JSON.parse(fs.readFileSync(bodyPath, "utf8"));
+  assert.match(email.subject, /évitement impossible/);
+  assert.match(email.html, /AUCUNE ROUTE SÛRE/);
+});

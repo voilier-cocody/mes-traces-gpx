@@ -7,9 +7,11 @@ const destinationFile = path.join(__dirname, "../../destination.json");
 const polaireFile = path.join(__dirname, "../../polaire.json");
 const MODELE_METEO = process.env.MODELE_METEO || "gfs_seamless"; // modèle Open-Meteo (passé par meteo.yml)
 const routageFile = path.join(__dirname, `../../routage-${MODELE_METEO}.json`);
+const routageEvitementFile = path.join(__dirname, `../../routage-evitement-${MODELE_METEO}.json`);
 // GPX de la trajectoire simulée, dans un sous-dossier : la carte publique ne
 // charge que les .gpx à la racine du dépôt, le routage reste donc privé.
 const gpxFile = path.join(__dirname, `../../routage/routage-${MODELE_METEO}.gpx`);
+const gpxEvitementFile = path.join(__dirname, `../../routage/routage-evitement-${MODELE_METEO}.gpx`);
 // Grille de vent du même modèle, écrite par vent.js juste avant : le routage
 // s'appuie dessus (mêmes prévisions que les particules de la carte).
 const grilleVentFile = path.join(__dirname, `../../vent-${MODELE_METEO}.json`);
@@ -598,7 +600,7 @@ function creerTasAstar() {
   return { push: push, pop: pop, taille: function() { return tas.length; } };
 }
 
-function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, distanceTotale, vitesseFn, vitesseVoileFn, twaMin, rayonArriveeMn, masque, margeTerreMn, vitesseMaxNd) {
+function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, distanceTotale, vitesseFn, vitesseVoileFn, twaMin, rayonArriveeMn, masque, margeTerreMn, vitesseMaxNd, evitementMeteo = false) {
   if (!ISOCHRONE_ACTIF) return null;
   const horizon = horizonPrevision(prev);
   const dtMs = ISOCHRONE_DT_H * 3600000;
@@ -634,9 +636,14 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
   }
   function arriveeAtteinte(noeud) {
     if (distanceMn(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude) > rayonArriveeMn) return false;
-    if (noeud.step === 0 && modeDepartTerre) return true;
-    if (modeDestinationTerre) return true;
-    return !masque || segmentLibre(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude, masque, margeApproche);
+    const segmentFinalLibre = (noeud.step === 0 && modeDepartTerre) || modeDestinationTerre ||
+      !masque || segmentLibre(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude, masque, margeApproche);
+    if (!segmentFinalLibre) return false;
+    if (evitementMeteo) {
+      const mArrivee = previsionsAuPoint(prev, nbPoints, pasMn, distanceTotale, noeud.t, arrivee.latitude, arrivee.longitude);
+      if (depassementsRouges(mArrivee).length > 0) return false;
+    }
+    return true;
   }
   function météo(noeud) {
     const sEst = Math.max(0, distanceTotale - distanceMn(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude));
@@ -649,25 +656,30 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
     const track = [];
     for (let k = 0; k < chaine.length - 1; k++) {
       const a = chaine[k], b = chaine[k + 1];
+      const mPoint = evitementMeteo && a.meteoEvitement ? a.meteoEvitement : b;
       track.push({
         t: a.t, s: a.s, lat: a.lat, lon: a.lon,
-        cap: b.cap, twa: b.twa, tws: b.tws, gusts: b.gusts, wdir: b.wdir,
-        wave: b.wave, waveDir: b.waveDir, swell: b.swell, swellDir: b.swellDir,
+        cap: b.cap, twa: b.twa, tws: mPoint.tws, gusts: mPoint.gusts, wdir: mPoint.wdir,
+        wave: mPoint.wave, waveDir: mPoint.waveDir, swell: mPoint.swell, swellDir: mPoint.swellDir,
         vitesse: b.vitesse, auMoteur: b.auMoteur, contournement: false
       });
     }
     const capFin = capDeg(dernier.lat, dernier.lon, arrivee.latitude, arrivee.longitude);
     const twaFin = Math.abs(ecartCap(dernier.wdir, capFin));
+    const mDernier = evitementMeteo && dernier.meteoEvitement ? dernier.meteoEvitement : dernier;
+    const mFin = evitementMeteo
+      ? previsionsAuPoint(prev, nbPoints, pasMn, distanceTotale, dernier.t, arrivee.latitude, arrivee.longitude)
+      : dernier;
     track.push({
       t: dernier.t, s: dernier.s, lat: dernier.lat, lon: dernier.lon,
-      cap: capFin, twa: twaFin, tws: dernier.tws, gusts: dernier.gusts, wdir: dernier.wdir,
-      wave: dernier.wave, waveDir: dernier.waveDir, swell: dernier.swell, swellDir: dernier.swellDir,
+      cap: capFin, twa: twaFin, tws: mDernier.tws, gusts: mDernier.gusts, wdir: mDernier.wdir,
+      wave: mDernier.wave, waveDir: mDernier.waveDir, swell: mDernier.swell, swellDir: mDernier.swellDir,
       vitesse: 0, auMoteur: false, contournement: false
     });
     track.push({
       t: dernier.t, s: distanceTotale, lat: arrivee.latitude, lon: arrivee.longitude,
-      cap: capFin, twa: twaFin, tws: dernier.tws, gusts: dernier.gusts, wdir: dernier.wdir,
-      wave: dernier.wave, waveDir: dernier.waveDir, swell: dernier.swell, swellDir: dernier.swellDir,
+      cap: capFin, twa: twaFin, tws: mFin.tws, gusts: mFin.gusts, wdir: mFin.wdir,
+      wave: mFin.wave, waveDir: mFin.waveDir, swell: mFin.swell, swellDir: mFin.swellDir,
       vitesse: 0, auMoteur: false, contournement: false
     });
     const dureeH = (dernier.t - tDepartMs) / 3600000;
@@ -685,12 +697,13 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
   }
 
   const m0 = previsionsAuPoint(prev, nbPoints, pasMn, 0, tDepartMs, depart.latitude, depart.longitude);
+  if (evitementMeteo && depassementsRouges(m0).length > 0) return null;
   const departNoeud = {
     lat: depart.latitude, lon: depart.longitude, t: tDepartMs, step: 0, s: 0,
     cap: capDeg(depart.latitude, depart.longitude, arrivee.latitude, arrivee.longitude),
     twa: 0, tws: m0.tws, gusts: m0.gusts, wdir: m0.wdir,
     wave: m0.wave, waveDir: m0.waveDir, swell: m0.swell, swellDir: m0.swellDir,
-    vitesse: 0, auMoteur: false, amure: 0, parent: null, cost: 0
+    vitesse: 0, auMoteur: false, amure: 0, parent: null, cost: 0, meteoEvitement: m0
   };
   if (arriveeAtteinte(departNoeud)) return reconstruire(departNoeud);
 
@@ -729,6 +742,13 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
       const dansMargeCotiere = modeDepartTerre && masque.estSurTerre(noeud.lat, noeud.lon, margeTerreMn);
       const margeSegment = dansMargeCotiere ? 0 : margeTerreMn;
       if (masque && !premierSegmentLibre && !segmentLibre(noeud.lat, noeud.lon, pNext.latitude, pNext.longitude, masque, margeSegment)) continue;
+      const tNext = noeud.t + dtMs;
+      const sNext = noeud.s + distPas;
+      let mNext = null;
+      if (evitementMeteo) {
+        mNext = previsionsAuPoint(prev, nbPoints, pasMn, sNext, tNext, pNext.latitude, pNext.longitude);
+        if (depassementsRouges(mNext).length > 0) continue;
+      }
       const changement = noeud.amure !== 0 && evaluation.amure !== 0 && noeud.amure !== evaluation.amure;
       const cost = noeud.cost + ISOCHRONE_DT_H + (changement ? PENALITE_VIREMENT_H : 0);
       const step = noeud.step + 1;
@@ -738,11 +758,11 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
       if (ancien && ancien.cost === cost &&
         heuristique(ancien.noeud) <= distanceMn(pNext.latitude, pNext.longitude, arrivee.latitude, arrivee.longitude) / vitesseMax) continue;
       const suivant = {
-        lat: pNext.latitude, lon: pNext.longitude, t: noeud.t + dtMs, step: step, s: noeud.s + distPas,
+        lat: pNext.latitude, lon: pNext.longitude, t: tNext, step: step, s: sNext,
         cap: cap, twa: evaluation.twa, tws: m.tws, gusts: m.gusts, wdir: m.wdir,
         wave: m.wave, waveDir: m.waveDir, swell: m.swell, swellDir: m.swellDir,
         vitesse: evaluation.vitesse, auMoteur: evaluation.auMoteur, amure: evaluation.amure,
-        parent: noeud, cost: cost
+        parent: noeud, cost: cost, meteoEvitement: mNext
       };
       meilleurs.set(cleSuivant, { cost: cost, noeud: suivant });
       tas.push({ f: cost + heuristique(suivant), cost: cost, cle: cleSuivant, noeud: suivant });
@@ -758,6 +778,9 @@ const SEUILS = [
 { code: "vagues",    label: "Mer très forte",    variable: "wave",  seuil: 2,  unite: "m"  },
 { code: "houle",     label: "Forte houle",       variable: "swell", seuil: 2,  unite: "m"  }
 ];
+function depassementsRouges(m) {
+return SEUILS.filter(function(s) { return typeof m[s.variable] === "number" && m[s.variable] >= s.seuil; });
+}
 function dangersSurRoute(prev, nbPoints, pasMn, track, tHorizonMs) {
 const horizon = horizonPrevision(prev);
 const episodes = {};
@@ -838,6 +861,7 @@ if (typeof horizon.positionPerimee === "boolean") extensions.push('<rtx:position
 if (Number.isFinite(horizon.positionAgeMin)) extensions.push('<rtx:position_age_min>' + horizon.positionAgeMin + '</rtx:position_age_min>');
 if (horizon.runId) extensions.push('<rtx:run_id>' + xmlEscape(horizon.runId) + '</rtx:run_id>');
 if (horizon.donneesRunId) extensions.push('<rtx:donnees_run_id>' + xmlEscape(horizon.donneesRunId) + '</rtx:donnees_run_id>');
+if (horizon.erreur) extensions.push('<rtx:erreur>' + xmlEscape(horizon.erreur) + '</rtx:erreur>');
 return extensions.length > 0 ? '<extensions>' + extensions.join("") + '</extensions>' : "";
 }
 function fabriquerGpx(titre, segments, horizon = null) {
@@ -871,9 +895,9 @@ function fabriquerGpx(titre, segments, horizon = null) {
     '</metadata>\n' +
     '<trk><name>' + xmlEscape(titre) + '</name><trkseg>\n' + (pts || '    <!-- aucun segment -->') + '\n  </trkseg></trk>\n</gpx>\n';
 }
-function ecrireGpx(titre, segments, horizon = null) {
-fs.mkdirSync(path.dirname(gpxFile), { recursive: true });
-fs.writeFileSync(gpxFile, fabriquerGpx(titre, segments, horizon));
+function ecrireGpx(titre, segments, horizon = null, fichier = gpxFile) {
+fs.mkdirSync(path.dirname(fichier), { recursive: true });
+fs.writeFileSync(fichier, fabriquerGpx(titre, segments, horizon));
 }
 // --- PROGRAMME PRINCIPAL ---
 async function calculerRoutage() {
@@ -884,12 +908,12 @@ process.exit(1);
 }
 const destination = lireDestination();
 if (!destination) {
-fs.writeFileSync(routageFile, JSON.stringify({
-updatedAt: new Date().toISOString(),
-active: false
-}, null, 2));
+const updatedAt = new Date().toISOString();
+fs.writeFileSync(routageFile, JSON.stringify({ updatedAt, active: false, type_route: "classique" }, null, 2));
+fs.writeFileSync(routageEvitementFile, JSON.stringify({ updatedAt, active: false, type_route: "evitement" }, null, 2));
 ecrireGpx("Aucun routage actif", []);
-console.log(`Aucun waypoint d'arrivée actif : routage-${MODELE_METEO}.json marqué inactif.`);
+ecrireGpx("Aucun routage d'évitement actif", [], null, gpxEvitementFile);
+console.log(`Aucun waypoint d'arrivée actif : routages classique et évitement ${MODELE_METEO} marqués inactifs.`);
 process.exit(0);
 }
 const maintenantMs = Date.now();
@@ -957,17 +981,25 @@ console.warn("Destination sur le masque de terre : le segment final dans le rayo
 const vitesseMaxNd = polaire
 ? Math.max(VITESSE_MOTEUR_ND, ...polaire.vitesses_nd.flat().map(function(v) { return v * coefAjustementPolaire(polaire); }))
 : Math.max(VITESSE_MOTEUR_ND, vitesseFn({}, 0));
-const sim = routageIsochrone(
+const parametresRoutage = [
 depart, arrivee, maintenantMs, prev, ECHANTILLONS_ROUTE, pasMn,
 distanceTotale, vitesseFn, vitesseVoileFn, twaMin, rayonArriveeMn, masque, margeTerreMn, vitesseMaxNd
-);
+];
+const sim = routageIsochrone(...parametresRoutage);
 if (!sim) throw new Error("Aucun routage isochrone sûr ne rejoint la destination dans l’horizon de prévision");
-const eta = sim.eta;
-const duree_h = sim.duree_h;
-const vitesse_moyenne_nd = sim.vitesse_moyenne_nd;
-const dangersRoute = dangersSurRoute(prev, ECHANTILLONS_ROUTE, pasMn, sim.track, tHorizonMs);
+const dangersClassiques = dangersSurRoute(prev, ECHANTILLONS_ROUTE, pasMn, sim.track, tHorizonMs);
+const reutiliseClassique = dangersClassiques.length === 0;
+let simEvitement = sim;
+let detailErreurEvitement = null;
+if (!reutiliseClassique) {
+try {
+simEvitement = routageIsochrone(...parametresRoutage, true);
+} catch (error) {
+simEvitement = null;
+detailErreurEvitement = error.message;
+}
+}
 const dernierHorizon = new Date(tHorizonMs);
-const premierPas = sim.track.length > 0 ? sim.track[0] : null;
 const updatedAt = new Date(maintenantMs).toISOString();
 const runId = process.env.GITHUB_RUN_ID || null;
 const ventRunId = prev.grille ? prev.grille.runId : runId;
@@ -975,6 +1007,9 @@ const merRunId = prev.grilleMer.runId;
 const ventUpdatedAt = prev.grille ? prev.grille.updatedAt : updatedAt;
 const merUpdatedAt = prev.grilleMer.updatedAt;
 const donneesEnCache = Boolean(runId) && (ventRunId !== runId || merRunId !== runId);
+function construireResultat(simulation, typeRoute, dangersRoute) {
+const eta = simulation.eta;
+const premierPas = simulation.track.length > 0 ? simulation.track[0] : null;
 const out = {
 updatedAt,
 runId,
@@ -984,15 +1019,17 @@ vent_updated_at: ventUpdatedAt,
 mer_updated_at: merUpdatedAt,
 donnees_en_cache: donneesEnCache,
 active: true,
+type_route: typeRoute,
+evitement_meteo: typeRoute === "evitement",
 route_complete: Boolean(eta),
-horizon_atteint: sim.horizonAtteint === true,
+horizon_atteint: simulation.horizonAtteint === true,
 horizon_prevision: {
 debut: new Date(horizon.debutMs).toISOString(),
 fin: new Date(horizon.finMs).toISOString()
 },
 mode: mode,
-methode_routage: sim.methode,
-marge_approche_mn: sim.margeApprocheMn,
+methode_routage: simulation.methode,
+marge_approche_mn: simulation.margeApprocheMn,
 destination: {
 nom: typeof destination.nom === "string" ? destination.nom : null,
 latitude: arrivee.latitude,
@@ -1009,39 +1046,100 @@ cap_recommande_deg: premierPas ? round(norm360(premierPas.cap), 0) : round(capIn
 twa_recommande_deg: premierPas ? round(premierPas.twa, 0) : null,
 eta: eta ? eta.toISOString() : null,
 eta_dans_prevision: eta ? eta <= dernierHorizon : false,
-duree_h: round(duree_h, 1),
-vitesse_moyenne_nd: round(vitesse_moyenne_nd, 2),
+duree_h: round(simulation.duree_h, 1),
+vitesse_moyenne_nd: round(simulation.vitesse_moyenne_nd, 2),
 dangersRoute: dangersRoute,
 previsionArrivee: previsionAuWaypoint(prev, ECHANTILLONS_ROUTE, pasMn, distanceTotale, eta, arrivee)
 };
+if (typeRoute === "evitement") out.seuils_rouges = SEUILS;
 out.alerte_sat = construireAlerteSat(out);
+return out;
+}
+function publierResultat(out, simulation, fichierJson, fichierGpx) {
 const segments = [];
-for (let k = 0; k < sim.track.length; k += ECHANTILLON_TRAJECTOIRE_H) {
-const groupe = sim.track.slice(k, k + ECHANTILLON_TRAJECTOIRE_H);
+for (let k = 0; k < simulation.track.length; k += ECHANTILLON_TRAJECTOIRE_H) {
+const groupe = simulation.track.slice(k, k + ECHANTILLON_TRAJECTOIRE_H);
 const e = groupe[0];
 segments.push(Object.assign({}, e, { contournement: groupe.some(function(g) { return g.contournement; }) }));
 }
+const label = out.type_route === "evitement" ? "Routage d'évitement" : "Routage";
 ecrireGpx(
-"Routage vers " + (out.destination.nom || "waypoint") + " — ETA " + (out.eta || "inconnue"),
+label + " vers " + (out.destination.nom || "waypoint") + " — ETA " + (out.eta || "inconnue"),
 segments,
 {
 debutMs: horizon.debutMs,
 finMs: horizon.finMs,
-routeComplete: Boolean(eta),
-horizonAtteint: sim.horizonAtteint === true,
+routeComplete: Boolean(out.eta),
+horizonAtteint: simulation.horizonAtteint === true,
 positionPerimee: positionEstPerimee(positionAgeMin),
 positionAgeMin: positionAgeMin,
 runId,
 donneesRunId: ventRunId
-}
+},
+fichierGpx
 );
-fs.writeFileSync(routageFile, JSON.stringify(out, null, 2));
+fs.writeFileSync(fichierJson, JSON.stringify(out, null, 2));
 console.log(
-`Routage [${mode}/${out.methode_routage}] vers ${out.destination.nom || "waypoint"} : ` +
+`${label} [${mode}/${out.methode_routage}] vers ${out.destination.nom || "waypoint"} : ` +
     `${out.distance_mn} mn, cap barre ${out.cap_recommande_deg}° (ortho ${out.cap_deg}°), ` +
-    (eta ? `ETA ${out.eta} (${out.duree_h} h à ${out.vitesse_moyenne_nd} nd)` : "ETA hors horizon") +
-    ` | SAT: ${out.alerte_sat}`
+    (out.eta ? `ETA ${out.eta} (${out.duree_h} h à ${out.vitesse_moyenne_nd} nd)` : "ETA hors horizon") +
+    ` | dangers: ${out.dangersRoute.length} | SAT: ${out.alerte_sat}`
   );
+}
+const outClassique = construireResultat(sim, "classique", dangersClassiques);
+publierResultat(outClassique, sim, routageFile, gpxFile);
+let dangersEvitement = [];
+let codeErreurEvitement = "aucune_route_sure";
+if (simEvitement) {
+dangersEvitement = dangersSurRoute(prev, ECHANTILLONS_ROUTE, pasMn, simEvitement.track, tHorizonMs);
+if (dangersEvitement.length > 0) {
+codeErreurEvitement = "evitement_invalide";
+detailErreurEvitement = "La route reconstruite contient " + dangersEvitement.length + " danger(s) rouge(s).";
+simEvitement = null;
+dangersEvitement = [];
+}
+}
+if (simEvitement) {
+const outEvitement = construireResultat(simEvitement, "evitement", dangersEvitement);
+outEvitement.reutilise_routage_classique = reutiliseClassique;
+publierResultat(outEvitement, simEvitement, routageEvitementFile, gpxEvitementFile);
+} else {
+const messageEvitement = "Aucune route d'évitement ne respecte les seuils rouges dans l'horizon de prévision.";
+const outEvitement = Object.assign({}, outClassique, {
+active: false,
+type_route: "evitement",
+evitement_meteo: true,
+route_complete: false,
+cap_recommande_deg: null,
+twa_recommande_deg: null,
+eta: null,
+eta_dans_prevision: false,
+duree_h: null,
+vitesse_moyenne_nd: null,
+dangersRoute: [],
+previsionArrivee: null,
+erreur: codeErreurEvitement,
+message: messageEvitement,
+detail_erreur: detailErreurEvitement,
+reutilise_routage_classique: false,
+seuils_rouges: SEUILS
+});
+outEvitement.alerte_sat = ("RTG EVITEMENT IMPOSSIBLE " + MODELE_METEO + " " + updatedAt)
+.replace(/[^\x20-\x7E]/g, "").slice(0, 160);
+fs.writeFileSync(routageEvitementFile, JSON.stringify(outEvitement, null, 2));
+ecrireGpx("Aucun routage d'évitement sûr", [], {
+debutMs: horizon.debutMs,
+finMs: horizon.finMs,
+routeComplete: false,
+horizonAtteint: false,
+positionPerimee: positionEstPerimee(positionAgeMin),
+positionAgeMin: positionAgeMin,
+runId,
+donneesRunId: ventRunId,
+erreur: messageEvitement + (detailErreurEvitement ? " " + detailErreurEvitement : "")
+}, gpxEvitementFile);
+console.warn(messageEvitement + (detailErreurEvitement ? " Détail : " + detailErreurEvitement : ""));
+}
 process.exit(0);
 }
 if (require.main === module) {

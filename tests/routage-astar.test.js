@@ -34,13 +34,13 @@ function makePrev(hours, wdir) {
   };
 }
 
-function calculer({ depart = { latitude: 43, longitude: 5 }, arrivee, hours = 12, wdir = 0, twaMin = 30, rayon = 5, masque = null }) {
+function calculer({ depart = { latitude: 43, longitude: 5 }, arrivee, hours = 12, wdir = 0, twaMin = 30, rayon = 5, masque = null, prev = null, evitement = false }) {
   const distanceTotale = distanceMn(depart, arrivee);
   return routageIsochrone(
     depart,
     arrivee,
     START,
-    makePrev(hours, wdir),
+    prev || makePrev(hours, wdir),
     2,
     distanceTotale,
     distanceTotale,
@@ -50,7 +50,8 @@ function calculer({ depart = { latitude: 43, longitude: 5 }, arrivee, hours = 12
     rayon,
     masque,
     1,
-    5
+    5,
+    evitement
   );
 }
 
@@ -152,4 +153,41 @@ test("A* renvoie null plutôt qu’une route gloutonne lorsqu’aucun passage s�
     masque: { estSurTerre: () => true },
   });
   assert.equal(sim, null);
+});
+
+function prevAvecVent(ventAuTemps, hours = 20) {
+  const prev = makePrev(hours, 0);
+  prev.grille = {
+    couvre: () => true,
+    ventAuTemps: (lat, lon, t) => ({ tws: ventAuTemps(lat, lon, t), wdir: 0, gusts: 15 }),
+  };
+  return prev;
+}
+
+test("l’évitement refuse un danger présent à l’heure du point candidat suivant", () => {
+  const arrivee = { latitude: 43, longitude: 6 };
+  const prev = prevAvecVent((lat, lon, t) => t === START + 3600000 ? 30 : 10);
+  assert.ok(calculer({ arrivee, prev }));
+  assert.equal(calculer({ arrivee, prev, evitement: true }), null);
+});
+
+test("l’évitement contourne une bande rouge et conserve des points sous les seuils", () => {
+  const arrivee = { latitude: 43, longitude: 6 };
+  const prev = prevAvecVent((lat, lon) =>
+    lon > 5.03 && lon < 5.09 && Math.abs(lat - 43) < 0.02 ? 30 : 10
+  );
+  const sim = calculer({ arrivee, prev, evitement: true, rayon: 1 });
+  assert.ok(sim);
+  assert.ok(sim.track.some((point) => Math.abs(point.lat - 43) >= 0.02));
+  for (const point of sim.track) {
+    const m = prev.grille.ventAuTemps(point.lat, point.lon, point.t);
+    assert.ok(m.tws < 25, `Vent rouge à ${point.lat},${point.lon} à ${new Date(point.t).toISOString()}`);
+  }
+});
+
+test("l’évitement refuse une destination rouge même si l’approche est saine", () => {
+  const arrivee = { latitude: 43, longitude: 6 };
+  const prev = prevAvecVent((lat, lon) => lon > 5.95 ? 30 : 10);
+  assert.ok(calculer({ arrivee, prev, rayon: 1 }));
+  assert.equal(calculer({ arrivee, prev, rayon: 1, evitement: true }), null);
 });

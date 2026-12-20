@@ -1,0 +1,83 @@
+{
+  "updatedAt": "2026-12-20T21:34:20.401Z",
+  "runId": "50682911549",
+  "vent_run_id": "50658255401",
+  "mer_run_id": "50661808209",
+  "vent_updated_at": "2026-12-20T17:46:43.516Z",
+  "mer_updated_at": "2026-12-20T18:16:20.248Z",
+  "donnees_en_cache": true,
+  "active": true,
+  "type_route": "evitement",
+  "evitement_meteo": true,
+  "route_complete": true,
+  "horizon_atteint": false,
+  "horizon_prevision": {
+    "debut": "2026-12-20T00:00:00.000Z",
+    "fin": "2026-12-23T23:00:00.000Z"
+  },
+  "mode": "polaire",
+  "methode_routage": "isochrone",
+  "marge_approche_mn": 0,
+  "destination": {
+    "nom": "Destination",
+    "latitude": 42.56711516538596,
+    "longitude": 8.78019332885741,
+    "rayonArrivee_mn": 5
+  },
+  "depuis": {
+    "latitude": 43.40022145200273,
+    "longitude": 5.03229944569878
+  },
+  "position_age_min": 72200,
+  "position_perimee": true,
+  "position_max_age_min": 360,
+  "distance_mn": 172,
+  "cap_deg": 106,
+  "cap_recommande_deg": 195,
+  "twa_recommande_deg": 100,
+  "eta": "2026-12-22T22:34:20.401Z",
+  "eta_dans_prevision": true,
+  "duree_h": 49,
+  "vitesse_moyenne_nd": 5.89,
+  "dangersRoute": [],
+  "previsionArrivee": {
+    "time": "2026-12-22T22:34",
+    "wind_speed_kn": 8.211834521052584,
+    "wind_direction": 78.42651561699643,
+    "wind_gusts_kn": 15.378376479504944,
+    "wave_height_m": 0.6774299017507119,
+    "swell_height_m": 0.7397194103526086
+  },
+  "seuils_rouges": [
+    {
+      "code": "vent_fort",
+      "label": "Vent fort",
+      "variable": "tws",
+      "seuil": 25,
+      "unite": "nd"
+    },
+    {
+      "code": "rafales",
+      "label": "Rafales violentes",
+      "variable": "gusts",
+      "seuil": 30,
+      "unite": "nd"
+    },
+    {
+      "code": "vagues",
+      "label": "Mer très forte",
+      "variable": "wave",
+      "seuil": 2,
+      "unite": "m"
+    },
+    {
+      "code": "houle",
+      "label": "Forte houle",
+      "variable": "swell",
+      "seuil": 2,
+      "unite": "m"
+    }
+  ],
+  "alerte_sat": "RTG 2134Z HDG195 TWA100 5.9kt D172NM ETA 12-22 22:34Z AGE72200M",
+  "reutilise_routage_classique": false
+}
