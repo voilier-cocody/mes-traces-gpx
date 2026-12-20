@@ -4,6 +4,7 @@ const {
   bboxDepuisPoints,
   arrondirBbox,
   construireGrilleMer,
+  getGrilleMultiPoints,
 } = require("../.github/scripts/mer.js");
 const {
   grilleMerValide,
@@ -27,6 +28,14 @@ function reponse(latitude, longitude, base) {
       swell_wave_direction: [0, 0],
     },
   };
+}
+
+function reponseNulle(latitude, longitude) {
+  const r = reponse(latitude, longitude, 0);
+  for (const v of ["wind_wave_height", "wind_wave_direction", "swell_wave_height", "swell_wave_direction"]) {
+    r.hourly[v] = [null, null];
+  }
+  return r;
 }
 
 function grilleMerData() {
@@ -92,6 +101,53 @@ test("construit une grille marine avec la même orientation que la grille de ven
   assert.deepEqual(grille.wind_wave_height[1], [4, 5, 2, 3]);
 });
 
+test("mappe les réponses snappées selon leurs coordonnées demandées", () => {
+  const grille = construireGrilleMer([
+    Object.assign(reponse(43.1, 5.1, 1), { requestedLatitude: 43, requestedLongitude: 5 }),
+    Object.assign(reponse(43.1, 5.1, 2), { requestedLatitude: 43, requestedLongitude: 6 }),
+    Object.assign(reponse(44.1, 5.1, 3), { requestedLatitude: 44, requestedLongitude: 5 }),
+    Object.assign(reponse(44.1, 5.1, 4), { requestedLatitude: 44, requestedLongitude: 6 }),
+  ], [43, 44], [5, 6], 1);
+
+  assert.ok(grille);
+  assert.deepEqual(grille.wind_wave_height[0], [3, 4, 1, 2]);
+});
+
+test("associe chaque réponse à sa coordonnée demandée", async (t) => {
+  const fetchOriginal = global.fetch;
+  t.after(() => { global.fetch = fetchOriginal; });
+  global.fetch = async (url) => {
+    const parametres = new URL(url).searchParams;
+    const lat = Number(parametres.get("latitude").split(",")[0]);
+    const lons = parametres.get("longitude").split(",").map(Number);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => lons.map((lon) => reponse(lat, lon, 1)),
+    };
+  };
+
+  const reponses = await getGrilleMultiPoints([43, 44], [5, 6]);
+  assert.deepEqual(reponses.map((r) => [r.requestedLatitude, r.requestedLongitude]), [
+    [43, 5],
+    [43, 6],
+    [44, 5],
+    [44, 6],
+  ]);
+});
+
+test("refuse un nombre de réponses marines incohérent", async (t) => {
+  const fetchOriginal = global.fetch;
+  t.after(() => { global.fetch = fetchOriginal; });
+  global.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => reponse(43, 5, 1),
+  });
+
+  await assert.rejects(() => getGrilleMultiPoints([43], [5, 6]), /1 points reçus pour 2 demandés/);
+});
+
 test("refuse une grille marine incomplète", () => {
   const reponses = [
     reponse(43, 5, 1),
@@ -101,6 +157,46 @@ test("refuse une grille marine incomplète", () => {
   ];
   delete reponses[0].hourly.swell_wave_height;
   assert.equal(construireGrilleMer(reponses, [43, 44], [5, 6], 1), null);
+});
+
+test("extrapole les nulls explicitement terrestres au plus proche voisin", () => {
+  const grille = construireGrilleMer([
+    reponseNulle(43, 5),
+    reponse(43, 6, 2),
+    reponse(44, 5, 3),
+    reponse(44, 6, 4),
+  ], [43, 44], [5, 6], 1, {
+    estSurTerre: (lat, lon) => lat === 43 && lon === 5,
+  });
+
+  assert.ok(grille);
+  assert.equal(grille.land_cells_extrapolated, 1);
+  assert.ok(Number.isFinite(grille.wind_wave_height[0][2]));
+  assert.notEqual(grille.wind_wave_height[0][2], 0);
+  assert.ok(grille.wind_wave_direction.every((ligne) => ligne.every(Number.isFinite)));
+});
+
+test("refuse un null marin au lieu de l’extrapoler", () => {
+  const grille = construireGrilleMer([
+    reponseNulle(43, 5),
+    reponse(43, 6, 2),
+    reponse(44, 5, 3),
+    reponse(44, 6, 4),
+  ], [43, 44], [5, 6], 1, { estSurTerre: () => false });
+
+  assert.equal(grille, null);
+});
+
+test("ne masque pas une réponse absente sur une cellule terre", () => {
+  const grille = construireGrilleMer([
+    reponse(43, 6, 2),
+    reponse(44, 5, 3),
+    reponse(44, 6, 4),
+  ], [43, 44], [5, 6], 1, {
+    estSurTerre: (lat, lon) => lat === 43 && lon === 5,
+  });
+
+  assert.equal(grille, null);
 });
 
 test("couvre toute la zone A* avec sa marge de deux degrés", () => {
