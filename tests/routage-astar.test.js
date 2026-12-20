@@ -72,6 +72,7 @@ test("A* trouve la route directe optimale et borne le dernier segment", () => {
   const sim = calculer({ arrivee, hours: 15, wdir: 0 });
   assert.ok(sim);
   assert.equal(sim.methode, "isochrone");
+  assert.equal(sim.margeApprocheMn, null);
   assert.ok(sim.eta);
   const etaOptimale = Math.ceil((distanceMn({ latitude: 43, longitude: 5 }, arrivee) - 5) / 5);
   assert.equal(sim.duree_h, etaOptimale);
@@ -106,7 +107,27 @@ test("A* contourne une bande de terre y compris sur le segment final", () => {
     masque: { estSurTerre },
   });
   assert.ok(sim);
+  assert.equal(sim.margeApprocheMn, 1);
   assertSegmentsHorsTerre(sim.track, estSurTerre);
+});
+
+test("A* accepte une destination en mer dans la marge côtière sans croiser la terre", () => {
+  const arrivee = { latitude: 43.2, longitude: 5 };
+  const estSurTerre = (lat, lon, marge = 0) => lat > 43.21 - marge / 60;
+  assert.equal(estSurTerre(arrivee.latitude, arrivee.longitude, 0), false);
+  assert.equal(estSurTerre(arrivee.latitude, arrivee.longitude, 1), true);
+
+  const sim = calculer({
+    arrivee,
+    hours: 15,
+    wdir: 90,
+    rayon: 1,
+    masque: { estSurTerre },
+  });
+
+  assert.ok(sim);
+  assert.equal(sim.margeApprocheMn, 0);
+  assertSegmentsHorsTerre(sim.track, (lat, lon) => estSurTerre(lat, lon, 0));
 });
 
 test("A* accepte le premier segment de sortie lorsque le départ est à terre", () => {
