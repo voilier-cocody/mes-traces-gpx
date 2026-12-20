@@ -95,6 +95,15 @@ Si aucune route sûre ne rejoint la destination dans l’horizon, le calcul éch
 lieu d’utiliser un repli glouton. L’ETA correspond à l’entrée dans le rayon d’arrivée ; le GPX
 conserve ce point puis ajoute la destination pour l’affichage.
 
+Chaque calcul publie deux résultats avec les mêmes prévisions : `routage-<modèle>` conserve le
+diagnostic optimal, même dangereux, et `routage-evitement-<modèle>` interdit les seuils rouges
+(vent 25 nd, rafales 30 nd, vagues et houle 2 m). En évitement, ces contraintes sont vérifiées
+dans l’A* au départ, à chaque point candidat à son horaire et à la destination à l’ETA. Si la
+route classique est déjà sans danger, elle est réutilisée ; sinon un second A* recherche une
+alternative. Aucun repli dangereux n’est produit : si aucune route sûre n’existe, le JSON et le
+GPX d’évitement sont explicitement inactifs sans bloquer la publication du classique. Les alertes
+distinguent les deux routes et signalent aussi l’absence d’alternative sûre.
+
 Pour les scénarios de développement dont le départ ou la destination est sur le masque de terre,
 les exceptions signalées dans les logs concernent le premier segment, la traversée de la marge
 côtière de départ et le segment final dans le rayon d’arrivée. Hors de ces zones, les contraintes

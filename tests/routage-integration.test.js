@@ -37,6 +37,7 @@ test("calcule une route complète avec des API simulées", (t) => {
 
   const mock = path.join(root, "mock.cjs");
   fs.writeFileSync(mock, `
+    const fs = require('fs');
     const start = Date.now() - 3600000;
     const times = Array.from({length: 72}, (_, i) => new Date(start + i * 3600000).toISOString().slice(0, 16));
     function response() {
@@ -52,6 +53,7 @@ test("calcule une route complète avec des API simulées", (t) => {
       } };
     }
     global.fetch = async (url) => {
+      fs.appendFileSync(process.env.FETCH_LOG, 'appel\\n');
       if (url.includes('marine-api.open-meteo.com')) throw new Error('Appel marine direct interdit');
       const count = new URL(url).searchParams.get('latitude').split(',').length;
       return { ok: true, status: 200, json: async () => Array.from({length: count}, response) };
@@ -67,9 +69,11 @@ test("calcule une route complète avec des API simulées", (t) => {
       MODELE_METEO: "gfs_seamless",
       GITHUB_RUN_ID: "smoke-run",
       POSITION_MAX_AGE_MIN: "360",
+      FETCH_LOG: path.join(root, "fetch.log"),
     },
   });
   assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.equal(fs.readFileSync(path.join(root, "fetch.log"), "utf8").trim().split("\\n").length, 1);
 
   const out = JSON.parse(fs.readFileSync(path.join(root, "routage-gfs_seamless.json"), "utf8"));
   assert.equal(out.position_perimee, false);
@@ -80,6 +84,15 @@ test("calcule une route complète avec des API simulées", (t) => {
   assert.equal(out.donnees_en_cache, false);
   assert.ok(out.horizon_prevision.debut);
   assert.ok(out.horizon_prevision.fin);
+  assert.equal(out.type_route, "classique");
+
+  const outEvitement = JSON.parse(fs.readFileSync(path.join(root, "routage-evitement-gfs_seamless.json"), "utf8"));
+  assert.equal(outEvitement.active, true);
+  assert.equal(outEvitement.type_route, "evitement");
+  assert.equal(outEvitement.reutilise_routage_classique, true);
+  assert.equal(outEvitement.eta, out.eta);
+  assert.deepEqual(outEvitement.dangersRoute, []);
+  assert.ok(fs.existsSync(path.join(root, "routage", "routage-evitement-gfs_seamless.gpx")));
 
   const gpx = fs.readFileSync(path.join(root, "routage", "routage-gfs_seamless.gpx"), "utf8");
   assert.match(gpx, /<rtx:run_id>smoke-run<\/rtx:run_id>/);
@@ -87,6 +100,62 @@ test("calcule une route complète avec des API simulées", (t) => {
   assert.match(gpx, /<rtx:horizon_debut>/);
   assert.match(gpx, /<rtx:rafales_nd>15<\/rtx:rafales_nd>/);
   assert.doesNotMatch(gpx, /<rtx:rafales_nd>14<\/rtx:rafales_nd>/);
+});
+
+test("publie un évitement inactif explicite sans faire échouer le classique", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "routage-evitement-impossible-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const scripts = path.join(root, ".github", "scripts");
+  fs.mkdirSync(scripts, { recursive: true });
+  fs.copyFileSync(path.join(__dirname, "../.github/scripts/routage.js"), path.join(scripts, "routage.js"));
+  fs.copyFileSync(path.join(__dirname, "../.github/scripts/fraicheur.js"), path.join(scripts, "fraicheur.js"));
+  fs.copyFileSync(path.join(__dirname, "../polaire.json"), path.join(root, "polaire.json"));
+  fs.writeFileSync(path.join(root, "position.json"), JSON.stringify({ latitude: 43.4, longitude: 5.03, date: new Date().toISOString() }));
+  fs.writeFileSync(path.join(root, "destination.json"), JSON.stringify({ nom: "Test", latitude: 43.4, longitude: 5.3, active: true, rayonArrivee_mn: 1 }));
+  const start = Date.now() - 2 * 3600000;
+  const times = Array.from({ length: 72 }, (_, i) => new Date(start + i * 3600000).toISOString().slice(0, 16));
+  const serie = (valeur) => Array.from({ length: times.length }, () => [valeur, valeur, valeur, valeur]);
+  fs.writeFileSync(path.join(root, "mer.json"), JSON.stringify({
+    updatedAt: new Date().toISOString(), runId: "smoke-run", times, nx: 2, ny: 2,
+    lo1: 0, la1: 50, dx: 10, dy: 10,
+    wind_wave_height: serie(1), wind_wave_direction: serie(0),
+    swell_wave_height: serie(1), swell_wave_direction: serie(0),
+  }));
+
+  const mock = path.join(root, "mock.cjs");
+  fs.writeFileSync(mock, `
+    const start = Date.now() - 3600000;
+    const times = Array.from({length: 72}, (_, i) => new Date(start + i * 3600000).toISOString().slice(0, 16));
+    global.fetch = async (url) => {
+      const count = new URL(url).searchParams.get('latitude').split(',').length;
+      const response = () => ({ hourly: {
+        time: times,
+        wind_speed_10m: times.map(() => 30),
+        wind_direction_10m: times.map(() => 0),
+        wind_gusts_10m: times.map(() => 35)
+      } });
+      return { ok: true, status: 200, json: async () => Array.from({length: count}, response) };
+    };
+  `);
+  const result = spawnSync(process.execPath, [path.join(scripts, "routage.js")], {
+    encoding: "utf8",
+    timeout: 120000,
+    env: { ...process.env, NODE_OPTIONS: `--require=${mock}`, MODELE_METEO: "gfs_seamless", GITHUB_RUN_ID: "smoke-run" },
+  });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+
+  const classique = JSON.parse(fs.readFileSync(path.join(root, "routage-gfs_seamless.json"), "utf8"));
+  const evitement = JSON.parse(fs.readFileSync(path.join(root, "routage-evitement-gfs_seamless.json"), "utf8"));
+  assert.equal(classique.active, true);
+  assert.ok(classique.dangersRoute.length > 0);
+  assert.equal(evitement.active, false);
+  assert.equal(evitement.erreur, "aucune_route_sure");
+  assert.equal(evitement.eta, null);
+  assert.match(evitement.message, /Aucune route d'évitement/);
+  const gpx = fs.readFileSync(path.join(root, "routage", "routage-evitement-gfs_seamless.gpx"), "utf8");
+  assert.match(gpx, /<rtx:erreur>Aucune route d'évitement/);
+  assert.doesNotMatch(gpx, /<trkpt /);
 });
 
 test("échoue avant tout appel API si la grille marine 2D est absente", (t) => {
