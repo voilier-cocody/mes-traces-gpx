@@ -5,7 +5,7 @@ const {
   estDansHorizon,
   previsionsAuPoint,
   previsionAuWaypoint,
-  simulerRoute,
+  routageIsochrone,
   fabriquerGpx,
   positionEstPerimee,
   POSITION_MAX_AGE_MIN,
@@ -49,29 +49,27 @@ test("ne fournit pas de prévision d’arrivée sans ETA valide", () => {
   assert.equal(previsionAuWaypoint(prev, 2, new Date(start)).time, times[0]);
 });
 
-test("arrête la simulation à la dernière heure disponible", () => {
+test("échoue explicitement si la destination est hors horizon", () => {
   const prev = makePrev();
   const depart = { latitude: 43, longitude: 5 };
   const arrivee = { latitude: 43, longitude: 6 };
-  const sim = simulerRoute(
+  const sim = routageIsochrone(
     depart,
     arrivee,
-    [arrivee],
     start,
     prev,
     2,
     50,
     100,
     () => 1,
-    () => 5,
+    () => 1,
     30,
     5,
     null,
+    1,
     1
   );
-  assert.equal(sim.eta, null);
-  assert.equal(sim.horizonAtteint, true);
-  assert.ok(sim.track.every((point) => point.t >= start && point.t <= end));
+  assert.equal(sim, null);
 });
 
 test("marque une position absente ou trop ancienne comme périmée", () => {

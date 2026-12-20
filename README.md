@@ -74,6 +74,22 @@ La position de départ est considérée comme périmée après 6 h par défaut 
 correspondantes, rendent cette limite explicite. Une position ou un routage indéterminé
 empêche les notifications de danger ou de fin basées sur des données non fiables.
 
+### Algorithme de routage
+
+Le routeur utilise une recherche **A\* spatio-temporelle** dont l’état contient la cellule
+spatiale, le pas de temps et l’amure. Le coût additionne les heures de navigation et une pénalité
+de 0,08 h par virement ; l’heuristique est la distance restante divisée par la vitesse maximale de
+la polaire. Les segments sont validés contre le masque de terre, y compris l’approche finale.
+Si aucune route sûre ne rejoint la destination dans l’horizon, le calcul échoue explicitement au
+lieu d’utiliser un repli glouton. L’ETA correspond à l’entrée dans le rayon d’arrivée ; le GPX
+conserve ce point puis ajoute la destination pour l’affichage.
+
+Pour les scénarios de développement dont le départ ou la destination est sur le masque de terre,
+les exceptions signalées dans les logs concernent le premier segment, la traversée de la marge
+côtière de départ et le segment final dans le rayon d’arrivée. Hors de ces zones, les contraintes
+restent appliquées. Les tests `tests/routage-astar.test.js` couvrent l’optimalité simple, le près,
+les obstacles et ces exceptions.
+
 ## Tests
 
 Avec Node.js 22 :
