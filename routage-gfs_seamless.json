@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-20T07:35:57.534Z",
+  "updatedAt": "2026-12-20T12:09:18.243Z",
   "active": true,
   "route_complete": true,
   "horizon_atteint": false,
@@ -19,56 +19,56 @@
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "position_age_min": 71362,
+  "position_age_min": 71635,
   "position_perimee": true,
   "position_max_age_min": 360,
   "distance_mn": 100.2,
   "cap_deg": 239,
-  "cap_recommande_deg": 219,
-  "twa_recommande_deg": 124,
-  "eta": "2026-12-21T07:35:57.534Z",
+  "cap_recommande_deg": 204,
+  "twa_recommande_deg": 76,
+  "eta": "2026-12-21T09:09:18.243Z",
   "eta_dans_prevision": true,
-  "duree_h": 24,
-  "vitesse_moyenne_nd": 4.18,
+  "duree_h": 21,
+  "vitesse_moyenne_nd": 4.77,
   "dangersRoute": [
     {
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 48.3,
-      "heureMax": "2026-12-20T22:35",
-      "latitude": 42.818,
-      "longitude": 3.685,
-      "distance_mn": 69
+      "max": 49.7,
+      "heureMax": "2026-12-21T03:09",
+      "latitude": 42.427,
+      "longitude": 3.749,
+      "distance_mn": 70
     },
     {
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 39.8,
-      "heureMax": "2026-12-20T22:35",
-      "latitude": 42.818,
-      "longitude": 3.685,
-      "distance_mn": 69
+      "max": 40.1,
+      "heureMax": "2026-12-21T04:09",
+      "latitude": 42.414,
+      "longitude": 3.647,
+      "distance_mn": 75
     },
     {
       "code": "vagues",
       "label": "Mer très forte",
       "unite": "m",
-      "max": 2.2,
-      "heureMax": "2026-12-20T21:35",
-      "latitude": 42.895,
-      "longitude": 3.772,
-      "distance_mn": 63
+      "max": 2.7,
+      "heureMax": "2026-12-21T01:09",
+      "latitude": 42.451,
+      "longitude": 3.95,
+      "distance_mn": 62
     }
   ],
   "previsionArrivee": {
-    "time": "2026-12-21T08:00",
-    "wind_speed_kn": 14.751599719575195,
-    "wind_direction": 316.1552870315354,
-    "wind_gusts_kn": 28.155119048664858,
-    "wave_height_m": 1.62,
+    "time": "2026-12-21T09:00",
+    "wind_speed_kn": 18.429326496725214,
+    "wind_direction": 315.9439157957511,
+    "wind_gusts_kn": 35.67518429763145,
+    "wave_height_m": 1.68,
     "swell_height_m": 0.1
   },
-  "alerte_sat": "RTG 0735Z HDG219 TWA124 4.2kt D100NM ETA 12-21 07:35Z AGE71362M WARN:RAFA48.3"
+  "alerte_sat": "RTG 1209Z HDG204 TWA76 4.8kt D100NM ETA 12-21 09:09Z AGE71635M WARN:RAFA49.7"
 }
