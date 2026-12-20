@@ -94,9 +94,14 @@ conserve ce point puis ajoute la destination pour l’affichage.
 Pour les scénarios de développement dont le départ ou la destination est sur le masque de terre,
 les exceptions signalées dans les logs concernent le premier segment, la traversée de la marge
 côtière de départ et le segment final dans le rayon d’arrivée. Hors de ces zones, les contraintes
-restent appliquées. Les tests `tests/routage-astar.test.js` couvrent l’optimalité simple, le près,
-les obstacles et ces exceptions. Les tests `tests/mer.test.js` couvrent la grille marine, son
-interpolation spatio-temporelle et la détection de danger hors de la ligne directe.
+restent appliquées.
+
+Pour une destination en mer située dans la marge côtière, l’approche dans le rayon d’arrivée
+utilise une marge de 0 mn afin de ne pas rendre l’arrivée impossible ; le contact avec la terre
+reste interdit. Ce cas est journalisé et exposé dans `marge_approche_mn`. Hors de cette zone, la
+marge configurée reste inchangée. Les tests `tests/routage-astar.test.js` couvrent l’optimalité
+simple, le près, les obstacles et ces exceptions. Les tests `tests/mer.test.js` couvrent la grille
+marine, son interpolation spatio-temporelle et la détection de danger hors de la ligne directe.
 
 ## Tests
 

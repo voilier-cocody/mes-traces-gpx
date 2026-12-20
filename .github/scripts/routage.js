@@ -626,6 +626,13 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
   const nLat = Math.ceil((latMax - latMin) / ISOCHRONE_RES_DEG) + 1;
   const nLon = Math.ceil((lonMax - lonMin) / ISOCHRONE_RES_DEG) + 1;
   const modeDepartTerre = masque && masque.estSurTerre(depart.latitude, depart.longitude, 0);
+  const modeDestinationTerre = masque && masque.estSurTerre(arrivee.latitude, arrivee.longitude, 0);
+  const modeDestinationCotiere = masque && !modeDestinationTerre &&
+    masque.estSurTerre(arrivee.latitude, arrivee.longitude, margeTerreMn);
+  const margeApproche = !masque ? null : (modeDestinationTerre || modeDestinationCotiere ? 0 : margeTerreMn);
+  if (modeDestinationCotiere) {
+    console.warn("Destination en mer dans la marge côtière : approche finale à 0 mn dans le rayon d’arrivée.");
+  }
 
   function celluleDe(lat, lon) {
     const i = Math.floor((lat - latMin) / ISOCHRONE_RES_DEG);
@@ -642,8 +649,8 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
   function arriveeAtteinte(noeud) {
     if (distanceMn(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude) > rayonArriveeMn) return false;
     if (noeud.step === 0 && modeDepartTerre) return true;
-    if (masque && masque.estSurTerre(arrivee.latitude, arrivee.longitude, 0)) return true;
-    return !masque || segmentLibre(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude, masque, margeTerreMn);
+    if (modeDestinationTerre) return true;
+    return !masque || segmentLibre(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude, masque, margeApproche);
   }
   function météo(noeud) {
     const sEst = Math.max(0, distanceTotale - distanceMn(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude));
@@ -680,6 +687,7 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
     const dureeH = (dernier.t - tDepartMs) / 3600000;
     return {
       methode: "isochrone",
+      margeApprocheMn: margeApproche,
       horizonAtteint: false,
       eta: new Date(dernier.t),
       duree_h: dureeH,
@@ -984,6 +992,7 @@ fin: new Date(horizon.finMs).toISOString()
 },
 mode: mode,
 methode_routage: sim.methode,
+marge_approche_mn: sim.margeApprocheMn,
 destination: {
 nom: typeof destination.nom === "string" ? destination.nom : null,
 latitude: arrivee.latitude,
