@@ -1,130 +1,14 @@
 {
-  "updatedAt": "2026-12-20T17:20:56.698Z",
-  "fenetreHeures": 20,
-  "active": true,
+  "updatedAt": "2026-12-20T17:46:56.942Z",
+  "fenetreHeures": 24,
+  "active": false,
   "indetermine": true,
-  "position_age_min": 71947,
+  "position_age_min": 71973,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [],
-  "dangersRoute": [
-    {
-      "modele": "ecmwf_ifs025",
-      "code": "rafales",
-      "label": "Rafales violentes",
-      "unite": "nd",
-      "max": 51.3,
-      "heureMax": "2026-12-21T03:20",
-      "latitude": 42.736,
-      "longitude": 4.108,
-      "distance_mn": 57
-    },
-    {
-      "modele": "ecmwf_ifs025",
-      "code": "vent_fort",
-      "label": "Vent fort",
-      "unite": "nd",
-      "max": 36.3,
-      "heureMax": "2026-12-21T03:20",
-      "latitude": 42.736,
-      "longitude": 4.108,
-      "distance_mn": 57
-    },
-    {
-      "modele": "ecmwf_ifs025",
-      "code": "vagues",
-      "label": "Mer très forte",
-      "unite": "m",
-      "max": 3.2,
-      "heureMax": "2026-12-21T04:20",
-      "latitude": 42.629,
-      "longitude": 4.024,
-      "distance_mn": 65
-    },
-    {
-      "modele": "gfs_seamless",
-      "code": "vent_fort",
-      "label": "Vent fort",
-      "unite": "nd",
-      "max": 40.7,
-      "heureMax": "2026-12-21T07:20",
-      "latitude": 42.75,
-      "longitude": 3.682,
-      "distance_mn": 78
-    },
-    {
-      "modele": "gfs_seamless",
-      "code": "rafales",
-      "label": "Rafales violentes",
-      "unite": "nd",
-      "max": 46.6,
-      "heureMax": "2026-12-21T07:20",
-      "latitude": 42.75,
-      "longitude": 3.682,
-      "distance_mn": 78
-    },
-    {
-      "modele": "gfs_seamless",
-      "code": "vagues",
-      "label": "Mer très forte",
-      "unite": "m",
-      "max": 2.7,
-      "heureMax": "2026-12-21T03:20",
-      "latitude": 42.949,
-      "longitude": 4.083,
-      "distance_mn": 57
-    },
-    {
-      "modele": "icon_seamless",
-      "code": "rafales",
-      "label": "Rafales violentes",
-      "unite": "nd",
-      "max": 59.3,
-      "heureMax": "2026-12-21T04:20",
-      "latitude": 42.631,
-      "longitude": 4.018,
-      "distance_mn": 65
-    },
-    {
-      "modele": "icon_seamless",
-      "code": "vent_fort",
-      "label": "Vent fort",
-      "unite": "nd",
-      "max": 38.9,
-      "heureMax": "2026-12-21T04:20",
-      "latitude": 42.631,
-      "longitude": 4.018,
-      "distance_mn": 65
-    },
-    {
-      "modele": "icon_seamless",
-      "code": "vagues",
-      "label": "Mer très forte",
-      "unite": "m",
-      "max": 3.2,
-      "heureMax": "2026-12-21T04:20",
-      "latitude": 42.631,
-      "longitude": 4.018,
-      "distance_mn": 65
-    }
-  ],
-  "routages": [
-    {
-      "modele": "ecmwf_ifs025",
-      "eta": "2026-12-21T13:20:56.373Z",
-      "duree_h": 20
-    },
-    {
-      "modele": "gfs_seamless",
-      "eta": "2026-12-21T13:20:55.759Z",
-      "duree_h": 20
-    },
-    {
-      "modele": "icon_seamless",
-      "eta": "2026-12-21T13:20:56.073Z",
-      "duree_h": 20
-    }
-  ],
+  "dangersRoute": [],
+  "routages": [],
   "position": {
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
