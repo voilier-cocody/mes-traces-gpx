@@ -1,0 +1,137 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { routageIsochrone } = require("../.github/scripts/routage.js");
+
+const START = Date.parse("2026-01-01T00:00:00Z");
+const RAYON_TERRE_MN = 3440.065;
+
+function toRad(d) { return d * Math.PI / 180; }
+
+function distanceMn(a, b) {
+  const lat1 = toRad(a.latitude ?? a.lat), lon1 = toRad(a.longitude ?? a.lon);
+  const lat2 = toRad(b.latitude ?? b.lat), lon2 = toRad(b.longitude ?? b.lon);
+  const h = Math.sin((lat2 - lat1) / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin((lon2 - lon1) / 2) ** 2;
+  return 2 * RAYON_TERRE_MN * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+function makePrev(hours, wdir) {
+  const times = Array.from({ length: hours + 1 }, (_, i) => new Date(START + i * 3600000).toISOString().slice(0, 16));
+  const vent = Array(hours + 1).fill(10);
+  const direction = Array(hours + 1).fill(wdir);
+  const rafales = Array(hours + 1).fill(15);
+  const vagues = Array(hours + 1).fill(1);
+  return {
+    times,
+    forecast: {
+      wind_speed_10m: [vent, vent],
+      wind_direction_10m: [direction, direction],
+      wind_gusts_10m: [rafales, rafales],
+    },
+    marine: {
+      wind_wave_height: [vagues, vagues],
+      wind_wave_direction: [direction, direction],
+      swell_wave_height: [vagues, vagues],
+      swell_wave_direction: [direction, direction],
+    },
+  };
+}
+
+function calculer({ depart = { latitude: 43, longitude: 5 }, arrivee, hours = 12, wdir = 0, twaMin = 30, rayon = 5, masque = null }) {
+  const distanceTotale = distanceMn(depart, arrivee);
+  return routageIsochrone(
+    depart,
+    arrivee,
+    START,
+    makePrev(hours, wdir),
+    2,
+    distanceTotale,
+    distanceTotale,
+    () => 5,
+    () => 5,
+    twaMin,
+    rayon,
+    masque,
+    1,
+    5
+  );
+}
+
+function assertSegmentsHorsTerre(track, estSurTerre) {
+  for (let i = 1; i < track.length; i++) {
+    const a = track[i - 1], b = track[i];
+    const distance = distanceMn(a, b);
+    const pas = Math.max(1, Math.ceil(distance / 0.25));
+    for (let k = 0; k <= pas; k++) {
+      const f = k / pas;
+      const point = { latitude: a.lat + (b.lat - a.lat) * f, longitude: a.lon + (b.lon - a.lon) * f };
+      assert.equal(estSurTerre(point.latitude, point.longitude, 0), false, `Segment ${i} touchant la terre à ${point.latitude},${point.longitude}`);
+    }
+  }
+}
+
+test("A* trouve la route directe optimale et borne le dernier segment", () => {
+  const arrivee = { latitude: 43, longitude: 6 };
+  const sim = calculer({ arrivee, hours: 15, wdir: 0 });
+  assert.ok(sim);
+  assert.equal(sim.methode, "isochrone");
+  assert.ok(sim.eta);
+  const etaOptimale = Math.ceil((distanceMn({ latitude: 43, longitude: 5 }, arrivee) - 5) / 5);
+  assert.equal(sim.duree_h, etaOptimale);
+  assert.equal(sim.track[sim.track.length - 1].lat, arrivee.latitude);
+  assert.equal(sim.track[sim.track.length - 1].lon, arrivee.longitude);
+  assert.ok(distanceMn(sim.track[sim.track.length - 2], sim.track[sim.track.length - 1]) <= 5.001);
+  assert.ok(sim.track.every((point, i) => i === 0 || point.t >= sim.track[i - 1].t));
+});
+
+test("A* respecte l’angle mort pendant un près", () => {
+  const sim = calculer({
+    arrivee: { latitude: 43.2, longitude: 5 },
+    hours: 10,
+    wdir: 0,
+    twaMin: 52,
+    rayon: 1,
+  });
+  assert.ok(sim);
+  const mobiles = sim.track.filter((point) => point.vitesse > 0 && !point.auMoteur);
+  assert.ok(mobiles.length > 0);
+  assert.ok(mobiles.every((point) => point.twa >= 51.9));
+  assert.ok(new Set(mobiles.map((point) => Math.round(point.cap))).size >= 2);
+});
+
+test("A* contourne une bande de terre y compris sur le segment final", () => {
+  const estSurTerre = (lat, lon) => lat > 43.05 && lat < 43.15 && lon > 4.9 && lon < 5.1;
+  const sim = calculer({
+    arrivee: { latitude: 43.2, longitude: 5 },
+    hours: 15,
+    wdir: 90,
+    rayon: 1,
+    masque: { estSurTerre },
+  });
+  assert.ok(sim);
+  assertSegmentsHorsTerre(sim.track, estSurTerre);
+});
+
+test("A* accepte le premier segment de sortie lorsque le départ est à terre", () => {
+  const estSurTerre = (lat) => lat < 43.01;
+  const sim = calculer({
+    arrivee: { latitude: 43.2, longitude: 5 },
+    hours: 10,
+    wdir: 90,
+    rayon: 1,
+    masque: { estSurTerre },
+  });
+  assert.ok(sim);
+  assertSegmentsHorsTerre(sim.track.slice(1), estSurTerre);
+});
+
+test("A* renvoie null plutôt qu’une route gloutonne lorsqu’aucun passage sûr n’existe", () => {
+  const sim = calculer({
+    arrivee: { latitude: 43.2, longitude: 5 },
+    hours: 2,
+    wdir: 90,
+    rayon: 1,
+    masque: { estSurTerre: () => true },
+  });
+  assert.equal(sim, null);
+});

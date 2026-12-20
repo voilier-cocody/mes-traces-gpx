@@ -29,12 +29,14 @@ const ECHANTILLON_TRAJECTOIRE_H = 1;
 const HORIZON_SIMULATION_H = 20 * 24;
 const POSITION_MAX_AGE_MIN = Math.max(1, Number(process.env.POSITION_MAX_AGE_MIN) || 360);
 const MARGE_TERRE_DEFAUT_MN = 1;
-const OPTIMISATION_TRACE = false;
 
 // Paramètres du routeur isochrone (compromis précision / temps runner GitHub)
 const ISOCHRONE_ACTIF = true;
 const ISOCHRONE_MAX_H = FORECAST_DAYS * 24;
-const ISOCHRONE_SECTEURS = 180; // résolution angulaire de 2° autour du départ
+const ISOCHRONE_RES_DEG = 0.1;
+const ISOCHRONE_CAP_PAS_DEG = 15;
+const ISOCHRONE_DT_H = 1;
+const ISOCHRONE_MAX_ITERATIONS = 500000;
 const PENALITE_VIREMENT_H = 0.08; // ~5 min équivalentes par changement d'amure
 
 // --- LECTURE DES FICHIERS DE CONFIGURATION ---
@@ -535,506 +537,187 @@ swellDir: prev.marine.swell_wave_direction ? anglePoint(prev.marine.swell_wave_d
 };
 }
 // --- ROUTEUR ISOCHRONE DÉPENDANT DU TEMPS ---
-function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, distanceTotale, vitesseFn, vitesseVoileFn, twaMin, rayonArriveeMn, masque, margeTerreMn) {
-if (!ISOCHRONE_ACTIF) return null;
-const horizon = horizonPrevision(prev);
-const debut = {
-lat: depart.latitude,
-lon: depart.longitude,
-t: tDepartMs,
-s: 0,
-cap: capDeg(depart.latitude, depart.longitude, arrivee.latitude, arrivee.longitude),
-twa: 0,
-tws: 0,
-gusts: 0,
-wdir: 0,
-wave: 0,
-waveDir: null,
-swell: 0,
-swellDir: null,
-vitesse: 0,
-amure: 0,
-penaliteH: 0,
-contournement: false,
-parent: null
-};
-let front = [debut];
-let meilleurArrivee = null;
-const maxPas = Math.max(0, Math.min(ISOCHRONE_MAX_H, HORIZON_SIMULATION_H, Math.floor((horizon.finMs - tDepartMs) / 3600000)));
-for (let step = 0; step < maxPas && front.length > 0; step++) {
-const t = tDepartMs + step * 3600000;
-const secteurs = new Array(ISOCHRONE_SECTEURS).fill(null);
-for (const noeud of front) {
-const restant = distanceMn(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude);
-const sEst = Math.max(0, distanceTotale - restant);
-const m = previsionsAuPoint(prev, nbPoints, pasMn, sEst, t, noeud.lat, noeud.lon);
-const capBut = capDeg(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude);
-// Éventail de caps autour du but + bords de près optimaux
-const candidats = [
-capBut,
-m.wdir + twaMin,
-m.wdir - twaMin
-];
-for (let delta = -120; delta <= 120; delta += 15) {
-if (delta !== 0) candidats.push(capBut + delta);
+function creerTasAstar() {
+  const tas = [];
+  function superieur(a, b) {
+    return a.f < b.f || (a.f === b.f && a.cost < b.cost);
+  }
+  function push(element) {
+    tas.push(element);
+    let i = tas.length - 1;
+    while (i > 0) {
+      const parent = Math.floor((i - 1) / 2);
+      if (!superieur(tas[i], tas[parent])) break;
+      [tas[i], tas[parent]] = [tas[parent], tas[i]];
+      i = parent;
+    }
+  }
+  function pop() {
+    const premier = tas[0];
+    const dernier = tas.pop();
+    if (tas.length > 0) {
+      tas[0] = dernier;
+      let i = 0;
+      while (true) {
+        const gauche = i * 2 + 1, droite = gauche + 1;
+        let plusPetit = i;
+        if (gauche < tas.length && superieur(tas[gauche], tas[plusPetit])) plusPetit = gauche;
+        if (droite < tas.length && superieur(tas[droite], tas[plusPetit])) plusPetit = droite;
+        if (plusPetit === i) break;
+        [tas[i], tas[plusPetit]] = [tas[plusPetit], tas[i]];
+        i = plusPetit;
+      }
+    }
+    return premier;
+  }
+  return { push: push, pop: pop, taille: function() { return tas.length; } };
 }
-for (const capBrut of candidats) {
-const evalA = evaluerAllure(m, capBrut, twaMin, vitesseVoileFn, vitesseFn);
-const distPas = evalA.vitesse * PAS_SIMULATION_H;
-const pNext = avancer(noeud.lat, noeud.lon, evalA.cap, distPas);
-const presDuDepart = step === 0 && masque && masque.estSurTerre(noeud.lat, noeud.lon, 0);
-if (!presDuDepart && !segmentLibre(noeud.lat, noeud.lon, pNext.latitude, pNext.longitude, masque, margeTerreMn)) {
-continue;
+
+function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, distanceTotale, vitesseFn, vitesseVoileFn, twaMin, rayonArriveeMn, masque, margeTerreMn, vitesseMaxNd) {
+  if (!ISOCHRONE_ACTIF) return null;
+  const horizon = horizonPrevision(prev);
+  const dtMs = ISOCHRONE_DT_H * 3600000;
+  const maxPas = Math.max(0, Math.min(ISOCHRONE_MAX_H, HORIZON_SIMULATION_H, Math.floor((horizon.finMs - tDepartMs) / dtMs)));
+  const vitesseMax = Math.max(0.5, vitesseMaxNd || VITESSE_MOTEUR_ND);
+  const marge = 2;
+  const latMin = Math.min(depart.latitude, arrivee.latitude) - marge;
+  const latMax = Math.max(depart.latitude, arrivee.latitude) + marge;
+  const lonMin = Math.min(depart.longitude, arrivee.longitude) - marge;
+  const lonMax = Math.max(depart.longitude, arrivee.longitude) + marge;
+  const nLat = Math.ceil((latMax - latMin) / ISOCHRONE_RES_DEG) + 1;
+  const nLon = Math.ceil((lonMax - lonMin) / ISOCHRONE_RES_DEG) + 1;
+  const modeDepartTerre = masque && masque.estSurTerre(depart.latitude, depart.longitude, 0);
+
+  function celluleDe(lat, lon) {
+    const i = Math.floor((lat - latMin) / ISOCHRONE_RES_DEG);
+    const j = Math.floor((lon - lonMin) / ISOCHRONE_RES_DEG);
+    if (i < 0 || i >= nLat || j < 0 || j >= nLon) return -1;
+    return i * nLon + j;
+  }
+  function cle(step, cellule, amure) {
+    return step + ":" + cellule + ":" + amure;
+  }
+  function heuristique(noeud) {
+    return distanceMn(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude) / vitesseMax;
+  }
+  function arriveeAtteinte(noeud) {
+    if (distanceMn(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude) > rayonArriveeMn) return false;
+    if (noeud.step === 0 && modeDepartTerre) return true;
+    if (masque && masque.estSurTerre(arrivee.latitude, arrivee.longitude, 0)) return true;
+    return !masque || segmentLibre(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude, masque, margeTerreMn);
+  }
+  function météo(noeud) {
+    const sEst = Math.max(0, distanceTotale - distanceMn(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude));
+    return previsionsAuPoint(prev, nbPoints, pasMn, sEst, noeud.t, noeud.lat, noeud.lon);
+  }
+  function reconstruire(dernier) {
+    const chaine = [];
+    for (let cur = dernier; cur; cur = cur.parent) chaine.push(cur);
+    chaine.reverse();
+    const track = [];
+    for (let k = 0; k < chaine.length - 1; k++) {
+      const a = chaine[k], b = chaine[k + 1];
+      track.push({
+        t: a.t, s: a.s, lat: a.lat, lon: a.lon,
+        cap: b.cap, twa: b.twa, tws: b.tws, gusts: b.gusts, wdir: b.wdir,
+        wave: b.wave, waveDir: b.waveDir, swell: b.swell, swellDir: b.swellDir,
+        vitesse: b.vitesse, auMoteur: b.auMoteur, contournement: false
+      });
+    }
+    const capFin = capDeg(dernier.lat, dernier.lon, arrivee.latitude, arrivee.longitude);
+    const twaFin = Math.abs(ecartCap(dernier.wdir, capFin));
+    track.push({
+      t: dernier.t, s: dernier.s, lat: dernier.lat, lon: dernier.lon,
+      cap: capFin, twa: twaFin, tws: dernier.tws, gusts: dernier.gusts, wdir: dernier.wdir,
+      wave: dernier.wave, waveDir: dernier.waveDir, swell: dernier.swell, swellDir: dernier.swellDir,
+      vitesse: 0, auMoteur: false, contournement: false
+    });
+    track.push({
+      t: dernier.t, s: distanceTotale, lat: arrivee.latitude, lon: arrivee.longitude,
+      cap: capFin, twa: twaFin, tws: dernier.tws, gusts: dernier.gusts, wdir: dernier.wdir,
+      wave: dernier.wave, waveDir: dernier.waveDir, swell: dernier.swell, swellDir: dernier.swellDir,
+      vitesse: 0, auMoteur: false, contournement: false
+    });
+    const dureeH = (dernier.t - tDepartMs) / 3600000;
+    return {
+      methode: "isochrone",
+      horizonAtteint: false,
+      eta: new Date(dernier.t),
+      duree_h: dureeH,
+      vitesse_moyenne_nd: dureeH > 0 ? dernier.s / dureeH : null,
+      track: track,
+      bouclesSupprimees: 0,
+      raccourcis: 0
+    };
+  }
+
+  const m0 = previsionsAuPoint(prev, nbPoints, pasMn, 0, tDepartMs, depart.latitude, depart.longitude);
+  const departNoeud = {
+    lat: depart.latitude, lon: depart.longitude, t: tDepartMs, step: 0, s: 0,
+    cap: capDeg(depart.latitude, depart.longitude, arrivee.latitude, arrivee.longitude),
+    twa: 0, tws: m0.tws, gusts: m0.gusts, wdir: m0.wdir,
+    wave: m0.wave, waveDir: m0.waveDir, swell: m0.swell, swellDir: m0.swellDir,
+    vitesse: 0, auMoteur: false, amure: 0, parent: null, cost: 0
+  };
+  if (arriveeAtteinte(departNoeud)) return reconstruire(departNoeud);
+
+  const tas = creerTasAstar();
+  const meilleurs = new Map();
+  const cleDepart = cle(0, celluleDe(depart.latitude, depart.longitude), 0);
+  meilleurs.set(cleDepart, { cost: 0, noeud: departNoeud });
+  tas.push({ f: heuristique(departNoeud), cost: 0, cle: cleDepart, noeud: departNoeud });
+  let iterations = 0;
+
+  while (tas.taille() > 0 && iterations++ < ISOCHRONE_MAX_ITERATIONS) {
+    const element = tas.pop();
+    const connu = meilleurs.get(element.cle);
+    if (!connu || connu.noeud !== element.noeud || connu.cost !== element.cost) continue;
+    const noeud = element.noeud;
+    if (arriveeAtteinte(noeud)) return reconstruire(noeud);
+    if (noeud.step >= maxPas) continue;
+    const m = météo(noeud);
+    const capBut = capDeg(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude);
+    const candidats = [capBut, m.wdir + twaMin, m.wdir - twaMin, noeud.cap];
+    for (let cap = 0; cap < 360; cap += ISOCHRONE_CAP_PAS_DEG) candidats.push(cap);
+    const capsVus = new Set();
+
+    for (const capBrut of candidats) {
+      const evaluation = evaluerAllure(m, capBrut, twaMin, vitesseVoileFn, vitesseFn);
+      const cap = norm360(evaluation.cap);
+      const cleCap = Math.round(cap * 10) / 10;
+      if (capsVus.has(cleCap)) continue;
+      capsVus.add(cleCap);
+      const distPas = evaluation.vitesse * ISOCHRONE_DT_H;
+      if (!(distPas > 0)) continue;
+      const pNext = avancer(noeud.lat, noeud.lon, cap, distPas);
+      const cellule = celluleDe(pNext.latitude, pNext.longitude);
+      if (cellule < 0) continue;
+      const premierSegmentLibre = noeud.step === 0 && modeDepartTerre;
+      const dansMargeCotiere = modeDepartTerre && masque.estSurTerre(noeud.lat, noeud.lon, margeTerreMn);
+      const margeSegment = dansMargeCotiere ? 0 : margeTerreMn;
+      if (masque && !premierSegmentLibre && !segmentLibre(noeud.lat, noeud.lon, pNext.latitude, pNext.longitude, masque, margeSegment)) continue;
+      const changement = noeud.amure !== 0 && evaluation.amure !== 0 && noeud.amure !== evaluation.amure;
+      const cost = noeud.cost + ISOCHRONE_DT_H + (changement ? PENALITE_VIREMENT_H : 0);
+      const step = noeud.step + 1;
+      const cleSuivant = cle(step, cellule, evaluation.amure);
+      const ancien = meilleurs.get(cleSuivant);
+      if (ancien && ancien.cost < cost) continue;
+      if (ancien && ancien.cost === cost &&
+        heuristique(ancien.noeud) <= distanceMn(pNext.latitude, pNext.longitude, arrivee.latitude, arrivee.longitude) / vitesseMax) continue;
+      const suivant = {
+        lat: pNext.latitude, lon: pNext.longitude, t: noeud.t + dtMs, step: step, s: noeud.s + distPas,
+        cap: cap, twa: evaluation.twa, tws: m.tws, gusts: m.gusts, wdir: m.wdir,
+        wave: m.wave, waveDir: m.waveDir, swell: m.swell, swellDir: m.swellDir,
+        vitesse: evaluation.vitesse, auMoteur: evaluation.auMoteur, amure: evaluation.amure,
+        parent: noeud, cost: cost
+      };
+      meilleurs.set(cleSuivant, { cost: cost, noeud: suivant });
+      tas.push({ f: cost + heuristique(suivant), cost: cost, cle: cleSuivant, noeud: suivant });
+    }
+  }
+  return null;
 }
-const changementAmure = noeud.amure !== 0 && evalA.amure !== 0 && noeud.amure !== evalA.amure;
-const penaliteH = noeud.penaliteH + (changementAmure ? PENALITE_VIREMENT_H : 0);
-const suivant = {
-lat: pNext.latitude,
-lon: pNext.longitude,
-t: t + PAS_SIMULATION_H * 3600000,
-s: noeud.s + distPas,
-cap: evalA.cap,
-twa: evalA.twa,
-tws: m.tws,
-gusts: m.gusts,
-wdir: m.wdir,
-wave: m.wave,
-waveDir: m.waveDir,
-swell: m.swell,
-swellDir: m.swellDir,
-vitesse: evalA.vitesse,
-auMoteur: evalA.auMoteur,
-amure: evalA.amure,
-penaliteH: penaliteH,
-contournement: Math.abs(ecartCap(evalA.cap, capBut)) > 45,
-parent: noeud
-};
-if (suivant.t > horizon.finMs) continue;
-const distArr = distanceMn(pNext.latitude, pNext.lon, arrivee.latitude, arrivee.longitude);
-if (distArr <= rayonArriveeMn) {
-const score = (suivant.t - tDepartMs) / 3600000 + penaliteH + distArr / Math.max(1, evalA.vitesse);
-if (!meilleurArrivee || score < meilleurArrivee.score) {
-meilleurArrivee = { noeud: suivant, score: score };
-}
-continue;
-}
-const azimut = capDeg(depart.latitude, depart.longitude, pNext.latitude, pNext.longitude);
-const idx = Math.floor((azimut / 360) * ISOCHRONE_SECTEURS) % ISOCHRONE_SECTEURS;
-const distDepuisDepart = distanceMn(depart.latitude, depart.longitude, pNext.latitude, pNext.longitude);
-// Critère d'élagage : progression vers la cible + distance parcourue - pénalité de virement
-const gain = (distanceTotale - distArr) + 0.15 * distDepuisDepart - penaliteH * 5;
-if (!secteurs[idx] || gain > secteurs[idx].gain) {
-secteurs[idx] = { noeud: suivant, gain: gain };
-}
-}
-}
-if (meilleurArrivee) break;
-front = secteurs.filter(Boolean).map(function(x) { return x.noeud; });
-}
-if (!meilleurArrivee) return null;
-const chaine = [];
-for (let cur = meilleurArrivee.noeud; cur; cur = cur.parent) {
-chaine.push(cur);
-}
-chaine.reverse();
-const track = [];
-for (let k = 0; k < chaine.length - 1; k++) {
-const a = chaine[k];
-const b = chaine[k + 1];
-track.push({
-t: a.t,
-s: b.s - b.vitesse * PAS_SIMULATION_H,
-lat: a.lat,
-lon: a.lon,
-cap: b.cap,
-twa: b.twa,
-tws: b.tws,
-gusts: b.gusts,
-wdir: b.wdir,
-wave: b.wave,
-waveDir: b.waveDir,
-swell: b.swell,
-swellDir: b.swellDir,
-vitesse: b.vitesse,
-auMoteur: b.auMoteur,
-contournement: b.contournement
-});
-}
-const dernier = meilleurArrivee.noeud;
-const mf = previsionsAuPoint(prev, nbPoints, pasMn, distanceTotale, dernier.t, arrivee.latitude, arrivee.longitude);
-const capFin = capDeg(dernier.lat, dernier.lon, arrivee.latitude, arrivee.longitude);
-track.push({
-t: dernier.t,
-s: dernier.s,
-lat: arrivee.latitude,
-lon: arrivee.longitude,
-cap: capFin,
-twa: Math.abs(ecartCap(mf.wdir, capFin)),
-tws: mf.tws,
-gusts: mf.gusts,
-wdir: mf.wdir,
-wave: mf.wave,
-waveDir: mf.waveDir,
-swell: mf.swell,
-swellDir: mf.swellDir,
-vitesse: 0,
-auMoteur: false,
-contournement: false
-});
-const eta = new Date(dernier.t);
-const dureeH = (eta.getTime() - tDepartMs) / 3600000;
-return {
-methode: "isochrone",
-horizonAtteint: false,
-eta: eta,
-duree_h: dureeH,
-vitesse_moyenne_nd: dureeH > 0 ? dernier.s / dureeH : null,
-track: track,
-bouclesSupprimees: 0,
-raccourcis: 0
-};
-}
-// --- REPLI : CHAMP DE VENT + DIJKSTRA ALIGNÉ + SIMULATION ---
-async function construireChampVent(depart, arrivee, tDepartMs, grille) {
-if (grille) {
-return {
-ventEn: function(lat, lon) { return grille.ventAuTemps(lat, lon, tDepartMs); }
-};
-}
-const marge = 2;
-const latMin = Math.min(depart.latitude, arrivee.latitude) - marge;
-const latMax = Math.max(depart.latitude, arrivee.latitude) + marge;
-const lonMin = Math.min(depart.longitude, arrivee.longitude) - marge;
-const lonMax = Math.max(depart.longitude, arrivee.longitude) + marge;
-const res = 0.3;
-const nLat = Math.ceil((latMax - latMin) / res) + 1;
-const nLon = Math.ceil((lonMax - lonMin) / res) + 1;
-const pts = [];
-for (let i = 0; i < nLat; i++) {
-for (let j = 0; j < nLon; j++) {
-pts.push([+(latMin + i * res).toFixed(4), +(lonMin + j * res).toFixed(4)]);
-}
-}
-const tws = new Float64Array(pts.length).fill(8);
-const wdir = new Float64Array(pts.length).fill(0);
-for (let b = 0; b < pts.length; b += 400) {
-const chunk = pts.slice(b, b + 400);
-const url = "https://api.open-meteo.com/v1/forecast?latitude=" +
-chunk.map(function(p) { return p[0]; }).join(",") +
-"&longitude=" + chunk.map(function(p) { return p[1]; }).join(",") +
-`&timezone=UTC&forecast_days=${FORECAST_DAYS}&models=${MODELE_METEO}&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn`;
-const j = await getJson(url);
-if (j && j.error) throw new Error("API vent : " + (j.reason || "erreur"));
-const parPoint = Array.isArray(j) ? j : [j];
-for (let k = 0; k < chunk.length; k++) {
-const h = parPoint[k] && parPoint[k].hourly;
-if (h && Array.isArray(h.wind_speed_10m) && h.wind_speed_10m.length > 0) {
-tws[b + k] = h.wind_speed_10m[0];
-wdir[b + k] = h.wind_direction_10m[0];
-}
-}
-}
-return {
-ventEn: function(lat, lon) {
-const i = Math.min(nLat - 1, Math.max(0, Math.round((lat - latMin) / res)));
-const j = Math.min(nLon - 1, Math.max(0, Math.round((lon - lonMin) / res)));
-return { tws: tws[i * nLon + j], wdir: wdir[i * nLon + j] };
-}
-};
-}
-function cheminGrille(depart, arrivee, masque, margeMn, champ, twaMin, vitesseVoileFn, vitesseFn) {
-const marge = 2;
-const latMin = Math.min(depart.latitude, arrivee.latitude) - marge;
-const latMax = Math.max(depart.latitude, arrivee.latitude) + marge;
-const lonMin = Math.min(depart.longitude, arrivee.longitude) - marge;
-const lonMax = Math.max(depart.longitude, arrivee.longitude) + marge;
-const res = 0.15;
-const nLat = Math.ceil((latMax - latMin) / res) + 1;
-const nLon = Math.ceil((lonMax - lonMin) / res) + 1;
-const N = nLat * nLon;
-const bloque = new Uint8Array(N);
-for (let i = 0; i < nLat; i++) {
-for (let j = 0; j < nLon; j++) {
-if (masque.estSurTerre(latMin + i * res, lonMin + j * res, margeMn)) bloque[i * nLon + j] = 1;
-}
-}
-const celluleDe = function(lat, lon) {
-const i = Math.min(nLat - 1, Math.max(0, Math.round((lat - latMin) / res)));
-const j = Math.min(nLon - 1, Math.max(0, Math.round((lon - lonMin) / res)));
-return i * nLon + j;
-};
-const plusProcheLibre = function(c0) {
-if (!bloque[c0]) return c0;
-let best = -1, bestD = Infinity;
-for (let c = 0; c < N; c++) {
-if (bloque[c]) continue;
-const i = Math.floor(c / nLon), j = c % nLon;
-const d = (i - Math.floor(c0 / nLon)) ** 2 + (j - (c0 % nLon)) ** 2;
-if (d < bestD) { bestD = d; best = c; }
-}
-return best;
-};
-const departC = plusProcheLibre(celluleDe(depart.latitude, depart.longitude));
-const arriveeC = plusProcheLibre(celluleDe(arrivee.latitude, arrivee.longitude));
-if (departC < 0 || arriveeC < 0) return null;
-const dist = new Float64Array(N).fill(Infinity);
-const prevC = new Int32Array(N).fill(-1);
-const visite = new Uint8Array(N);
-dist[departC] = 0;
-const DIRS = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
-for (let iter = 0; iter < N; iter++) {
-let u = -1, ud = Infinity;
-for (let c = 0; c < N; c++) {
-if (!visite[c] && dist[c] < ud) { ud = dist[c]; u = c; }
-}
-if (u < 0 || u === arriveeC) break;
-visite[u] = 1;
-const iu = Math.floor(u / nLon), ju = u % nLon;
-const latU = latMin + iu * res, lonU = lonMin + ju * res;
-const ventU = champ.ventEn(latU, lonU);
-const mU = { tws: ventU.tws, wdir: ventU.wdir, wave: 0, swell: 0 };
-for (const [di, dj] of DIRS) {
-const iv = iu + di, jv = ju + dj;
-if (iv < 0 || iv >= nLat || jv < 0 || jv >= nLon) continue;
-const v = iv * nLon + jv;
-if (bloque[v]) continue;
-const latV = latMin + iv * res, lonV = lonMin + jv * res;
-const d = distanceMn(latU, lonU, latV, lonV);
-const capM = capDeg(latU, lonU, latV, lonV);
-const evalA = evaluerAllure(mU, capM, twaMin, vitesseVoileFn, vitesseFn);
-const cout = d / Math.max(0.5, evalA.vmgCap);
-if (dist[u] + cout < dist[v]) {
-dist[v] = dist[u] + cout;
-prevC[v] = u;
-}
-}
-}
-if (dist[arriveeC] === Infinity) return null;
-const chemin = [];
-for (let c = arriveeC; c >= 0; c = prevC[c]) {
-const i = Math.floor(c / nLon), j = c % nLon;
-chemin.push({ latitude: latMin + i * res, longitude: lonMin + j * res });
-}
-chemin.reverse();
-chemin[0] = { latitude: depart.latitude, longitude: depart.longitude };
-chemin[chemin.length - 1] = { latitude: arrivee.latitude, longitude: arrivee.longitude };
-return chemin;
-}
-function simulerRoute(depart, arrivee, objectifs, tDepartMs, prev, nbPoints, pasMn, distanceTotale, vitesseFn, vitesseVoileFn, twaMin, rayonArriveeMn, masque, margeTerreMn) {
-const horizon = horizonPrevision(prev);
-const limite = Math.min(tDepartMs + HORIZON_SIMULATION_H * 3600000, horizon.finMs);
-let pos = { latitude: depart.latitude, longitude: depart.longitude };
-let t = tDepartMs;
-let eta = null;
-const track = [];
-let coteVeer = 0;
-let engagement = null;
-let objIdx = 0;
-while (t <= limite) {
-let pasCetHour = PAS_SIMULATION_H;
-const restant = distanceMn(pos.latitude, pos.longitude, arrivee.latitude, arrivee.longitude);
-if (restant <= rayonArriveeMn) {
-eta = new Date(t);
-const mf = previsionsAuPoint(prev, nbPoints, pasMn, distanceTotale, t, arrivee.latitude, arrivee.longitude);
-const capArrivee = capDeg(pos.latitude, pos.longitude, arrivee.latitude, arrivee.longitude);
-track.push({
-t: t, s: distanceTotale,
-lat: arrivee.latitude, lon: arrivee.longitude,
-cap: capArrivee, twa: Math.abs(ecartCap(mf.wdir, capArrivee)),
-tws: mf.tws, gusts: mf.gusts, wdir: mf.wdir,
-wave: mf.wave, waveDir: mf.waveDir, swell: mf.swell, swellDir: mf.swellDir,
-vitesse: 0, auMoteur: false, contournement: false
-});
-break;
-}
-while (objIdx < objectifs.length - 1 &&
-distanceMn(pos.latitude, pos.longitude, objectifs[objIdx].latitude, objectifs[objIdx].longitude) <= 5) objIdx++;
-const obj = objectifs[objIdx];
-const s = Math.max(0, distanceTotale - restant);
-const m = previsionsAuPoint(prev, nbPoints, pasMn, s, t, pos.latitude, pos.longitude);
-const capSouhaite = capDeg(pos.latitude, pos.longitude, obj.latitude, obj.longitude);
-const evalA = evaluerAllure(m, capSouhaite, twaMin, vitesseVoileFn, vitesseFn);
-let cap = evalA.cap;
-const twa = evalA.twa;
-const vitesse = evalA.vitesse;
-let nextPos = avancer(pos.latitude, pos.longitude, cap, vitesse * PAS_SIMULATION_H);
-let contournement = false;
-const presDuDepart = s <= 20;
-const surTerreActuelle = masque ? masque.estSurTerre(pos.latitude, pos.longitude, 0) : false;
-if (masque && restant > rayonArriveeMn && !(presDuDepart && surTerreActuelle)) {
-const milieu = avancer(pos.latitude, pos.longitude, cap, (vitesse * PAS_SIMULATION_H) / 2);
-const bloqueDur = masque.estSurTerre(nextPos.latitude, nextPos.longitude, 0) ||
-masque.estSurTerre(milieu.latitude, milieu.longitude, 0);
-const bloqueMarge = !bloqueDur &&
-(masque.estSurTerre(nextPos.latitude, nextPos.longitude, margeTerreMn) ||
-masque.estSurTerre(milieu.latitude, milieu.longitude, margeTerreMn));
-if (bloqueMarge) {
-contournement = true;
-let best = null;
-for (let k = 1; k <= 6; k++) {
-for (const side of [1, -1]) {
-const c = cap + side * k * 15;
-const p = avancer(pos.latitude, pos.longitude, c, vitesse * PAS_SIMULATION_H);
-if (masque.estSurTerre(p.latitude, p.longitude, 0)) continue;
-const d = distanceMn(p.latitude, p.longitude, obj.latitude, obj.longitude);
-if (!best || d < best.d) best = { cap: c, pos: p, d: d };
-}
-}
-if (best) { cap = best.cap; nextPos = best.pos; }
-} else if (bloqueDur) {
-contournement = true;
-if (engagement && t < engagement.jusqua) {
-const p = avancer(pos.latitude, pos.longitude, engagement.cap, vitesse * PAS_SIMULATION_H);
-if (!masque.estSurTerre(p.latitude, p.longitude, 0)) {
-cap = engagement.cap;
-nextPos = p;
-} else {
-engagement = null;
-}
-}
-if (!engagement) {
-const ordre = coteVeer !== 0 ? [coteVeer, -coteVeer] : [1, -1];
-let choix = null, choixSide = 0;
-for (const side of ordre) {
-const c45 = cap + side * 60;
-const p45 = avancer(pos.latitude, pos.longitude, c45, vitesse * PAS_SIMULATION_H);
-if (!masque.estSurTerre(p45.latitude, p45.longitude, 0)) {
-choix = { cap: c45, pos: p45 };
-choixSide = side;
-break;
-}
-}
-if (!choix) {
-for (const side of ordre) {
-let best = null;
-for (let k = 1; k <= 6; k++) {
-const c = cap + side * k * 15;
-const p = avancer(pos.latitude, pos.longitude, c, vitesse * PAS_SIMULATION_H);
-if (masque.estSurTerre(p.latitude, p.longitude, 0)) continue;
-const d = distanceMn(p.latitude, p.longitude, obj.latitude, obj.longitude);
-if (!best || d < best.d) best = { cap: c, pos: p, d: d };
-}
-if (best) { choix = best; choixSide = side; break; }
-}
-}
-if (choix) {
-cap = choix.cap;
-nextPos = choix.pos;
-coteVeer = choixSide;
-engagement = { cap: choix.cap, jusqua: t + 6 * 3600000 };
-} else {
-let court = null;
-for (const side of [1, -1]) {
-for (let k = 1; k <= 12; k++) {
-const c = cap + side * k * 15;
-const p = avancer(pos.latitude, pos.longitude, c, vitesse * 0.25);
-if (masque.estSurTerre(p.latitude, p.longitude, 0)) continue;
-const d = distanceMn(p.latitude, p.longitude, obj.latitude, obj.longitude);
-if (!court || d < court.d) court = { cap: c, pos: p, d: d };
-}
-}
-if (court) {
-cap = court.cap;
-nextPos = court.pos;
-pasCetHour = 0.25;
-} else {
-nextPos = pos;
-}
-engagement = null;
-coteVeer = 0;
-}
-}
-} else {
-engagement = null;
-coteVeer = 0;
-}
-} else {
-coteVeer = 0;
-}
-track.push({
-t: t, s: s, lat: pos.latitude, lon: pos.longitude,
-cap: norm360(cap), twa: twa, tws: m.tws, gusts: m.gusts, wdir: m.wdir,
-wave: m.wave, waveDir: m.waveDir, swell: m.swell, swellDir: m.swellDir,
-vitesse: vitesse, auMoteur: evalA.auMoteur, contournement: contournement
-});
-pos = nextPos;
-t += pasCetHour * 3600000;
-}
-const trackNet = supprimerBoucles(track, 1.5);
-const trackOpt = OPTIMISATION_TRACE
-? optimiserTrajet(trackNet, prev, nbPoints, pasMn, vitesseFn, twaMin, masque, margeTerreMn)
-: trackNet;
-const etaNet = eta && trackOpt.length > 0 ? new Date(trackOpt[trackOpt.length - 1].t) : eta;
-return {
-methode: "dijkstra_simulation",
-horizonAtteint: !eta && t > limite,
-eta: etaNet,
-duree_h: etaNet ? (etaNet.getTime() - tDepartMs) / 3600000 : null,
-vitesse_moyenne_nd: etaNet ? distanceTotale / ((etaNet.getTime() - tDepartMs) / 3600000) : null,
-track: trackOpt,
-bouclesSupprimees: track.length - trackNet.length,
-raccourcis: OPTIMISATION_TRACE ? trackNet.length - trackOpt.length : 0
-};
-}
-function segmentRapide(a, b, nbPas, prev, nbPoints, pasMn, vitesseFn, twaMin, masque, margeTerreMn) {
-const capAB = capDeg(a.lat, a.lon, b.lat, b.lon);
-const dist = distanceMn(a.lat, a.lon, b.lat, b.lon);
-for (let d = 0; d <= dist; d += 2) {
-const p = avancer(a.lat, a.lon, capAB, d);
-if (masque.estSurTerre(p.latitude, p.longitude, margeTerreMn)) return false;
-}
-const m = previsionsAuPoint(prev, nbPoints, pasMn, (a.s + b.s) / 2, (a.t + b.t) / 2, (a.lat + b.lat) / 2, (a.lon + b.lon) / 2);
-const twa = Math.abs(ecartCap(m.wdir, capAB));
-if (twa < twaMin) return false;
-const v = vitesseFn(m, twa);
-if (!(v > 0)) return false;
-const dureeH = dist / v;
-return dureeH <= nbPas * PAS_SIMULATION_H + 1e-9 && dureeH <= 6;
-}
-function optimiserTrajet(track, prev, nbPoints, pasMn, vitesseFn, twaMin, masque, margeTerreMn) {
-if (!masque || track.length < 3) return track;
-const out = [track[0]];
-let i = 0;
-while (i < track.length - 1) {
-let j = i + 1;
-for (let k = track.length - 1; k > i + 1; k--) {
-if (segmentRapide(track[i], track[k], k - i, prev, nbPoints, pasMn, vitesseFn, twaMin, masque, margeTerreMn)) { j = k; break; }
-}
-const a = track[i], b = track[j];
-const capAB = capDeg(a.lat, a.lon, b.lat, b.lon);
-const dist = distanceMn(a.lat, a.lon, b.lat, b.lon);
-const m = previsionsAuPoint(prev, nbPoints, pasMn, (a.s + b.s) / 2, (a.t + b.t) / 2, (a.lat + b.lat) / 2, (a.lon + b.lon) / 2);
-const twa = Math.abs(ecartCap(m.wdir, capAB));
-const v = twa < twaMin ? 0 : vitesseFn(m, twa);
-const dureeH = v > 0 ? dist / v : (j - i) * PAS_SIMULATION_H;
-const dernier = out[out.length - 1];
-out.push(Object.assign({}, b, {
-t: dernier.t + dureeH * 3600000,
-s: dernier.s + dist,
-cap: norm360(capAB)
-}));
-i = j;
-}
-return out;
-}
-function supprimerBoucles(track, rayonMn) {
-const res = [];
-let decalageT = 0, decalageS = 0;
-for (const e of track) {
-let cut = -1;
-const start = Math.max(0, res.length - 60);
-for (let k = start; k < res.length; k++) {
-if (distanceMn(res[k].lat, res[k].lon, e.lat, e.lon) <= rayonMn) { cut = k; break; }
-}
-if (cut >= 0) {
-decalageT = e.t - res[cut].t;
-decalageS = e.s - res[cut].s;
-res.length = cut;
-}
-res.push(Object.assign({}, e, { t: e.t - decalageT, s: e.s - decalageS }));
-}
-return res;
-}
+
 // --- DANGERS MÉTÉO & ALERTE SATELLITE (< 160 CARACTÈRES ASCII) ---
 const SEUILS = [
 { code: "vent_fort", label: "Vent fort",         variable: "tws",   seuil: 25, unite: "nd" },
@@ -1236,53 +919,20 @@ console.log(`Masque terre : grille raster ${masque.resDeg}°, marge de sécurit�
 } else {
 console.warn("routage/masque-terre.json absent : routage sans contournement d'obstacles.");
 }
-// 1) Tentative de routage isochrone dépendant du temps (grille 2D (lat, lon, t))
-let sim = routageIsochrone(
+if (masque && masque.estSurTerre(depart.latitude, depart.longitude, 0)) {
+console.warn("Position de départ sur terre : premier segment libre et marge réduite jusqu’à la sortie côtière (mode développement).");
+}
+if (masque && masque.estSurTerre(arrivee.latitude, arrivee.longitude, 0)) {
+console.warn("Destination sur le masque de terre : le segment final dans le rayon d’arrivée est exempté (mode développement).");
+}
+const vitesseMaxNd = polaire
+? Math.max(VITESSE_MOTEUR_ND, ...polaire.vitesses_nd.flat().map(function(v) { return v * coefAjustementPolaire(polaire); }))
+: Math.max(VITESSE_MOTEUR_ND, vitesseFn({}, 0));
+const sim = routageIsochrone(
 depart, arrivee, maintenantMs, prev, ECHANTILLONS_ROUTE, pasMn,
-distanceTotale, vitesseFn, vitesseVoileFn, twaMin, rayonArriveeMn, masque, margeTerreMn
+distanceTotale, vitesseFn, vitesseVoileFn, twaMin, rayonArriveeMn, masque, margeTerreMn, vitesseMaxNd
 );
-// 2) Repli : Dijkstra aligné sur evaluerAllure + simulation horaire sur grille 2D
-if (!sim) {
-function champVentRepli() {
-const t0 = parseTimeUtcMs(prev.times[0]);
-const pts = [];
-for (let i = 0; i < ECHANTILLONS_ROUTE; i++) {
-const f = i / (ECHANTILLONS_ROUTE - 1);
-const p = pointRoute(depart, arrivee, f);
-const m = previsionsAuPoint(prev, ECHANTILLONS_ROUTE, pasMn, i * pasMn, t0, p.latitude, p.longitude);
-pts.push({ lat: p.latitude, lon: p.longitude, tws: m.tws, wdir: m.wdir });
-}
-return {
-ventEn: function(lat, lon) {
-let best = pts[0], bd = Infinity;
-for (const p of pts) {
-const d = (p.lat - lat) ** 2 + (p.lon - lon) ** 2;
-if (d < bd) { bd = d; best = p; }
-}
-return { tws: best.tws, wdir: best.wdir };
-}
-};
-}
-let objectifs = [{ latitude: arrivee.latitude, longitude: arrivee.longitude }];
-if (masque && polaire) {
-let champ = null;
-try {
-champ = await construireChampVent(depart, arrivee, maintenantMs, grille);
-} catch (error) {
-console.warn("Champ vent 2D indisponible (" + error.message + ") : repli sur la ligne directe.");
-champ = champVentRepli();
-}
-const chemin = cheminGrille(depart, arrivee, masque, margeTerreMn, champ, twaMin, vitesseVoileFn, vitesseFn);
-if (chemin && chemin.length > 1) {
-objectifs = chemin;
-console.log(`Chemin optimal de repli calculé : ${chemin.length} waypoints.`);
-}
-}
-sim = simulerRoute(
-depart, arrivee, objectifs, maintenantMs, prev, ECHANTILLONS_ROUTE, pasMn,
-distanceTotale, vitesseFn, vitesseVoileFn, twaMin, rayonArriveeMn, masque, margeTerreMn
-);
-}
+if (!sim) throw new Error("Aucun routage isochrone sûr ne rejoint la destination dans l’horizon de prévision");
 const eta = sim.eta;
 const duree_h = sim.duree_h;
 const vitesse_moyenne_nd = sim.vitesse_moyenne_nd;
@@ -1365,6 +1015,7 @@ estDonneeFraiche,
 timesCouvrentInstant,
 horizonPrevision,
 estDansHorizon,
+routageIsochrone,
 positionEstPerimee,
 POSITION_MAX_AGE_MIN,
 grilleVentValide,
@@ -1372,6 +1023,5 @@ merValide,
 lireGrilleVent,
 previsionsRoute,
 previsionAuWaypoint,
-simulerRoute,
 dangersSurRoute,
 };
