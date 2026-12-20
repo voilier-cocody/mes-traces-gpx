@@ -86,8 +86,6 @@ function htmlRisques(risques) {
   }).join("");
 }
 
-// Tous les routages actifs, un par modèle météo (routage-<modele>.json écrits par
-// routage.js). Le modèle est déduit du nom de fichier.
 function lireRoutages() {
   const dir = path.join(__dirname, "../../");
   const fichiers = fs.existsSync(dir)
@@ -97,8 +95,10 @@ function lireRoutages() {
   for (const f of fichiers) {
     try {
       const r = JSON.parse(fs.readFileSync(path.join(dir, f), "utf-8"));
-      if (r && r.active === true) {
-        out.push({ modele: f.replace(/^routage-/, "").replace(/\.json$/, ""), data: r });
+      const evitement = /^routage-evitement-/.test(f);
+      const prefixe = evitement ? /^routage-evitement-/ : /^routage-/;
+      if (r && (r.active === true || evitement)) {
+        out.push({ modele: f.replace(prefixe, "").replace(/\.json$/, ""), evitement, data: r });
       }
     } catch (e) {
       console.warn(f + " illisible, ignoré dans l'alerte.");
@@ -135,19 +135,19 @@ function htmlRoutage(routage, labelModele) {
   return html + "</ul>";
 }
 
-// Dangers prévus le long de la route simulée (calculés par routage.js dans chaque
-// routage-<modele>.json), groupés par modèle : un danger sur N'IMPORTE QUEL modèle
-// déclenche l'alerte.
 function htmlDangersRoute(dangers) {
   if (!dangers || dangers.length === 0) return "";
-  const parModele = {};
+  const parRoute = {};
   for (const d of dangers) {
-    const m = d.modele || "";
-    (parModele[m] = parModele[m] || []).push(d);
+    const cle = (d.modele || "") + "|" + (d.typeRoute || "classique");
+    (parRoute[cle] = parRoute[cle] || []).push(d);
   }
-  return Object.keys(parModele).map(function(m) {
-    return "<h3>🧭 Dangers prévus sur la route" + (m ? " — modèle " + m : "") + "</h3><ul>" +
-      parModele[m].map(function(d) {
+  return Object.keys(parRoute).map(function(cle) {
+    const groupe = parRoute[cle];
+    const d0 = groupe[0];
+    const type = d0.typeRoute === "evitement" ? " d'évitement" : " classique";
+    return "<h3>🧭 Dangers prévus sur la route" + type + (d0.modele ? " — modèle " + d0.modele : "") + "</h3><ul>" +
+      groupe.map(function(d) {
         return "<li><b>" + d.label + "</b> : " + d.max + " " + d.unite +
           " prévu le " + heureFr(d.heureMax) +
           (typeof d.distance_mn === "number" ? " à " + d.distance_mn + " mn du départ" : "") +
@@ -157,26 +157,48 @@ function htmlDangersRoute(dangers) {
   }).join("");
 }
 
+function htmlEvitement(routages) {
+  if (!routages || routages.length === 0) return "";
+  return "<h3>🛟 Routage d'évitement — seuils rouges interdits</h3><ul>" + routages.map(function(r) {
+    if (r.data.active === true) {
+      return "<li><b>" + r.modele + "</b> : route sûre trouvée" +
+        (r.data.eta ? ", ETA " + heureFrIso(r.data.eta) : "") +
+        (r.data.reutilise_routage_classique ? " (route classique déjà sûre)" : "") + "</li>";
+    }
+    return "<li><b>" + r.modele + "</b> : <b>AUCUNE ROUTE SÛRE</b> — " +
+      (r.data.message || "résultat d'évitement inactif ou absent") + "</li>";
+  }).join("") + "</ul>";
+}
+
 async function verifierAlertes() {
   const maintenant = new Date();
   const positionAgeMin = agePositionMin(position, maintenant.getTime());
   const positionIncertaine = positionEstPerimee(positionAgeMin);
   const routagesIndisponibles = process.env.INCLURE_ROUTAGES === "false";
-  const routages = routagesIndisponibles ? [] : lireRoutages();
+  const routagesLus = routagesIndisponibles ? [] : lireRoutages();
+  const routages = routagesLus.filter((r) => !r.evitement && r.data.active === true);
+  const routagesEvitement = routages.map(function(r) {
+    return routagesLus.find((e) => e.evitement && e.modele === r.modele) || {
+      modele: r.modele,
+      evitement: true,
+      data: { active: false, message: "Résultat d'évitement absent" }
+    };
+  });
+  const routagesActifs = routages.concat(routagesEvitement.filter((r) => r.data.active === true));
   const routageRef = routages.find(function(r) { return r.modele === "gfs_seamless"; }) || routages[0] || null;
   // En mode routage (destination active) : on exploite l'horizon de prévision
   // disponible dans meteo.json, mais borné par l'ETA le plus tard des modèles —
   // au-delà de l'arrivée, l'alerte locale ne sert plus (le bateau est à la
   // destination, couvert par sa position courante). Hors routage : fenêtre de 24 h.
   let fenetreHeures = FENETRE_HEURES;
-  if (routages.length > 0) {
+  if (routagesActifs.length > 0) {
     let horizonHeures = Infinity;
     if (Array.isArray(meteo.hourly) && meteo.hourly.length > 0) {
       const dernier = new Date(meteo.hourly[meteo.hourly.length - 1].time + "Z");
       horizonHeures = (dernier.getTime() - maintenant.getTime()) / 3600000;
     }
     let etaMaxMs = null;
-    for (const r of routages) {
+    for (const r of routagesActifs) {
       if (!r.data.eta) continue;
       const t = new Date(r.data.eta).getTime();
       if (etaMaxMs === null || t > etaMaxMs) etaMaxMs = t;
@@ -210,12 +232,15 @@ async function verifierAlertes() {
   }
 
   const dangersRoute = [];
-  for (const r of routages) {
+  for (const r of routagesActifs) {
     const liste = Array.isArray(r.data.dangersRoute) ? r.data.dangersRoute : [];
-    for (const d of liste) dangersRoute.push(Object.assign({ modele: r.modele }, d));
+    for (const d of liste) {
+      dangersRoute.push(Object.assign({ modele: r.modele, typeRoute: r.evitement ? "evitement" : "classique" }, d));
+    }
   }
-  const active = risques.length > 0 || dangersRoute.length > 0;
-  const donneesIncertaines = routagesIndisponibles || positionIncertaine || routages.some((r) => r.data.position_perimee === true);
+  const echecsEvitement = routagesEvitement.filter((r) => r.data.active !== true);
+  const active = risques.length > 0 || dangersRoute.length > 0 || echecsEvitement.length > 0;
+  const donneesIncertaines = routagesIndisponibles || positionIncertaine || routagesActifs.some((r) => r.data.position_perimee === true);
 
   let ancienne = { active: false };
   if (fs.existsSync(alertesFile)) {
@@ -241,12 +266,13 @@ async function verifierAlertes() {
     const modelesDangereux = [...new Set(dangersRoute.map(function(d) { return d.modele; }))];
     const sujet = risques.length > 0
       ? "⛔ Alerte météo dans les " + Math.round(fenetreHeures) + " h — position " + coordonnees
-      : "⛔ Danger météo prévu sur la route" +
+      : (echecsEvitement.length > 0 ? "⛔ Danger route / évitement impossible" : "⛔ Danger météo prévu sur la route") +
         (modelesDangereux.length > 0 ? " (modèles : " + modelesDangereux.join(", ") + ")" : "") +
         (routageRef && routageRef.data.destination && routageRef.data.destination.nom ? " vers " + routageRef.data.destination.nom : "");
     console.log("DANGER détecté" +
       (risques.length > 0 ? " dans les " + Math.round(fenetreHeures) + " h : " + risques.map(r => r.label).join(", ") : "") +
-      (dangersRoute.length > 0 ? " sur la route : " + dangersRoute.map(d => d.label + " [" + d.modele + "]").join(", ") : ""));
+      (dangersRoute.length > 0 ? " sur la route : " + dangersRoute.map(d => d.label + " [" + d.modele + "]").join(", ") : "") +
+      (echecsEvitement.length > 0 ? " ; évitement impossible : " + echecsEvitement.map(r => r.modele).join(", ") : ""));
     let html = "<h2>⛔ Alerte météo</h2>";
     if (risques.length > 0) {
       html += "<p>Au moins un seuil de danger est prévu dans les prochaines " + Math.round(fenetreHeures) + " h " +
@@ -254,8 +280,11 @@ async function verifierAlertes() {
         "<ul>" + htmlRisques(risques) + "</ul>";
     }
     html += htmlDangersRoute(dangersRoute);
-    if (dangersRoute.length > 0) {
-      html += routages.map(function(r) { return htmlRoutage(r.data, r.modele); }).join("");
+    html += htmlEvitement(routagesEvitement);
+    if (dangersRoute.length > 0 || echecsEvitement.length > 0) {
+      html += routagesActifs.map(function(r) {
+        return htmlRoutage(r.data, r.modele + (r.evitement ? " — évitement" : " — classique"));
+      }).join("");
     }
     html += "<p>Données : Open-Meteo, " + (meteo.updatedAt || "") + ".</p>";
     notificationEnvoyee = await envoyerEmail(sujet, html);
@@ -264,14 +293,16 @@ async function verifierAlertes() {
     console.log("Fin d'alerte : plus de danger prévu dans les " + Math.round(fenetreHeures) + " h.");
     notificationEnvoyee = await envoyerEmail(
       "✅ Fin d'alerte météo — position " + coordonnees,
-      "<h2>✅ Fin d'alerte météo</h2><p>Plus aucun seuil de danger n'est prévu dans les prochaines " +
-      Math.round(fenetreHeures) + " h autour de la position (" + coordonnees + ").</p>"
+      "<h2>✅ Fin d'alerte météo</h2><p>Plus aucun danger n'est prévu sur les routes ni dans les prochaines " +
+      Math.round(fenetreHeures) + " h autour de la position (" + coordonnees + ").</p>" +
+      (routagesEvitement.length > 0 ? "<p>Un routage d'évitement sûr est disponible.</p>" : "")
     );
   } else if (donneesIncertaines) {
     console.log("Données indéterminées : aucune notification de danger ou de fin basée sur des données périmées ou indisponibles.");
   } else if (active) {
     console.log("Alerte déjà active, pas de nouvel e-mail. Risques : " +
-      risques.map(r => r.label).concat(dangersRoute.map(d => d.label + " [" + d.modele + "] (route)")).join(", "));
+      risques.map(r => r.label).concat(dangersRoute.map(d => d.label + " [" + d.modele + "] (route)"))
+        .concat(echecsEvitement.map(r => "évitement impossible [" + r.modele + "]")).join(", "));
   } else {
     console.log("Aucun danger prévu dans les " + Math.round(fenetreHeures) + " h.");
   }
@@ -290,8 +321,18 @@ async function verifierAlertes() {
     notificationActive: notificationActive,
     risques: risques,
     dangersRoute: dangersRoute,
-    routages: routages.map(function(r) {
-      return { modele: r.modele, eta: r.data.eta || null, duree_h: r.data.duree_h };
+    echecsEvitement: echecsEvitement.map(function(r) {
+      return { modele: r.modele, erreur: r.data.erreur || "resultat_absent", message: r.data.message || null };
+    }),
+    routages: routages.concat(routagesEvitement).map(function(r) {
+      return {
+        modele: r.modele,
+        type_route: r.evitement ? "evitement" : "classique",
+        active: r.data.active === true,
+        eta: r.data.eta || null,
+        duree_h: r.data.duree_h,
+        erreur: r.data.erreur || null
+      };
     }),
     position: position ? { latitude: position.latitude, longitude: position.longitude } : null
   };
