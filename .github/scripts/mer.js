@@ -1,6 +1,6 @@
 const fs = require("fs");
 const path = require("path");
-const { construireMasqueTerre } = require("./routage.js");
+const { construireMasqueTerre, grilleMerValide } = require("./routage.js");
 
 const REPO = path.join(__dirname, "../../");
 const positionFile = path.join(REPO, "position.json");
@@ -223,8 +223,26 @@ async function getGrilleMultiPoints(lats, lons) {
   return reponses;
 }
 
+function cacheMerValide(data, brut, maintenantMs = Date.now()) {
+  if (!data || !grilleMerValide(data, maintenantMs)) return false;
+  const minLat = data.la1 - (data.ny - 1) * data.dy;
+  const maxLat = data.la1;
+  const minLon = data.lo1;
+  const maxLon = data.lo1 + (data.nx - 1) * data.dx;
+  const epsilon = 1e-9;
+  return minLat <= brut.minLat - MARGE_DEG + epsilon &&
+    maxLat >= brut.maxLat + MARGE_DEG - epsilon &&
+    minLon <= brut.minLon - MARGE_DEG + epsilon &&
+    maxLon >= brut.maxLon + MARGE_DEG - epsilon;
+}
+
 async function main() {
   const zone = lireZoneRoutage();
+  const cache = lireJson(merFile);
+  if (cacheMerValide(cache, zone.bbox)) {
+    console.log(`Grille marine en cache fraîche (${cache.runId || "run inconnu"}, maj ${cache.updatedAt}) : appel Open-Meteo évité.`);
+    return;
+  }
   const masque = construireMasqueTerre();
   if (!masque) console.warn("Masque terre absent : les valeurs marines nulles ne seront pas extrapolées.");
   let grille = null, bbox = null;
@@ -272,6 +290,7 @@ module.exports = {
   arrondirBbox,
   grilleDepuisBbox,
   construireGrilleMer,
+  cacheMerValide,
   getGrilleMultiPoints,
   PAS_HAUTE_RES,
   PAS_REPLI,

@@ -4,6 +4,7 @@
 // ainsi les MÊMES prévisions Open-Meteo que le routage (même run, même heures).
 const fs = require("fs");
 const path = require("path");
+const { grilleVentValide } = require("./routage.js");
 
 const REPO = path.join(__dirname, "../../");
 const positionFile = path.join(REPO, "position.json");
@@ -260,11 +261,29 @@ async function getGrilleMultiPoints(lats, lons) {
   return reponses;
 }
 
+function cacheVentValide(data, brut, maintenantMs = Date.now()) {
+  if (!data || data.modeleMeteo !== MODELE || !grilleVentValide(data, maintenantMs)) return false;
+  const minLat = data.la1 - (data.ny - 1) * data.dy;
+  const maxLat = data.la1;
+  const minLon = data.lo1;
+  const maxLon = data.lo1 + (data.nx - 1) * data.dx;
+  const epsilon = 1e-9;
+  return minLat <= brut.minLat - MARGE_DEG + epsilon &&
+    maxLat >= brut.maxLat + MARGE_DEG - epsilon &&
+    minLon <= brut.minLon - MARGE_DEG + epsilon &&
+    maxLon >= brut.maxLon + MARGE_DEG - epsilon;
+}
+
 async function main() {
   const brut = bboxRouteBrute();
   if (!brut) {
     console.error("Erreur : aucune bbox (ni routage-*.gpx ni routage-*.json ni position.json).");
     process.exit(1);
+  }
+  const cache = lireJson(ventFile);
+  if (cacheVentValide(cache, brut)) {
+    console.log(`Grille vent en cache fraîche (${cache.runId || "run inconnu"}, maj ${cache.updatedAt}) : appel Open-Meteo évité.`);
+    return;
   }
   let grille = null, bbox = null;
   for (const pas of [PAS_HAUTE_RES, PAS_REPLI]) {
@@ -307,4 +326,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { construireGrille, bboxRouteBrute, arrondirBbox, grilleDepuisBbox, getGrilleMultiPoints, getJsonAvecRetry, delaiBackoff, PAS_HAUTE_RES, PAS_REPLI, MODELE, MARGE_DEG, FORECAST_DAYS };
+module.exports = { construireGrille, bboxRouteBrute, arrondirBbox, grilleDepuisBbox, getGrilleMultiPoints, getJsonAvecRetry, delaiBackoff, cacheVentValide, PAS_HAUTE_RES, PAS_REPLI, MODELE, MARGE_DEG, FORECAST_DAYS };

@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const { parseTimeUtcMs, estDonneeFraiche, timesCouvrentInstant } = require("./fraicheur.js");
 
 const positionFile = path.join(__dirname, "../../position.json");
 const destinationFile = path.join(__dirname, "../../destination.json");
@@ -292,25 +293,6 @@ throw new Error(`Erreur API (${response.status}) : ${url.slice(0, 120)}...`);
 }
 return response.json();
 }
-function parseTimeUtcMs(t) {
-const s = String(t);
-return Date.parse(/[zZ]|[+-]\d{2}:?\d{2}$/.test(s) ? s : s + "Z");
-}
-const AGE_MAX_DONNEES_MS = 6 * 60 * 60 * 1000;
-function estDonneeFraiche(data, maintenantMs = Date.now(), runId = process.env.GITHUB_RUN_ID || "") {
-if (!data || typeof data.updatedAt !== "string") return false;
-const updatedMs = Date.parse(data.updatedAt);
-if (!Number.isFinite(updatedMs)) return false;
-const ageMs = maintenantMs - updatedMs;
-return ageMs >= -300000 && ageMs <= AGE_MAX_DONNEES_MS && (!runId || data.runId === runId);
-}
-function timesCouvrentInstant(timesMs, maintenantMs) {
-if (!Array.isArray(timesMs) || timesMs.length < 2 || !timesMs.every((t) => Number.isFinite(t))) return false;
-for (let i = 1; i < timesMs.length; i++) {
-if (timesMs[i] <= timesMs[i - 1]) return false;
-}
-return timesMs[0] <= maintenantMs && timesMs[timesMs.length - 1] >= maintenantMs;
-}
 function horizonPrevision(prev) {
 if (!prev || !Array.isArray(prev.times) || prev.times.length < 2) throw new Error("Horizon de prévision invalide");
 const debutMs = parseTimeUtcMs(prev.times[0]);
@@ -327,7 +309,7 @@ return Array.isArray(serie) && serie.length === nbTimes && serie.every((ligne) =
 Array.isArray(ligne) && ligne.length === nbCellules && ligne.every((v) => typeof v === "number" && Number.isFinite(v))
 );
 }
-function grilleVentValide(g, maintenantMs = Date.now(), runId = process.env.GITHUB_RUN_ID || "") {
+function grilleVentValide(g, maintenantMs = Date.now(), runId = "") {
 if (!g || !Array.isArray(g.times) || g.times.length < 2 ||
 !Number.isInteger(g.nx) || !Number.isInteger(g.ny) || g.nx < 2 || g.ny < 2 ||
 !Number.isFinite(g.lo1) || !Number.isFinite(g.la1) || !Number.isFinite(g.dx) || !Number.isFinite(g.dy) || g.dx <= 0 || g.dy <= 0) return false;
@@ -338,7 +320,7 @@ if (!serieGrilleValide(g.u, g.times.length, nbCellules) ||
 const timesMs = g.times.map(parseTimeUtcMs);
 return timesCouvrentInstant(timesMs, maintenantMs) && estDonneeFraiche(g, maintenantMs, runId);
 }
-function lireGrilleVent(maintenantMs = Date.now(), data = lireJson(grilleVentFile), runId = process.env.GITHUB_RUN_ID || "") {
+function lireGrilleVent(maintenantMs = Date.now(), data = lireJson(grilleVentFile), runId = "") {
 const g = data;
 if (!grilleVentValide(g, maintenantMs, runId)) return null;
 const timesMs = g.times.map(parseTimeUtcMs);
@@ -378,6 +360,8 @@ const gusts = lerp(champEn(g.gusts, lat, lon, h0), champEn(g.gusts, lat, lon, h1
 return { tws: tws, wdir: wdir, gusts: gusts };
 }
 return {
+runId: g.runId || null,
+updatedAt: g.updatedAt,
 times: g.times,
 timesMs: timesMs,
 couvre: function(lat, lon) {
@@ -410,7 +394,7 @@ const VARIABLES_MER = [
   "swell_wave_height",
   "swell_wave_direction",
 ];
-function grilleMerValide(m, maintenantMs = Date.now(), runId = process.env.GITHUB_RUN_ID || "") {
+function grilleMerValide(m, maintenantMs = Date.now(), runId = "") {
   if (!m || !Array.isArray(m.times) || m.times.length < 2 ||
     !Number.isInteger(m.nx) || !Number.isInteger(m.ny) || m.nx < 2 || m.ny < 2 ||
     !Number.isFinite(m.lo1) || !Number.isFinite(m.la1) ||
@@ -422,7 +406,7 @@ function grilleMerValide(m, maintenantMs = Date.now(), runId = process.env.GITHU
   const timesMs = m.times.map(parseTimeUtcMs);
   return timesCouvrentInstant(timesMs, maintenantMs) && estDonneeFraiche(m, maintenantMs, runId);
 }
-function lireGrilleMer(maintenantMs = Date.now(), data = lireJson(merFile), runId = process.env.GITHUB_RUN_ID || "") {
+function lireGrilleMer(maintenantMs = Date.now(), data = lireJson(merFile), runId = "") {
   const g = data;
   if (!grilleMerValide(g, maintenantMs, runId)) return null;
   const timesMs = g.times.map(parseTimeUtcMs);
@@ -469,6 +453,8 @@ function lireGrilleMer(maintenantMs = Date.now(), data = lireJson(merFile), runI
   }
 
   return {
+    runId: g.runId || null,
+    updatedAt: g.updatedAt,
     times: g.times,
     timesMs,
     couvre,
@@ -851,6 +837,7 @@ if (typeof horizon.horizonAtteint === "boolean") extensions.push('<rtx:horizon_a
 if (typeof horizon.positionPerimee === "boolean") extensions.push('<rtx:position_perimee>' + (horizon.positionPerimee ? "1" : "0") + '</rtx:position_perimee>');
 if (Number.isFinite(horizon.positionAgeMin)) extensions.push('<rtx:position_age_min>' + horizon.positionAgeMin + '</rtx:position_age_min>');
 if (horizon.runId) extensions.push('<rtx:run_id>' + xmlEscape(horizon.runId) + '</rtx:run_id>');
+if (horizon.donneesRunId) extensions.push('<rtx:donnees_run_id>' + xmlEscape(horizon.donneesRunId) + '</rtx:donnees_run_id>');
 return extensions.length > 0 ? '<extensions>' + extensions.join("") + '</extensions>' : "";
 }
 function fabriquerGpx(titre, segments, horizon = null) {
@@ -981,8 +968,21 @@ const vitesse_moyenne_nd = sim.vitesse_moyenne_nd;
 const dangersRoute = dangersSurRoute(prev, ECHANTILLONS_ROUTE, pasMn, sim.track, tHorizonMs);
 const dernierHorizon = new Date(tHorizonMs);
 const premierPas = sim.track.length > 0 ? sim.track[0] : null;
+const updatedAt = new Date(maintenantMs).toISOString();
+const runId = process.env.GITHUB_RUN_ID || null;
+const ventRunId = prev.grille ? prev.grille.runId : runId;
+const merRunId = prev.grilleMer.runId;
+const ventUpdatedAt = prev.grille ? prev.grille.updatedAt : updatedAt;
+const merUpdatedAt = prev.grilleMer.updatedAt;
+const donneesEnCache = Boolean(runId) && (ventRunId !== runId || merRunId !== runId);
 const out = {
-updatedAt: new Date(maintenantMs).toISOString(),
+updatedAt,
+runId,
+vent_run_id: ventRunId,
+mer_run_id: merRunId,
+vent_updated_at: ventUpdatedAt,
+mer_updated_at: merUpdatedAt,
+donnees_en_cache: donneesEnCache,
 active: true,
 route_complete: Boolean(eta),
 horizon_atteint: sim.horizonAtteint === true,
@@ -1031,7 +1031,8 @@ routeComplete: Boolean(eta),
 horizonAtteint: sim.horizonAtteint === true,
 positionPerimee: positionEstPerimee(positionAgeMin),
 positionAgeMin: positionAgeMin,
-runId: process.env.GITHUB_RUN_ID || null
+runId,
+donneesRunId: ventRunId
 }
 );
 fs.writeFileSync(routageFile, JSON.stringify(out, null, 2));

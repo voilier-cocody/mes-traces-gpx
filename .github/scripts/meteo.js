@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const { parseTimeUtcMs, estDonneeFraiche, timesCouvrentInstant } = require("./fraicheur.js");
 
 const positionFile = path.join(__dirname, "../../position.json");
 const meteoFile = path.join(__dirname, "../../meteo.json");
@@ -11,6 +12,18 @@ function round(value, digits) {
   if (typeof value !== "number" || Number.isNaN(value)) return null;
   const factor = 10 ** digits;
   return Math.round(value * factor) / factor;
+}
+
+function lireJson(fichier) {
+  try { return JSON.parse(fs.readFileSync(fichier, "utf-8")); } catch (e) { return null; }
+}
+
+function cacheMeteoValide(data, position, maintenantMs = Date.now()) {
+  if (!data || data.latitude !== position.latitude || data.longitude !== position.longitude ||
+    !Array.isArray(data.hourly) || data.hourly.length < 2 ||
+    !data.hourly.every((h) => h && typeof h.time === "string")) return false;
+  const timesMs = data.hourly.map((h) => parseTimeUtcMs(h.time));
+  return estDonneeFraiche(data, maintenantMs) && timesCouvrentInstant(timesMs, maintenantMs);
 }
 
 const MAX_TENTATIVES = 6;
@@ -65,6 +78,12 @@ async function getMeteo() {
       throw new Error("position.json ne contient pas de coordonnées valides");
     }
 
+    const cache = lireJson(meteoFile);
+    if (cacheMeteoValide(cache, { latitude, longitude })) {
+      console.log(`Météo en cache fraîche (${cache.runId || "run inconnu"}, maj ${cache.updatedAt}) : appel Open-Meteo évité.`);
+      return;
+    }
+
     const common = `latitude=${latitude}&longitude=${longitude}&timezone=UTC&forecast_days=${FORECAST_DAYS}`;
 
     const forecast = await getJson(
@@ -109,6 +128,7 @@ async function getMeteo() {
       latitude,
       longitude,
       updatedAt: new Date().toISOString(),
+      runId: process.env.GITHUB_RUN_ID || null,
       source: "Open-Meteo",
       current,
       hourly,
@@ -126,4 +146,4 @@ if (require.main === module) {
   getMeteo();
 }
 
-module.exports = { calculerDelaiRetry, getJson, getMeteo, MAX_TENTATIVES };
+module.exports = { calculerDelaiRetry, getJson, getMeteo, cacheMeteoValide, MAX_TENTATIVES };
