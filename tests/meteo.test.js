@@ -7,6 +7,7 @@ const { spawnSync } = require("node:child_process");
 const {
   calculerDelaiRetry,
   getJson,
+  cacheMeteoValide,
   MAX_TENTATIVES,
 } = require("../.github/scripts/meteo.js");
 
@@ -95,6 +96,80 @@ test("ne réessaie pas une erreur 400", async (t) => {
   assert.equal(appels, 1);
 });
 
+test("accepte un cache météo frais à la même position et refuse son expiration", () => {
+  const now = Date.parse("2026-01-01T12:00:00Z");
+  const position = { latitude: 43.4, longitude: 5.03 };
+  const data = {
+    ...position,
+    updatedAt: new Date(now - 2 * 3600000).toISOString(),
+    runId: "ancien-run",
+    hourly: [{ time: "2026-01-01T00:00" }, { time: "2026-01-02T00:00" }],
+  };
+
+  assert.equal(cacheMeteoValide(data, position, now), true);
+  assert.equal(cacheMeteoValide(data, { latitude: 43.5, longitude: 5.03 }, now), false);
+  assert.equal(cacheMeteoValide({
+    ...data,
+    updatedAt: new Date(now - 7 * 3600000).toISOString(),
+  }, position, now), false);
+  assert.equal(cacheMeteoValide({
+    ...data,
+    hourly: [{ time: "2025-12-30T00:00" }, { time: "2025-12-31T00:00" }],
+  }, position, now), false);
+});
+
+test("getMeteo utilise le cache frais mais jamais un cache périmé", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "meteo-cache-test-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const scripts = path.join(root, ".github", "scripts");
+  fs.mkdirSync(scripts, { recursive: true });
+  const script = path.join(scripts, "meteo.js");
+  fs.copyFileSync(path.join(__dirname, "../.github/scripts/meteo.js"), script);
+  fs.copyFileSync(path.join(__dirname, "../.github/scripts/fraicheur.js"), path.join(scripts, "fraicheur.js"));
+  const position = { latitude: 43.4, longitude: 5.03 };
+  fs.writeFileSync(path.join(root, "position.json"), JSON.stringify(position));
+  const now = Date.now();
+  const cache = {
+    ...position,
+    updatedAt: new Date(now).toISOString(),
+    runId: "ancien-run",
+    hourly: [
+      { time: new Date(now - 3600000).toISOString().slice(0, 16) },
+      { time: new Date(now + 3600000).toISOString().slice(0, 16) },
+    ],
+  };
+  const meteoPath = path.join(root, "meteo.json");
+  fs.writeFileSync(meteoPath, JSON.stringify(cache));
+
+  const log = path.join(root, "fetch.log");
+  const mock = path.join(root, "mock.cjs");
+  fs.writeFileSync(mock, `
+    const fs = require("fs");
+    global.fetch = async () => {
+      fs.appendFileSync(process.env.MOCK_FETCH_LOG, "appel\\n");
+      return { ok: false, status: 400, text: async () => "quota", json: async () => ({}) };
+    };
+  `);
+  const run = () => spawnSync(process.execPath, [script], {
+    encoding: "utf8",
+    env: { ...process.env, NODE_OPTIONS: `--require=${mock}`, MOCK_FETCH_LOG: log },
+  });
+
+  let result = run();
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(result.stdout, /cache fraîche/);
+  assert.equal(fs.existsSync(log), false);
+
+  fs.writeFileSync(meteoPath, JSON.stringify({
+    ...cache,
+    updatedAt: new Date(now - 7 * 3600000).toISOString(),
+  }));
+  result = run();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Erreur API \(400\)/);
+  assert.equal(fs.readFileSync(log, "utf8").trim().split("\n").length, 1);
+});
+
 test("getMeteo écrit meteo.json avec les API simulées", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "meteo-test-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -102,6 +177,7 @@ test("getMeteo écrit meteo.json avec les API simulées", (t) => {
   fs.mkdirSync(scripts, { recursive: true });
   const script = path.join(scripts, "meteo.js");
   fs.copyFileSync(path.join(__dirname, "../.github/scripts/meteo.js"), script);
+  fs.copyFileSync(path.join(__dirname, "../.github/scripts/fraicheur.js"), path.join(scripts, "fraicheur.js"));
   fs.writeFileSync(path.join(root, "position.json"), JSON.stringify({ latitude: 43.4, longitude: 5.03 }));
 
   const mock = path.join(root, "mock.cjs");
