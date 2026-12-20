@@ -1042,6 +1042,7 @@ process.exit(1);
 }
 
 module.exports = {
+construireMasqueTerre,
 fabriquerGpx,
 polarVitesse,
 previsionsAuPoint,
