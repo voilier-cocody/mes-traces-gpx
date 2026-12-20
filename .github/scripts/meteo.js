@@ -7,36 +7,64 @@ const meteoFile = path.join(__dirname, "../../meteo.json");
 const FORECAST_DAYS = 7; // maximum de l'API marine Open-Meteo
 const FORECAST_HOURS = FORECAST_DAYS * 24;
 
-if (!fs.existsSync(positionFile)) {
-  console.error("Erreur : position.json introuvable.");
-  process.exit(1);
-}
-
-const position = JSON.parse(fs.readFileSync(positionFile, "utf-8"));
-const latitude = position.latitude;
-const longitude = position.longitude;
-
-if (typeof latitude !== "number" || typeof longitude !== "number") {
-  console.error("Erreur : position.json ne contient pas de coordonnées valides.");
-  process.exit(1);
-}
-
 function round(value, digits) {
   if (typeof value !== "number" || Number.isNaN(value)) return null;
   const factor = 10 ** digits;
   return Math.round(value * factor) / factor;
 }
 
-async function getJson(url) {
-  const response = await fetch(url);
+const MAX_TENTATIVES = 6;
+
+function calculerDelaiRetry(status, retryAfter, tentative) {
+  const secondes = Number(retryAfter);
+  if (retryAfter !== null && retryAfter !== "" && Number.isFinite(secondes)) {
+    return Math.max(1000, secondes * 1000);
+  }
+  if (status === 429) return 60000;
+  return Math.min(10000 * 2 ** Math.max(0, tentative - 1), 60000);
+}
+
+async function getJson(url, tentative = 1) {
+  let response;
+  try {
+    response = await fetch(url);
+  } catch (error) {
+    if (tentative >= MAX_TENTATIVES) {
+      throw new Error(`Erreur réseau après ${tentative} essais : ${error.message}`);
+    }
+    const attente = calculerDelaiRetry(null, null, tentative);
+    console.warn(`Erreur réseau (${error.message}), nouvelle tentative dans ${attente / 1000} s (${tentative + 1}/${MAX_TENTATIVES})...`);
+    await new Promise((r) => setTimeout(r, attente));
+    return getJson(url, tentative + 1);
+  }
+
+  if ((response.status === 429 || response.status >= 500) && tentative < MAX_TENTATIVES) {
+    const retryAfter = response.headers && typeof response.headers.get === "function"
+      ? response.headers.get("retry-after")
+      : null;
+    const attente = calculerDelaiRetry(response.status, retryAfter, tentative);
+    console.warn(`API ${response.status}, nouvelle tentative dans ${attente / 1000} s (${tentative + 1}/${MAX_TENTATIVES})...`);
+    await new Promise((r) => setTimeout(r, attente));
+    return getJson(url, tentative + 1);
+  }
+
   if (!response.ok) {
-    throw new Error(`Erreur API (${response.status}) : ${url}`);
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Erreur API (${response.status}) : ${url}${detail ? ` — ${detail.slice(0, 200)}` : ""}`);
   }
   return response.json();
 }
 
 async function getMeteo() {
   try {
+    if (!fs.existsSync(positionFile)) throw new Error("position.json introuvable");
+    const position = JSON.parse(fs.readFileSync(positionFile, "utf-8"));
+    const latitude = position.latitude;
+    const longitude = position.longitude;
+    if (typeof latitude !== "number" || typeof longitude !== "number") {
+      throw new Error("position.json ne contient pas de coordonnées valides");
+    }
+
     const common = `latitude=${latitude}&longitude=${longitude}&timezone=UTC&forecast_days=${FORECAST_DAYS}`;
 
     const forecast = await getJson(
@@ -88,11 +116,14 @@ async function getMeteo() {
 
     fs.writeFileSync(meteoFile, JSON.stringify(out, null, 2));
     console.log(`Fichier meteo.json mis à jour pour (${latitude}, ${longitude}) !`);
-    process.exit(0);
   } catch (error) {
     console.error("Impossible de récupérer la météo :", error.message);
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
-getMeteo();
+if (require.main === module) {
+  getMeteo();
+}
+
+module.exports = { calculerDelaiRetry, getJson, getMeteo, MAX_TENTATIVES };
