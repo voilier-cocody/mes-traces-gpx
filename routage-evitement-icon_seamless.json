@@ -1,0 +1,79 @@
+{
+  "updatedAt": "2026-12-21T05:40:21.607Z",
+  "runId": "50736279040",
+  "vent_run_id": "50736279040",
+  "mer_run_id": "50736279040",
+  "vent_updated_at": "2026-12-21T05:39:17.766Z",
+  "mer_updated_at": "2026-12-21T05:36:26.453Z",
+  "donnees_en_cache": false,
+  "active": false,
+  "type_route": "evitement",
+  "evitement_meteo": true,
+  "route_complete": false,
+  "horizon_atteint": false,
+  "horizon_prevision": {
+    "debut": "2026-12-21T00:00:00.000Z",
+    "fin": "2026-12-24T23:00:00.000Z"
+  },
+  "mode": "polaire",
+  "methode_routage": "isochrone",
+  "marge_approche_mn": 0,
+  "destination": {
+    "nom": "Destination",
+    "latitude": 42.56711516538596,
+    "longitude": 8.78019332885741,
+    "rayonArrivee_mn": 5
+  },
+  "depuis": {
+    "latitude": 43.40022145200273,
+    "longitude": 5.03229944569878
+  },
+  "position_age_min": 72686,
+  "position_perimee": true,
+  "position_max_age_min": 360,
+  "distance_mn": 172,
+  "cap_deg": 106,
+  "cap_recommande_deg": null,
+  "twa_recommande_deg": null,
+  "eta": null,
+  "eta_dans_prevision": false,
+  "duree_h": null,
+  "vitesse_moyenne_nd": null,
+  "dangersRoute": [],
+  "previsionArrivee": null,
+  "alerte_sat": "RTG EVITEMENT IMPOSSIBLE icon_seamless 2026-12-21T05:40:21.607Z",
+  "erreur": "aucune_route_sure",
+  "message": "Aucune route d'évitement ne respecte les seuils rouges dans l'horizon de prévision.",
+  "detail_erreur": null,
+  "reutilise_routage_classique": false,
+  "seuils_rouges": [
+    {
+      "code": "vent_fort",
+      "label": "Vent fort",
+      "variable": "tws",
+      "seuil": 25,
+      "unite": "nd"
+    },
+    {
+      "code": "rafales",
+      "label": "Rafales violentes",
+      "variable": "gusts",
+      "seuil": 30,
+      "unite": "nd"
+    },
+    {
+      "code": "vagues",
+      "label": "Mer très forte",
+      "variable": "wave",
+      "seuil": 2,
+      "unite": "m"
+    },
+    {
+      "code": "houle",
+      "label": "Forte houle",
+      "variable": "swell",
+      "seuil": 2,
+      "unite": "m"
+    }
+  ]
+}
