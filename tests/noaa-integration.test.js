@@ -182,6 +182,8 @@ test("télécharge un cycle NOAA puis évite tout appel tant que le cache est va
   assert.deepEqual(mer.noaa_land_cells, [mer.nx - 1]);
   assert.ok(mer.land_cells_extrapolated >= 1);
   assert.equal(mer.swell_estimation_method, "energy_difference_dirpw");
+  assert.equal(mer.partition_ratio_cells_estimated, 0);
+  assert.equal(mer.partition_ratio_estimation_method, "nearest_valid_energy_ratio_dirpw");
   assert.ok(Math.abs(mer.swell_wave_height[0][0] - 0.5) < 1e-6);
   assert.equal(mer.swell_wave_direction[0][0], 30);
   assert.deepEqual(meteo.modeles_disponibles, ["gfs_seamless"]);

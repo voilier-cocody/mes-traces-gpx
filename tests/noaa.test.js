@@ -272,6 +272,45 @@ test("estime la partition vent absente et refuse une double absence", () => {
   assert.equal(construireGrilleMer(data.reponses, data.lats, data.lons, data.pas, data.masqueGrille), null);
 });
 
+test("estime un trou intermittent de partitions depuis le ratio valide le plus proche", () => {
+  const echeances = echeancesVides();
+  const lats = [43, 43 + noaa.PAS_MER];
+  const lons = [5, 5 + noaa.PAS_MER];
+  const bbox = { latMin: lats[0], latMax: lats[1], lonMin: lons[0], lonMax: lons[1] };
+  for (const echeance of echeances) {
+    const ms = CYCLE.ms + echeance.heure * 3600000;
+    for (const lat of lats) {
+      for (const lon of lons) {
+        const totalSeul = echeance.heure === 96 && lat === lats[0] && lon === lons[0];
+        echeance.rows.push(
+          row("HTSGW", "surface", lat, lon, totalSeul ? 0.5 : Math.hypot(3, 1), ms),
+          row("DIRPW", "surface", lat, lon, totalSeul ? 250 : 30, ms)
+        );
+        if (!totalSeul) {
+          echeance.rows.push(
+            row("WVHGT", "surface", lat, lon, 3, ms),
+            row("WVDIR", "surface", lat, lon, 200, ms),
+            row("SWELL", "1 in sequence", lat, lon, 1, ms),
+            row("SWDIR", "1 in sequence", lat, lon, 10, ms)
+          );
+        }
+      }
+    }
+  }
+
+  const data = noaa.construireReponses(echeances, "mer", CYCLE, { estSurTerre: () => false }, bbox);
+  const grille = construireGrilleMer(data.reponses, data.lats, data.lons, data.pas, data.masqueGrille);
+  assert.ok(grille);
+  const cible = cellule(data, lats[0], lons[0]);
+  assert.ok(Math.abs(cible.hourly.wind_wave_height[16] - 0.5 * Math.sqrt(0.9)) < 1e-9);
+  assert.ok(Math.abs(cible.hourly.swell_wave_height[16] - 0.5 * Math.sqrt(0.1)) < 1e-9);
+  assert.equal(cible.hourly.wind_wave_direction[16], 250);
+  assert.equal(cible.hourly.swell_wave_direction[16], 250);
+  assert.equal(data.partitionRatioCellsEstimated, 1);
+  assert.equal(data.windCellsEstimated, 1);
+  assert.equal(data.swellCellsEstimated, 1);
+});
+
 test("distingue la terre NOAA persistante d’un trou marin intermittent", () => {
   const echeances = echeancesVides();
   const lats = [43, 43 + noaa.PAS_MER, 43 + 2 * noaa.PAS_MER];

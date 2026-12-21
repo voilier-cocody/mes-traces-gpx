@@ -797,6 +797,7 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
       const pNext = avancer(noeud.lat, noeud.lon, cap, distPas);
       const cellule = celluleDe(pNext.latitude, pNext.longitude);
       if (cellule < 0) continue;
+      if (!prev.grilleMer.couvre(pNext.latitude, pNext.longitude)) continue;
       const premierSegmentLibre = noeud.step === 0 && modeDepartTerre;
       const dansMargeCotiere = modeDepartTerre && masque.estSurTerre(noeud.lat, noeud.lon, margeTerreMn);
       const margeSegment = dansMargeCotiere ? 0 : margeTerreMn;

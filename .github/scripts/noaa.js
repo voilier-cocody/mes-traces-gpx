@@ -395,7 +395,7 @@ function identifierTerreNoaa(reponses, nbHeures) {
 }
 
 function completerPartitionsMer(reponses, nbHeures, masque) {
-  const estimations = { windCellsEstimated: 0, swellCellsEstimated: 0 };
+  const estimations = { windCellsEstimated: 0, swellCellsEstimated: 0, partitionRatioCellsEstimated: 0 };
   for (const response of reponses) {
     const hourly = response.hourly;
     const surTerre = masque && typeof masque.estSurTerre === "function" && masque.estSurTerre(response.latitude, response.longitude, 0);
@@ -421,6 +421,38 @@ function completerPartitionsMer(reponses, nbHeures, masque) {
           hourly.swell_wave_direction[h] = totalD;
           estimations.swellCellsEstimated++;
         }
+      }
+      const ratiosValides = [];
+      for (let h = 0; h < nbHeures; h++) {
+        const valeurs = [
+          hourly.wind_wave_height[h], hourly.wind_wave_direction[h],
+          hourly.swell_wave_height[h], hourly.swell_wave_direction[h],
+        ];
+        if (!valeurs.every((v) => Number.isFinite(v))) continue;
+        const energieVent = valeurs[0] * valeurs[0];
+        const energieHoule = valeurs[2] * valeurs[2];
+        const energieTotale = energieVent + energieHoule;
+        if (energieTotale > 0) ratiosValides.push({ h, ratioVent: energieVent / energieTotale });
+      }
+      for (let h = 0; h < nbHeures; h++) {
+        const ventAbsent = hourly.wind_wave_height[h] === null && hourly.wind_wave_direction[h] === null;
+        const houleAbsente = hourly.swell_wave_height[h] === null && hourly.swell_wave_direction[h] === null;
+        const totalH = hourly._total_wave_height[h];
+        const totalD = hourly._total_wave_direction[h];
+        if (!ventAbsent || !houleAbsente || !Number.isFinite(totalH) || !Number.isFinite(totalD)) continue;
+        let source = null;
+        for (const candidat of ratiosValides) {
+          if (candidat.h === h) continue;
+          if (!source || Math.abs(candidat.h - h) < Math.abs(source.h - h)) source = candidat;
+        }
+        if (!source) continue;
+        hourly.wind_wave_height[h] = totalH * Math.sqrt(source.ratioVent);
+        hourly.wind_wave_direction[h] = totalD;
+        hourly.swell_wave_height[h] = totalH * Math.sqrt(1 - source.ratioVent);
+        hourly.swell_wave_direction[h] = totalD;
+        estimations.windCellsEstimated++;
+        estimations.swellCellsEstimated++;
+        estimations.partitionRatioCellsEstimated++;
       }
     }
     delete hourly._total_wave_height;
@@ -511,7 +543,7 @@ function construireReponses(echeances, produit, cycle, masque = null, bbox = nul
   }
   let terreNoaa = [];
   let masqueGrille = masque;
-  let estimations = { windCellsEstimated: 0, swellCellsEstimated: 0 };
+  let estimations = { windCellsEstimated: 0, swellCellsEstimated: 0, partitionRatioCellsEstimated: 0 };
   if (produit === "mer") {
     terreNoaa = identifierTerreNoaa(reponses, heures.length);
     const cellulesTerre = new Set(reponses.filter((r, i) => terreNoaa[i]).map((r) => cleCoordonnee(r.latitude, r.longitude)));
@@ -681,6 +713,8 @@ async function telechargerEtPublier(cycle, brut, position, maintenantMs, fichier
     grilleMer.wind_wave_estimation_method = "energy_difference_dirpw";
     grilleMer.swell_cells_estimated = merBrut.swellCellsEstimated;
     grilleMer.swell_estimation_method = "energy_difference_dirpw";
+    grilleMer.partition_ratio_cells_estimated = merBrut.partitionRatioCellsEstimated;
+    grilleMer.partition_ratio_estimation_method = "nearest_valid_energy_ratio_dirpw";
     const ventHoraire = interpolerHoraire(grilleVent, { u: false, v: false, gusts: false }, cycle);
     const merHoraire = interpolerHoraire(grilleMer, {
       wind_wave_height: false,
