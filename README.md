@@ -82,9 +82,12 @@ Les partitions directes `WVHGT/WVDIR` et `SWELL:1`/`SWDIR:1` sont prioritaires. 
 paire manque sur une cellule marine, l’autre partition et le total `HTSGW/DIRPW` permettent une
 estimation : vent `sqrt(max(HTSGW² − SWELL², 0))`, houle `sqrt(max(HTSGW² − WVHGT², 0))`, avec la
 direction `DIRPW`. Les compteurs `wind_wave_cells_estimated` et `swell_cells_estimated`, ainsi que les
-méthodes associées, rendent ces estimations visibles. Une double absence ou une partition partielle
-reste bloquante. Les cellules dont toutes ces variables sont absentes à **toutes** les échéances sont
-traitées comme terre NOAA : leurs indices sont publiés dans `noaa_land_cells`, leur nombre dans
+méthodes associées, rendent ces estimations visibles. Pour une double absence intermittente avec un
+total disponible, le ratio d’énergie de l’échéance valide la plus proche dans la même cellule répartit
+le total courant entre les deux partitions, avec `DIRPW` comme direction ; `partition_ratio_cells_estimated`
+et `partition_ratio_estimation_method` exposent ce cas. Une double absence sans source valide ou une
+partition partielle reste bloquante. Les cellules dont toutes ces variables sont absentes à **toutes**
+les échéances sont traitées comme terre NOAA : leurs indices sont publiés dans `noaa_land_cells`, leur nombre dans
 `noaa_land_cells_count`, et ce masque est combiné à celui de l’A*. Une grille non régulière ou un GRIB
 invalide bloque également la publication. Les valeurs terrestres absentes peuvent être extrapolées
 avec le masque combiné et comptées dans `land_cells_extrapolated`.
@@ -118,7 +121,8 @@ une pénalité de 0,08 h par virement et une pénalité de rotation proportionn
 action d’attente permet de rester sur place si le point est sûr à l’heure candidate, évitant des
 allers-retours artificiels pour laisser passer un danger ; elle est interdite au départ sur terre et
 publiée dans le GPX par `<rtx:attente>1</rtx:attente>`. Les segments sont validés contre le masque
-de terre tous les 0,5 mn, y compris l’approche finale.
+de terre tous les 0,5 mn, y compris l’approche finale. Les candidats hors de la grille de prévisions
+marine sont ignorés sans interrompre les autres recherches.
 Si aucune route sûre ne rejoint la destination dans l’horizon, le calcul échoue explicitement au
 lieu d’utiliser un repli glouton. L’ETA correspond à l’entrée dans le rayon d’arrivée ; le GPX
 conserve ce point puis ajoute la destination pour l’affichage.

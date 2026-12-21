@@ -193,6 +193,17 @@ test("l’évitement refuse une destination rouge même si l’approche est sain
   assert.equal(calculer({ arrivee, prev, rayon: 1, evitement: true }), null);
 });
 
+test("A* ignore les candidats hors de la grille marine sans annuler la route", () => {
+  const depart = { latitude: 43, longitude: 5 };
+  const arrivee = { latitude: 43, longitude: 6 };
+  const prev = prevAvecVent(() => 10);
+  prev.grilleMer.couvre = (lat, lon) => lat >= 42.9 && lat <= 43.1 && lon >= 5 && lon <= 6;
+  const sim = calculer({ depart, arrivee, prev, rayon: 1, evitement: true });
+
+  assert.ok(sim);
+  assert.ok(sim.track.every((point) => prev.grilleMer.couvre(point.lat, point.lon)));
+});
+
 test("A* attend sur place plutôt que de zigzaguer quand tous les déplacements sont rouges", () => {
   const depart = { latitude: 43, longitude: 5 };
   const arrivee = { latitude: 43, longitude: 6 };
