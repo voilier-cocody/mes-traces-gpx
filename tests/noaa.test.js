@@ -432,8 +432,10 @@ test("le workflow installe wgrib2 et ne lance que le fournisseur NOAA GFS", () =
   assert.match(workflow, /NOAA-EMC\/wgrib2\.git/);
   assert.match(workflow, /BUILD_TESTING=OFF/);
   assert.match(workflow, /cmake --build/);
+  assert.match(workflow, /NOAA_WGRIB2: \$\{\{ runner\.temp \}\}\/noaa-tools\/bin\/wgrib2/);
+  assert.match(workflow, /version="\$\("\$NOAA_WGRIB2" -version/);
   assert.match(workflow, /test "\$version" = "3\.8\.0"/);
-  assert.doesNotMatch(workflow, /NCEPLIBS-g2c|OpenJPEG|wgrib2 -v(?:\s|$)/);
+  assert.doesNotMatch(workflow, /GITHUB_PATH|NCEPLIBS-g2c|OpenJPEG|wgrib2 -v(?:\s|$)/);
   assert.match(workflow, /node \.github\/scripts\/noaa\.js/);
   assert.match(workflow, /MODELES: gfs_seamless/);
   assert.match(workflow, /METEO_SOURCE: noaa/);
