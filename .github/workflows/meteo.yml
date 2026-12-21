@@ -20,6 +20,7 @@ jobs:
       METEO_SOURCE: noaa
       NOAA_FORECAST_HOURS: "96"
       NOAA_CYCLE_DELAY_H: "5"
+      NOAA_WGRIB2: ${{ runner.temp }}/noaa-tools/bin/wgrib2
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,8 +49,7 @@ jobs:
 
       - name: Vérifier wgrib2
         run: |
-          echo "$RUNNER_TEMP/noaa-tools/bin" >> "$GITHUB_PATH"
-          version="$(wgrib2 -version 2>&1 || true)"
+          version="$("$NOAA_WGRIB2" -version 2>&1 || true)"
           echo "$version"
           test "$version" = "3.8.0"
 
