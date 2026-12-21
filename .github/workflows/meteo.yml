@@ -4,17 +4,6 @@ on:
   schedule:
     - cron: "18 0,6,12,18 * * *"
   workflow_dispatch:
-    inputs:
-      modele:
-        description: "Modèle météo Open-Meteo (vide = les 3 modèles : GFS, ICON, ECMWF)"
-        required: false
-        default: ""
-        type: choice
-        options:
-          - ""
-          - gfs_seamless
-          - ecmwf_ifs025
-          - icon_seamless
 
 concurrency:
   group: mes-traces-gpx-production
@@ -27,6 +16,10 @@ permissions:
 jobs:
   update-meteo:
     runs-on: ubuntu-latest
+    env:
+      METEO_SOURCE: noaa
+      NOAA_FORECAST_HOURS: "96"
+      NOAA_CYCLE_DELAY_H: "5"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,29 +29,38 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Récupérer la météo
-        id: meteo
-        run: node .github/scripts/meteo.js
+      - name: Restaurer le cache wgrib2
+        id: wgrib2-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/noaa-tools
+          key: ${{ runner.os }}-${{ runner.arch }}-noaa-tools-wgrib2-3.8.0-v2
 
-      - name: Grille marine 2D sur toute la zone de routage
-        run: node .github/scripts/mer.js
-
-      # Non bloquant : si une grille vent échoue (rate limit Open-Meteo), on valide quand
-      # même meteo.json/routage-*.json ; le routage retombe sur l'API forecast directe.
-      - name: Grilles de vent, une par modèle (mêmes prévisions que les routages)
-        continue-on-error: true
-        env:
-          MODELES: ${{ inputs.modele || 'gfs_seamless icon_seamless ecmwf_ifs025' }}
+      - name: Compiler wgrib2
+        if: steps.wgrib2-cache.outputs.cache-hit != 'true'
         run: |
-          for m in $MODELES; do
-            echo "=== Grille vent $m ==="
-            MODELE_METEO=$m node .github/scripts/vent.js || echo "vent $m en échec (non bloquant)"
-          done
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake
+          git clone --depth 1 --branch v3.8.0 https://github.com/NOAA-EMC/wgrib2.git "$RUNNER_TEMP/wgrib2-src"
+          cmake -S "$RUNNER_TEMP/wgrib2-src" -B "$RUNNER_TEMP/wgrib2-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/noaa-tools" -DBUILD_LIB=OFF -DBUILD_SHARED_LIB=OFF -DBUILD_WGRIB=OFF -DBUILD_TESTING=OFF
+          cmake --build "$RUNNER_TEMP/wgrib2-build" --parallel 2
+          cmake --install "$RUNNER_TEMP/wgrib2-build"
 
-      - name: Calculer les routages vers le waypoint d'arrivée (un par modèle, polaire du voilier)
+      - name: Vérifier wgrib2
+        run: |
+          echo "$RUNNER_TEMP/noaa-tools/bin" >> "$GITHUB_PATH"
+          version="$(wgrib2 -version 2>&1 || true)"
+          echo "$version"
+          test "$version" = "3.8.0"
+
+      - name: Récupérer le cycle NOAA NOMADS et les grilles GFS
+        id: meteo
+        run: node .github/scripts/noaa.js
+
+      - name: Calculer le routage GFS vers le waypoint d'arrivée
         id: routage
         env:
-          MODELES: ${{ inputs.modele || 'gfs_seamless icon_seamless ecmwf_ifs025' }}
+          MODELES: gfs_seamless
         run: |
           for m in $MODELES; do
             echo "=== Routage $m ==="

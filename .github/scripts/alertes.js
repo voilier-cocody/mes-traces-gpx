@@ -175,7 +175,11 @@ async function verifierAlertes() {
   const positionAgeMin = agePositionMin(position, maintenant.getTime());
   const positionIncertaine = positionEstPerimee(positionAgeMin);
   const routagesIndisponibles = process.env.INCLURE_ROUTAGES === "false";
-  const routagesLus = routagesIndisponibles ? [] : lireRoutages();
+  const tousRoutages = routagesIndisponibles ? [] : lireRoutages();
+  const modelesDisponibles = Array.isArray(meteo.modeles_disponibles) ? meteo.modeles_disponibles : null;
+  const routagesLus = modelesDisponibles
+    ? tousRoutages.filter((r) => modelesDisponibles.includes(r.modele))
+    : tousRoutages;
   const routages = routagesLus.filter((r) => !r.evitement && r.data.active === true);
   const routagesEvitement = routages.map(function(r) {
     return routagesLus.find((e) => e.evitement && e.modele === r.modele) || {
