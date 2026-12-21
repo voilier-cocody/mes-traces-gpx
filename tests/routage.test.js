@@ -26,3 +26,13 @@ test("reste compatible avec les segments GPX sans mode moteur", () => {
   const gpx = fabriquerGpx("Test", [point]);
   assert.doesNotMatch(gpx, /<rtx:moteur>/);
 });
+
+test("écrit explicitement les temps d’attente dans le GPX", () => {
+  const gpx = fabriquerGpx("Test", [
+    { ...point, vitesse: 0, auMoteur: false, attente: true },
+    { ...point, auMoteur: false, attente: false },
+  ]);
+
+  assert.equal(gpx.match(/<rtx:attente>1<\/rtx:attente>/g).length, 1);
+  assert.match(gpx, /<rtx:vitesse_nd>0<\/rtx:vitesse_nd>/);
+});

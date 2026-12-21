@@ -40,6 +40,7 @@ const ISOCHRONE_CAP_PAS_DEG = 15;
 const ISOCHRONE_DT_H = 1;
 const ISOCHRONE_MAX_ITERATIONS = 500000;
 const PENALITE_VIREMENT_H = 0.08; // ~5 min équivalentes par changement d'amure
+const PENALITE_ROTATION_PAR_DEG_H = 1 / 180;
 
 // --- LECTURE DES FICHIERS DE CONFIGURATION ---
 
@@ -290,7 +291,7 @@ if (!masque) return true;
 const dist = distanceMn(lat1, lon1, lat2, lon2);
 if (dist <= 0) return !masque.estSurTerre(lat1, lon1, margeMn);
 const cap = capDeg(lat1, lon1, lat2, lon2);
-const pas = Math.max(1.5, Math.min(3, dist / 3));
+const pas = Math.min(0.5, dist);
 for (let d = pas; d <= dist; d += pas) {
 const p = avancer(lat1, lon1, cap, d);
 if (masque.estSurTerre(p.latitude, p.longitude, margeMn)) return false;
@@ -681,8 +682,9 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
     if (i < 0 || i >= nLat || j < 0 || j >= nLon) return -1;
     return i * nLon + j;
   }
-  function cle(step, cellule, amure) {
-    return step + ":" + cellule + ":" + amure;
+  function cle(step, cellule, amure, cap) {
+    const secteurCap = Math.round(norm360(cap) / ISOCHRONE_CAP_PAS_DEG) % (360 / ISOCHRONE_CAP_PAS_DEG);
+    return step + ":" + cellule + ":" + amure + ":" + secteurCap;
   }
   function heuristique(noeud) {
     return distanceMn(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude) / vitesseMax;
@@ -714,7 +716,7 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
         t: a.t, s: a.s, lat: a.lat, lon: a.lon,
         cap: b.cap, twa: b.twa, tws: mPoint.tws, gusts: mPoint.gusts, wdir: mPoint.wdir,
         wave: mPoint.wave, waveDir: mPoint.waveDir, swell: mPoint.swell, swellDir: mPoint.swellDir,
-        vitesse: b.vitesse, auMoteur: b.auMoteur, contournement: false
+        vitesse: b.vitesse, auMoteur: b.auMoteur, attente: Boolean(b.attente), contournement: false
       });
     }
     const capFin = capDeg(dernier.lat, dernier.lon, arrivee.latitude, arrivee.longitude);
@@ -727,13 +729,13 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
       t: dernier.t, s: dernier.s, lat: dernier.lat, lon: dernier.lon,
       cap: capFin, twa: twaFin, tws: mDernier.tws, gusts: mDernier.gusts, wdir: mDernier.wdir,
       wave: mDernier.wave, waveDir: mDernier.waveDir, swell: mDernier.swell, swellDir: mDernier.swellDir,
-      vitesse: 0, auMoteur: false, contournement: false
+      vitesse: 0, auMoteur: false, attente: false, contournement: false
     });
     track.push({
       t: dernier.t, s: distanceTotale, lat: arrivee.latitude, lon: arrivee.longitude,
       cap: capFin, twa: twaFin, tws: mFin.tws, gusts: mFin.gusts, wdir: mFin.wdir,
       wave: mFin.wave, waveDir: mFin.waveDir, swell: mFin.swell, swellDir: mFin.swellDir,
-      vitesse: 0, auMoteur: false, contournement: false
+      vitesse: 0, auMoteur: false, attente: false, contournement: false
     });
     const dureeH = (dernier.t - tDepartMs) / 3600000;
     return {
@@ -762,7 +764,7 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
 
   const tas = creerTasAstar();
   const meilleurs = new Map();
-  const cleDepart = cle(0, celluleDe(depart.latitude, depart.longitude), 0);
+  const cleDepart = cle(0, celluleDe(depart.latitude, depart.longitude), 0, departNoeud.cap);
   meilleurs.set(cleDepart, { cost: 0, noeud: departNoeud });
   tas.push({ f: heuristique(departNoeud), cost: 0, cle: cleDepart, noeud: departNoeud });
   let iterations = 0;
@@ -776,21 +778,26 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
     if (noeud.step >= maxPas) continue;
     const m = météo(noeud);
     const capBut = capDeg(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude);
-    const candidats = [capBut, m.wdir + twaMin, m.wdir - twaMin, noeud.cap];
+    const candidats = [capBut, m.wdir + twaMin, m.wdir - twaMin, noeud.cap, null];
     for (let cap = 0; cap < 360; cap += ISOCHRONE_CAP_PAS_DEG) candidats.push(cap);
     const capsVus = new Set();
 
     for (const capBrut of candidats) {
-      const evaluation = evaluerAllure(m, capBrut, twaMin, vitesseVoileFn, vitesseFn);
+      const attente = capBrut === null;
+      const evaluation = attente ? {
+        cap: noeud.cap, twa: noeud.twa, amure: noeud.amure, auMoteur: false, vitesse: 0
+      } : evaluerAllure(m, capBrut, twaMin, vitesseVoileFn, vitesseFn);
       const cap = norm360(evaluation.cap);
-      const cleCap = Math.round(cap * 10) / 10;
+      const cleCap = attente ? "attente" : Math.round(cap * 10) / 10;
       if (capsVus.has(cleCap)) continue;
       capsVus.add(cleCap);
       const distPas = evaluation.vitesse * ISOCHRONE_DT_H;
-      if (!(distPas > 0)) continue;
+      if (attente ? distPas !== 0 : !(distPas > 0)) continue;
+      if (attente && noeud.step === 0 && modeDepartTerre) continue;
       const pNext = avancer(noeud.lat, noeud.lon, cap, distPas);
       const cellule = celluleDe(pNext.latitude, pNext.longitude);
       if (cellule < 0) continue;
+      if (!prev.grilleMer.couvre(pNext.latitude, pNext.longitude)) continue;
       const premierSegmentLibre = noeud.step === 0 && modeDepartTerre;
       const dansMargeCotiere = modeDepartTerre && masque.estSurTerre(noeud.lat, noeud.lon, margeTerreMn);
       const margeSegment = dansMargeCotiere ? 0 : margeTerreMn;
@@ -803,9 +810,11 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
         if (depassementsRouges(mNext).length > 0) continue;
       }
       const changement = noeud.amure !== 0 && evaluation.amure !== 0 && noeud.amure !== evaluation.amure;
-      const cost = noeud.cost + ISOCHRONE_DT_H + (changement ? PENALITE_VIREMENT_H : 0);
+      const rotation = noeud.step === 0 ? 0 : Math.abs(ecartCap(cap, noeud.cap));
+      const cost = noeud.cost + ISOCHRONE_DT_H + (changement ? PENALITE_VIREMENT_H : 0) +
+        rotation * PENALITE_ROTATION_PAR_DEG_H;
       const step = noeud.step + 1;
-      const cleSuivant = cle(step, cellule, evaluation.amure);
+      const cleSuivant = cle(step, cellule, evaluation.amure, cap);
       const ancien = meilleurs.get(cleSuivant);
       if (ancien && ancien.cost < cost) continue;
       if (ancien && ancien.cost === cost &&
@@ -815,7 +824,7 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
         cap: cap, twa: evaluation.twa, tws: m.tws, gusts: m.gusts, wdir: m.wdir,
         wave: m.wave, waveDir: m.waveDir, swell: m.swell, swellDir: m.swellDir,
         vitesse: evaluation.vitesse, auMoteur: evaluation.auMoteur, amure: evaluation.amure,
-        parent: noeud, cost: cost, meteoEvitement: mNext
+        attente, parent: noeud, cost: cost, meteoEvitement: mNext
       };
       meilleurs.set(cleSuivant, { cost: cost, noeud: suivant });
       tas.push({ f: cost + heuristique(suivant), cost: cost, cle: cleSuivant, noeud: suivant });
@@ -934,6 +943,7 @@ function fabriquerGpx(titre, segments, horizon = null) {
       (typeof e.waveDir === "number" ? '<rtx:dir_vagues_deg>' + Math.round(e.waveDir) + '</rtx:dir_vagues_deg>' : '') +
       (typeof e.swell === "number" ? '<rtx:houle_m>' + (Math.round(e.swell * 10) / 10) + '</rtx:houle_m>' : '') +
       (typeof e.swellDir === "number" ? '<rtx:dir_houle_deg>' + Math.round(e.swellDir) + '</rtx:dir_houle_deg>' : '') +
+      (e.attente ? '<rtx:attente>1</rtx:attente>' : '') +
       (e.contournement ? '<rtx:contournement>1</rtx:contournement>' : '') +
       '</extensions></trkpt>';
   }).join("\n");
