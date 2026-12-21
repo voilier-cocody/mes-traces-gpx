@@ -268,6 +268,23 @@ return false;
 }
 };
 }
+function combinerMasqueMer(masque, grilleMer) {
+  if (!grilleMer || !grilleMer.aMasqueNoaa || typeof grilleMer.estTerreNoaa !== "function") return masque;
+  return {
+    resDeg: masque ? masque.resDeg : grilleMer.resDeg,
+    estSurTerre: function(lat, lon, margeMn) {
+      if (grilleMer.estTerreNoaa(lat, lon)) return true;
+      if (masque && masque.estSurTerre(lat, lon, margeMn)) return true;
+      if (margeMn > 0) {
+        for (let k = 0; k < 8; k++) {
+          const p = avancer(lat, lon, k * 45, margeMn);
+          if (grilleMer.estTerreNoaa(p.latitude, p.longitude)) return true;
+        }
+      }
+      return false;
+    },
+  };
+}
 function segmentLibre(lat1, lon1, lat2, lon2, masque, margeMn) {
 if (!masque) return true;
 const dist = distanceMn(lat1, lon1, lat2, lon2);
@@ -364,6 +381,8 @@ return { tws: tws, wdir: wdir, gusts: gusts };
 return {
 runId: g.runId || null,
 updatedAt: g.updatedAt,
+source: g.source || null,
+cycleId: g.cycle_id || null,
 times: g.times,
 timesMs: timesMs,
 couvre: function(lat, lon) {
@@ -375,6 +394,11 @@ return ventAuTemps(lat, lon, timesMs[hIdx]);
 },
 ventAuTemps: ventAuTemps
 };
+}
+function estSourceNoaa(...sources) {
+return sources.some(function(source) {
+return source === "noaa" || typeof source === "string" && source.startsWith("NOAA NOMADS");
+});
 }
 function normaliser(reponse, variables) {
 if (reponse && reponse.error) {
@@ -405,6 +429,10 @@ function grilleMerValide(m, maintenantMs = Date.now(), runId = "") {
   for (const v of VARIABLES_MER) {
     if (!serieGrilleValide(m[v], m.times.length, nbCellules)) return false;
   }
+  const noaa = typeof m.source === "string" && m.source.startsWith("NOAA NOMADS");
+  if (noaa && !Array.isArray(m.noaa_land_cells)) return false;
+  if (Array.isArray(m.noaa_land_cells) && (m.noaa_land_cells_count !== m.noaa_land_cells.length ||
+    m.noaa_land_cells.some((idx) => !Number.isInteger(idx) || idx < 0 || idx >= nbCellules))) return false;
   const timesMs = m.times.map(parseTimeUtcMs);
   return timesCouvrentInstant(timesMs, maintenantMs) && estDonneeFraiche(m, maintenantMs, runId);
 }
@@ -454,12 +482,25 @@ function lireGrilleMer(maintenantMs = Date.now(), data = lireJson(merFile), runI
     return angulaire ? lerpAngle(a, b, ft) : lerp(a, b, ft);
   }
 
+  const noaaLandCells = Array.isArray(g.noaa_land_cells) ? new Set(g.noaa_land_cells) : null;
+  function estTerreNoaa(lat, lon) {
+    if (!noaaLandCells || !couvre(lat, lon)) return false;
+    const i = Math.round((lon - g.lo1) / g.dx);
+    const j = Math.round((g.la1 - lat) / g.dy);
+    return noaaLandCells.has(j * g.nx + i);
+  }
+
   return {
     runId: g.runId || null,
     updatedAt: g.updatedAt,
+    source: g.source || null,
+    cycleId: g.cycle_id || null,
     times: g.times,
     timesMs,
+    resDeg: Math.max(g.dx, g.dy),
     couvre,
+    aMasqueNoaa: Boolean(noaaLandCells && noaaLandCells.size > 0),
+    estTerreNoaa,
     merAuTemps: function(lat, lon, tMs) {
       return {
         wave: serieAuTemps(g.wind_wave_height, lat, lon, tMs),
@@ -472,10 +513,21 @@ function lireGrilleMer(maintenantMs = Date.now(), data = lireJson(merFile), runI
 }
 async function previsionsRoute(points, grille, maintenantMs = Date.now()) {
 const grilleMer = lireGrilleMer(maintenantMs);
-if (!grilleMer) throw new Error("mer.json absent, périmé ou incomplet : grille marine 2D requise");
+const noaa = estSourceNoaa(
+process.env.METEO_SOURCE,
+grille && grille.source,
+grilleMer && grilleMer.source,
+(lireJson(grilleVentFile) || {}).source,
+(lireJson(merFile) || {}).source
+);
+if (!grilleMer) {
+if (noaa) throw new Error("Grille marine NOAA absente, périmée ou incomplète : aucun repli Open-Meteo");
+throw new Error("mer.json absent, périmé ou incomplet : grille marine 2D requise");
+}
 const lats = points.map(function(p) { return p.latitude.toFixed(4); }).join(",");
 const lons = points.map(function(p) { return p.longitude.toFixed(4); }).join(",");
 if (grille && points.some((p) => !grille.couvre(p.latitude, p.longitude))) {
+if (noaa) throw new Error("La grille vent NOAA ne couvre pas toute la route : aucun repli Open-Meteo");
 console.warn(`vent-${MODELE_METEO}.json ne couvre pas toute la route : repli sur l'API forecast.`);
 grille = null;
 }
@@ -492,6 +544,7 @@ ws.push(a); wd.push(b); wg.push(c);
 }
 f = { time: grille.times, wind_speed_10m: ws, wind_direction_10m: wd, wind_gusts_10m: wg };
 } else {
+if (noaa) throw new Error("Grille vent NOAA absente, périmée ou incomplète : aucun repli Open-Meteo");
 console.warn(`vent-${MODELE_METEO}.json absent, périmé ou incomplet : repli sur l'API forecast (modèle ${MODELE_METEO}).`);
 const commonVent = `latitude=${lats}&longitude=${lons}&timezone=UTC&forecast_days=${FORECAST_DAYS}&models=${MODELE_METEO}`;
 const forecast = await getJson(
@@ -964,7 +1017,7 @@ vitesseFn = function() { return v; };
 vitesseVoileFn = function() { return v; };
 console.warn("polaire.json absente ou invalide : ETA à vitesse constante (" + v + " nd).");
 }
-const masque = construireMasqueTerre();
+const masque = combinerMasqueMer(construireMasqueTerre(), prev.grilleMer);
 const margeTerreMn = typeof destination.margeTerre_mn === "number" && destination.margeTerre_mn >= 0
 ? destination.margeTerre_mn : MARGE_TERRE_DEFAUT_MN;
 if (masque) {
@@ -1165,7 +1218,9 @@ grilleVentValide,
 grilleMerValide,
 lireGrilleVent,
 lireGrilleMer,
+combinerMasqueMer,
 previsionsRoute,
+estSourceNoaa,
 previsionAuWaypoint,
 dangersSurRoute,
 };

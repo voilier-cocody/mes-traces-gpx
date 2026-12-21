@@ -118,7 +118,11 @@ test("distingue les dangers classiques, l’alternative sûre et l’évitement 
     time: new Date(Date.now() + (i + 1) * 3600000).toISOString().slice(0, 16),
     wind_speed_kn: 10, wind_gusts_kn: 15, wave_height_m: 1, swell_height_m: 1,
   }));
-  fs.writeFileSync(path.join(root, "meteo.json"), JSON.stringify({ updatedAt: new Date().toISOString(), hourly }));
+  fs.writeFileSync(path.join(root, "meteo.json"), JSON.stringify({
+    updatedAt: new Date().toISOString(),
+    modeles_disponibles: ["gfs_seamless"],
+    hourly,
+  }));
 
   function route(evitement, active = true) {
     const eta = new Date(Date.now() + (evitement ? 3 : 2) * 3600000).toISOString();
@@ -153,6 +157,8 @@ test("distingue les dangers classiques, l’alternative sûre et l’évitement 
 
   fs.writeFileSync(path.join(root, "routage-gfs_seamless.json"), JSON.stringify(route(false)));
   fs.writeFileSync(path.join(root, "routage-evitement-gfs_seamless.json"), JSON.stringify(route(true)));
+  fs.writeFileSync(path.join(root, "routage-icon_seamless.json"), JSON.stringify(route(false)));
+  fs.writeFileSync(path.join(root, "routage-evitement-icon_seamless.json"), JSON.stringify(route(true)));
   let result = run();
   assert.equal(result.status, 0, result.stderr || result.stdout);
   let state = JSON.parse(fs.readFileSync(path.join(root, "alertes.json"), "utf8"));
