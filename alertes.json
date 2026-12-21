@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-21T15:56:15.201Z",
-  "fenetreHeures": 31,
+  "updatedAt": "2026-12-21T16:39:46.729Z",
+  "fenetreHeures": 32,
   "active": false,
   "indetermine": true,
-  "position_age_min": 73302,
+  "position_age_min": 73345,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [],
@@ -14,16 +14,16 @@
       "modele": "gfs_seamless",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-22T22:56:14.378Z",
-      "duree_h": 31,
+      "eta": "2026-12-23T00:39:45.571Z",
+      "duree_h": 32,
       "erreur": null
     },
     {
       "modele": "gfs_seamless",
       "type_route": "evitement",
       "active": true,
-      "eta": "2026-12-22T22:56:14.378Z",
-      "duree_h": 31,
+      "eta": "2026-12-23T00:39:45.571Z",
+      "duree_h": 32,
       "erreur": null
     }
   ],

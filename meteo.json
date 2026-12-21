@@ -1,8 +1,8 @@
 {
   "latitude": 43.40022145200273,
   "longitude": 5.03229944569878,
-  "updatedAt": "2026-12-21T15:55:17.146Z",
-  "runId": "50839487364",
+  "updatedAt": "2026-12-21T16:38:51.670Z",
+  "runId": "50848324913",
   "source": "NOAA NOMADS GFS + GFS-Wave",
   "cycle_id": "2026122106",
   "cycle_debut": "2026-12-21T06:00:00.000Z",
@@ -12,14 +12,14 @@
     "gfs_seamless"
   ],
   "current": {
-    "time": "2026-12-21T15:00",
-    "wind_speed_kn": 16.8,
-    "wind_direction": 325,
-    "wind_gusts_kn": 25.3,
-    "wave_height_m": 0.93,
-    "wave_direction": 290,
-    "swell_height_m": 0.48,
-    "swell_direction": 261,
+    "time": "2026-12-21T16:00",
+    "wind_speed_kn": 16.1,
+    "wind_direction": 328,
+    "wind_gusts_kn": 24.4,
+    "wave_height_m": 0.72,
+    "wave_direction": 296,
+    "swell_height_m": 0.64,
+    "swell_direction": 262,
     "sea_surface_temperature_c": null
   },
   "hourly": [
