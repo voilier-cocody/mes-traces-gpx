@@ -20,7 +20,6 @@ jobs:
       METEO_SOURCE: noaa
       NOAA_FORECAST_HOURS: "96"
       NOAA_CYCLE_DELAY_H: "5"
-      NOAA_WGRIB2: ${{ runner.temp }}/noaa-tools/bin/wgrib2
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,6 +47,8 @@ jobs:
           cmake --install "$RUNNER_TEMP/wgrib2-build"
 
       - name: Vérifier wgrib2
+        env:
+          NOAA_WGRIB2: ${{ runner.temp }}/noaa-tools/bin/wgrib2
         run: |
           version="$("$NOAA_WGRIB2" -version 2>&1 || true)"
           echo "$version"
@@ -55,6 +56,8 @@ jobs:
 
       - name: Récupérer le cycle NOAA NOMADS et les grilles GFS
         id: meteo
+        env:
+          NOAA_WGRIB2: ${{ runner.temp }}/noaa-tools/bin/wgrib2
         run: node .github/scripts/noaa.js
 
       - name: Calculer le routage GFS vers le waypoint d'arrivée
