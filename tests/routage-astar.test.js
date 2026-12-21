@@ -6,6 +6,7 @@ const START = Date.parse("2026-01-01T00:00:00Z");
 const RAYON_TERRE_MN = 3440.065;
 
 function toRad(d) { return d * Math.PI / 180; }
+function ecartCap(a, b) { return ((a - b + 540) % 360) - 180; }
 
 function distanceMn(a, b) {
   const lat1 = toRad(a.latitude ?? a.lat), lon1 = toRad(a.longitude ?? a.lon);
@@ -190,4 +191,24 @@ test("l’évitement refuse une destination rouge même si l’approche est sain
   const prev = prevAvecVent((lat, lon) => lon > 5.95 ? 30 : 10);
   assert.ok(calculer({ arrivee, prev, rayon: 1 }));
   assert.equal(calculer({ arrivee, prev, rayon: 1, evitement: true }), null);
+});
+
+test("A* attend sur place plutôt que de zigzaguer quand tous les déplacements sont rouges", () => {
+  const depart = { latitude: 43, longitude: 5 };
+  const arrivee = { latitude: 43, longitude: 6 };
+  const prev = prevAvecVent((lat, lon, t) => {
+    const horsDepart = Math.abs(lat - depart.latitude) > 1e-9 || Math.abs(lon - depart.longitude) > 1e-9;
+    return horsDepart && t < START + 4 * 3600000 ? 30 : 10;
+  });
+  const sim = calculer({ depart, arrivee, prev, rayon: 1, evitement: true });
+
+  assert.ok(sim);
+  const attentes = sim.track.filter((point) => point.attente);
+  assert.equal(attentes.length, 3);
+  assert.ok(attentes.every((point) => point.vitesse === 0 && point.lat === depart.latitude && point.lon === depart.longitude));
+  assert.equal(sim.duree_h, 3 + Math.ceil((distanceMn(depart, arrivee) - 1) / 5));
+  const capsMobiles = sim.track.filter((point) => point.vitesse > 0).map((point) => point.cap);
+  for (let i = 1; i < capsMobiles.length; i += 1) {
+    assert.ok(Math.abs(ecartCap(capsMobiles[i], capsMobiles[i - 1])) <= 30.001);
+  }
 });

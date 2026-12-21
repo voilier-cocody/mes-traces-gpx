@@ -112,9 +112,13 @@ empêche les notifications de danger ou de fin basées sur des données non fiab
 ### Algorithme de routage
 
 Le routeur utilise une recherche **A\* spatio-temporelle** dont l’état contient la cellule
-spatiale, le pas de temps et l’amure. Le coût additionne les heures de navigation et une pénalité
-de 0,08 h par virement ; l’heuristique est la distance restante divisée par la vitesse maximale de
-la polaire. Les segments sont validés contre le masque de terre, y compris l’approche finale.
+spatiale, le pas de temps, l’amure et le secteur de cap. Le coût additionne les heures de navigation,
+une pénalité de 0,08 h par virement et une pénalité de rotation proportionnelle à l’angle (1 h pour
+180°) ; l’heuristique est la distance restante divisée par la vitesse maximale de la polaire. Une
+action d’attente permet de rester sur place si le point est sûr à l’heure candidate, évitant des
+allers-retours artificiels pour laisser passer un danger ; elle est interdite au départ sur terre et
+publiée dans le GPX par `<rtx:attente>1</rtx:attente>`. Les segments sont validés contre le masque
+de terre tous les 0,5 mn, y compris l’approche finale.
 Si aucune route sûre ne rejoint la destination dans l’horizon, le calcul échoue explicitement au
 lieu d’utiliser un repli glouton. L’ETA correspond à l’entrée dans le rayon d’arrivée ; le GPX
 conserve ce point puis ajoute la destination pour l’affichage.
