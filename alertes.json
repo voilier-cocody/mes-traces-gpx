@@ -1,18 +1,18 @@
 {
-  "updatedAt": "2026-12-20T21:34:21.457Z",
-  "fenetreHeures": 49,
+  "updatedAt": "2026-12-21T05:40:23.386Z",
+  "fenetreHeures": 41,
   "active": true,
   "indetermine": true,
-  "position_age_min": 72200,
+  "position_age_min": 72686,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [
     {
       "code": "rafales",
       "label": "Rafales violentes",
-      "max": 34,
+      "max": 34.2,
       "unite": "nd",
-      "heureMax": "2026-12-22T18:00"
+      "heureMax": "2026-12-22T19:00"
     }
   ],
   "dangersRoute": [
@@ -22,95 +22,71 @@
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 42.7,
-      "heureMax": "2026-12-21T11:34",
-      "latitude": 42.565,
-      "longitude": 6.674,
-      "distance_mn": 93
+      "max": 42.4,
+      "heureMax": "2026-12-21T15:40",
+      "latitude": 42.758,
+      "longitude": 6.195,
+      "distance_mn": 66
     },
     {
       "modele": "ecmwf_ifs025",
-      "typeRoute": "classique",
-      "code": "vent_fort",
-      "label": "Vent fort",
-      "unite": "nd",
-      "max": 31.1,
-      "heureMax": "2026-12-21T11:34",
-      "latitude": 42.565,
-      "longitude": 6.674,
-      "distance_mn": 93
-    },
-    {
-      "modele": "ecmwf_ifs025",
-      "typeRoute": "classique",
-      "code": "vagues",
-      "label": "Mer très forte",
-      "unite": "m",
-      "max": 3.2,
-      "heureMax": "2026-12-21T11:34",
-      "latitude": 42.565,
-      "longitude": 6.674,
-      "distance_mn": 93
-    },
-    {
-      "modele": "ecmwf_ifs025",
-      "typeRoute": "classique",
-      "code": "houle",
-      "label": "Forte houle",
-      "unite": "m",
-      "max": 2.4,
-      "heureMax": "2026-12-21T19:34",
-      "latitude": 42.669,
-      "longitude": 7.945,
-      "distance_mn": 151
-    },
-    {
-      "modele": "gfs_seamless",
-      "typeRoute": "classique",
-      "code": "vent_fort",
-      "label": "Vent fort",
-      "unite": "nd",
-      "max": 34.6,
-      "heureMax": "2026-12-21T08:34",
-      "latitude": 42.644,
-      "longitude": 6.473,
-      "distance_mn": 84
-    },
-    {
-      "modele": "gfs_seamless",
-      "typeRoute": "classique",
-      "code": "rafales",
-      "label": "Rafales violentes",
-      "unite": "nd",
-      "max": 40,
-      "heureMax": "2026-12-21T07:34",
-      "latitude": 42.709,
-      "longitude": 6.32,
-      "distance_mn": 76
-    },
-    {
-      "modele": "gfs_seamless",
       "typeRoute": "classique",
       "code": "vagues",
       "label": "Mer très forte",
       "unite": "m",
       "max": 3.1,
-      "heureMax": "2026-12-21T10:34",
-      "latitude": 42.542,
-      "longitude": 6.81,
-      "distance_mn": 101
+      "heureMax": "2026-12-21T15:40",
+      "latitude": 42.758,
+      "longitude": 6.195,
+      "distance_mn": 66
+    },
+    {
+      "modele": "ecmwf_ifs025",
+      "typeRoute": "classique",
+      "code": "vent_fort",
+      "label": "Vent fort",
+      "unite": "nd",
+      "max": 29.8,
+      "heureMax": "2026-12-21T12:40",
+      "latitude": 42.891,
+      "longitude": 5.73,
+      "distance_mn": 43
     },
     {
       "modele": "gfs_seamless",
       "typeRoute": "classique",
-      "code": "houle",
-      "label": "Forte houle",
+      "code": "rafales",
+      "label": "Rafales violentes",
+      "unite": "nd",
+      "max": 36.1,
+      "heureMax": "2026-12-21T14:40",
+      "latitude": 42.659,
+      "longitude": 6.053,
+      "distance_mn": 64
+    },
+    {
+      "modele": "gfs_seamless",
+      "typeRoute": "classique",
+      "code": "vent_fort",
+      "label": "Vent fort",
+      "unite": "nd",
+      "max": 32.1,
+      "heureMax": "2026-12-21T13:40",
+      "latitude": 42.722,
+      "longitude": 5.904,
+      "distance_mn": 56
+    },
+    {
+      "modele": "gfs_seamless",
+      "typeRoute": "classique",
+      "code": "vagues",
+      "label": "Mer très forte",
       "unite": "m",
-      "max": 2.5,
-      "heureMax": "2026-12-21T16:34",
-      "latitude": 42.562,
-      "longitude": 7.773,
-      "distance_mn": 143
+      "max": 3.2,
+      "heureMax": "2026-12-21T14:40",
+      "latitude": 42.659,
+      "longitude": 6.053,
+      "distance_mn": 64
     },
     {
       "modele": "icon_seamless",
@@ -118,23 +94,11 @@
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 46.4,
-      "heureMax": "2026-12-21T08:34",
-      "latitude": 42.602,
-      "longitude": 6.324,
-      "distance_mn": 79
-    },
-    {
-      "modele": "icon_seamless",
-      "typeRoute": "classique",
-      "code": "vent_fort",
-      "label": "Vent fort",
-      "unite": "nd",
-      "max": 31.6,
-      "heureMax": "2026-12-21T08:34",
-      "latitude": 42.602,
-      "longitude": 6.324,
-      "distance_mn": 79
+      "max": 46.7,
+      "heureMax": "2026-12-21T14:40",
+      "latitude": 42.668,
+      "longitude": 6.033,
+      "distance_mn": 62
     },
     {
       "modele": "icon_seamless",
@@ -142,31 +106,26 @@
       "code": "vagues",
       "label": "Mer très forte",
       "unite": "m",
-      "max": 3.4,
-      "heureMax": "2026-12-21T12:34",
-      "latitude": 42.452,
-      "longitude": 6.966,
-      "distance_mn": 110
+      "max": 3.2,
+      "heureMax": "2026-12-21T14:40",
+      "latitude": 42.668,
+      "longitude": 6.033,
+      "distance_mn": 62
     },
     {
       "modele": "icon_seamless",
       "typeRoute": "classique",
-      "code": "houle",
-      "label": "Forte houle",
-      "unite": "m",
-      "max": 2.4,
-      "heureMax": "2026-12-21T19:34",
-      "latitude": 42.521,
-      "longitude": 8.088,
-      "distance_mn": 160
+      "code": "vent_fort",
+      "label": "Vent fort",
+      "unite": "nd",
+      "max": 31.4,
+      "heureMax": "2026-12-21T15:40",
+      "latitude": 42.663,
+      "longitude": 6.22,
+      "distance_mn": 70
     }
   ],
   "echecsEvitement": [
-    {
-      "modele": "gfs_seamless",
-      "erreur": "aucune_route_sure",
-      "message": "Aucune route d'évitement ne respecte les seuils rouges dans l'horizon de prévision."
-    },
     {
       "modele": "icon_seamless",
       "erreur": "aucune_route_sure",
@@ -178,15 +137,15 @@
       "modele": "ecmwf_ifs025",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-22T01:34:20.401Z",
-      "duree_h": 28,
+      "eta": "2026-12-22T08:40:21.969Z",
+      "duree_h": 27,
       "erreur": null
     },
     {
       "modele": "gfs_seamless",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-22T00:34:19.741Z",
+      "eta": "2026-12-22T08:40:20.568Z",
       "duree_h": 27,
       "erreur": null
     },
@@ -194,25 +153,25 @@
       "modele": "icon_seamless",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-22T00:34:20.095Z",
-      "duree_h": 27,
+      "eta": "2026-12-22T07:40:21.607Z",
+      "duree_h": 26,
       "erreur": null
     },
     {
       "modele": "ecmwf_ifs025",
       "type_route": "evitement",
       "active": true,
-      "eta": "2026-12-22T22:34:20.401Z",
-      "duree_h": 49,
+      "eta": "2026-12-22T22:40:21.969Z",
+      "duree_h": 41,
       "erreur": null
     },
     {
       "modele": "gfs_seamless",
       "type_route": "evitement",
-      "active": false,
-      "eta": null,
-      "duree_h": null,
-      "erreur": "aucune_route_sure"
+      "active": true,
+      "eta": "2026-12-22T17:40:20.568Z",
+      "duree_h": 36,
+      "erreur": null
     },
     {
       "modele": "icon_seamless",
