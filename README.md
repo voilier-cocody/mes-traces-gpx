@@ -11,7 +11,7 @@ consomme, et les pipelines GitHub Actions qui les mettent à jour automatiquemen
 | `carte/` | Widget carte à copier dans un gadget HTML/JavaScript Blogger (voir ci-dessous) |
 | `*.gpx` (racine) | Traces GPX du voilier, une par année. La carte ne charge **que** les `.gpx` à la racine (d'où le routage en sous-dossier) |
 | `position.json` | Dernière position connue du voilier (lat/lon/date/source), mise à jour par AIS |
-| `meteo.json` | Météo courante + prévisions 7 jours (Open-Meteo), rafraîchie 4 fois/jour |
+| `meteo.json` | Météo courante + prévisions 96 h (NOAA NOMADS GFS/GFS-Wave), cycles 4 fois/jour |
 | `alertes.json` | Dangers météo/itinéraire détectés sur 24 h (vent fort, houle, route vers la terre…) |
 | `articles.json` | Table de correspondance dates → articles du blog (titre, début, fin, URL) |
 | `destination.json` | Waypoint d'arrivée courant pour le routage (nom, lat/lon, rayon d'arrivée…) |
@@ -49,7 +49,7 @@ et les bibliothèques Leaflet depuis un CDN : prévoir une connexion Internet.
 | Workflow | Déclenchement | Écrit |
 |---|---|---|
 | `ais.yml` | toutes les 6 h + manuel | `position.json` (position AIS du voilier via VesselAPI, MMSI 227620210) |
-| `meteo.yml` | toutes les 6 h + manuel | `meteo.json` (Open-Meteo), `routage.json` + `routage/routage.gpx` (routage A* avec la polaire et le masque de terre), `alertes.json` + e-mail d'alerte (Resend) |
+| `meteo.yml` | toutes les 6 h + manuel | `meteo.json`, `mer.json`, `vent-gfs_seamless.json` (NOAA NOMADS), routages GFS classique/évitement, `alertes.json` + e-mail d'alerte (Resend) |
 
 **Secrets requis** (Settings → Secrets and variables → Actions) :
 `VESSELAPI_KEY`, `RESEND_API_KEY`, `ALERT_EMAIL`.
@@ -63,21 +63,45 @@ commits sans force-push. Dans **Settings → Actions → General**, il faut auto
 Actions to create pull requests**. Pour une autonomie complète, **Allow auto-merge** doit aussi
 être activé dans les réglages des PR et autorisé par le ruleset.
 
-Les scripts `meteo.js`, `vent.js` et `mer.js` réutilisent un cache de moins de 6 h lorsque la
-position, le modèle, la bbox et les horaires sont compatibles, ce qui évite les appels Open-Meteo
-inutiles. Une donnée périmée ou incompatible n’est pas silencieusement acceptée : le script tente
-un rafraîchissement et échoue explicitement si l’API est indisponible. Le routeur enregistre
-séparément `runId`, `vent_run_id`, `mer_run_id`, leurs dates et `donnees_en_cache` ; le GPX porte
-`donnees_run_id` pour que `gps-app` affiche la grille effectivement utilisée. Le vent dispose d’un
-repli API ; la mer exige une grille 2D valide couvrant toute la zone A* avec sa marge de 2°, sans
-repli sur la ligne directe. Chaque réponse est associée à sa
-coordonnée demandée pour éviter les doublons dus au snapping Open-Meteo. Les valeurs `null`
-explicitement terrestres sont extrapolées au plus proche voisin fini et comptées dans
-`land_cells_extrapolated`. Un null en mer ou une réponse absente reste bloquant. Les vagues et la
-houle sont interpolées aux coordonnées et à l'heure réelles de chaque point, y compris pour les
-dangers sur route et la
-prévision d'arrivée. Les rafales sont les valeurs `wind_gusts_10m` d'Open-Meteo,
-et non une estimation à partir de la vitesse du vent.
+### Source NOAA NOMADS
+
+Le workflow utilise `noaa.js` et l’outil système `wgrib2`, sans dépendance npm. Il compile la
+version épinglée `wgrib2 3.8.0`, puis met le binaire en cache GitHub Actions. Les
+cycles GFS et GFS-Wave sont `00/06/12/18 UTC`. Le cycle cible tient compte d’un délai de publication de 5 h par
+défaut (`NOAA_CYCLE_DELAY_H`). Le cache est indexé par `cycle_id`, `cycle_debut`, `forecast_hours`
+et `cycle_step_h` : s’il couvre la route avec sa marge de 2° à horizon identique et s’il est au moins
+aussi récent que le cycle cible, **aucun appel NOMADS n’est fait**. Sinon, seuls les petits index de la dernière échéance sont interrogés. Un
+cycle pas encore complet conserve le cache valide ; un nouveau cycle complet est téléchargé une
+seule fois.
+
+Le prototype limite les téléchargements à 17 échéances vent et 17 échéances mer, toutes les 6 h
+sur 96 h. Les filtres NOMADS ne sélectionnent que les variables et la bbox nécessaires, puis
+`wgrib2` produit du CSV. Les séries sont interpolées à 97 horaires ; les directions utilisent une
+interpolation angulaire. Le vent `UGRD/VGRD/GUST` et les rafales sont convertis de m/s en nœuds.
+Les partitions directes `WVHGT/WVDIR` et `SWELL:1`/`SWDIR:1` sont prioritaires. Lorsqu’une seule
+paire manque sur une cellule marine, l’autre partition et le total `HTSGW/DIRPW` permettent une
+estimation : vent `sqrt(max(HTSGW² − SWELL², 0))`, houle `sqrt(max(HTSGW² − WVHGT², 0))`, avec la
+direction `DIRPW`. Les compteurs `wind_wave_cells_estimated` et `swell_cells_estimated`, ainsi que les
+méthodes associées, rendent ces estimations visibles. Une double absence ou une partition partielle
+reste bloquante. Les cellules dont toutes ces variables sont absentes à **toutes** les échéances sont
+traitées comme terre NOAA : leurs indices sont publiés dans `noaa_land_cells`, leur nombre dans
+`noaa_land_cells_count`, et ce masque est combiné à celui de l’A*. Une grille non régulière ou un GRIB
+invalide bloque également la publication. Les valeurs terrestres absentes peuvent être extrapolées
+avec le masque combiné et comptées dans `land_cells_extrapolated`.
+
+Un cycle NOAA reste utilisable au maximum 12 h, et seulement si ses horaires couvrent l’instant
+courant. Au-delà, le workflow échoue explicitement. Les fichiers NOAA ne déclenchent **aucun
+repli Open-Meteo**, ni dans le routeur ni dans `gps-app`. Seule GFS est publiée dans
+`modeles_disponibles` ; la carte et les alertes ignorent les anciens fichiers ICON/ECMWF. Le
+prototype ne traverse pas le dateline et laisse `sea_surface_temperature_c` à `null`.
+
+Le routeur enregistre séparément `runId`, `vent_run_id`, `mer_run_id`, leurs dates et
+`donnees_en_cache` ; le GPX porte `donnees_run_id` pour que `gps-app` affiche la grille effectivement
+utilisée. Les vagues et la houle sont interpolées aux coordonnées et à l’heure réelles de chaque
+point, y compris pour les dangers sur route et la prévision d’arrivée.
+
+Les scripts `meteo.js`, `vent.js` et `mer.js` sont conservés pour un rollback manuel Open-Meteo.
+Leur cache de 6 h et leurs replis API ne s’appliquent pas aux fichiers marqués NOAA.
 
 La position de départ est considérée comme périmée après 6 h par défaut (variable
 `POSITION_MAX_AGE_MIN`). Les simulations s’arrêtent à la fin des prévisions : les champs
@@ -123,6 +147,10 @@ Avec Node.js 22 :
 ```bash
 node --test tests/*.test.js
 ```
+
+Les tests `noaa.test.js` et `noaa-integration.test.js` simulent NOMADS et `wgrib2` : ils vérifient
+les cycles, les téléchargements, le cache et les conversions sans appel réel. Le workflow installe
+le vrai binaire `wgrib2` pour la validation d’exécution sur GitHub Actions.
 
 ## Outils manuels (`outils/`)
 
