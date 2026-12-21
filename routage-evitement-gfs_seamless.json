@@ -1,10 +1,10 @@
 {
-  "updatedAt": "2026-12-21T05:40:20.568Z",
-  "runId": "50736279040",
-  "vent_run_id": "50736279040",
-  "mer_run_id": "50736279040",
-  "vent_updated_at": "2026-12-21T05:37:59.360Z",
-  "mer_updated_at": "2026-12-21T05:36:26.453Z",
+  "updatedAt": "2026-12-21T16:39:45.571Z",
+  "runId": "50848324913",
+  "vent_run_id": "50848324913",
+  "mer_run_id": "50848324913",
+  "vent_updated_at": "2026-12-21T16:38:51.670Z",
+  "mer_updated_at": "2026-12-21T16:38:51.670Z",
   "donnees_en_cache": false,
   "active": true,
   "type_route": "evitement",
@@ -12,8 +12,8 @@
   "route_complete": true,
   "horizon_atteint": false,
   "horizon_prevision": {
-    "debut": "2026-12-21T00:00:00.000Z",
-    "fin": "2026-12-24T23:00:00.000Z"
+    "debut": "2026-12-21T06:00:00.000Z",
+    "fin": "2026-12-25T06:00:00.000Z"
   },
   "mode": "polaire",
   "methode_routage": "isochrone",
@@ -28,25 +28,25 @@
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "position_age_min": 72686,
+  "position_age_min": 73345,
   "position_perimee": true,
   "position_max_age_min": 360,
   "distance_mn": 172,
   "cap_deg": 106,
-  "cap_recommande_deg": 225,
-  "twa_recommande_deg": 86,
-  "eta": "2026-12-22T17:40:20.568Z",
+  "cap_recommande_deg": 195,
+  "twa_recommande_deg": 135,
+  "eta": "2026-12-23T00:39:45.571Z",
   "eta_dans_prevision": true,
-  "duree_h": 36,
-  "vitesse_moyenne_nd": 6.4,
+  "duree_h": 32,
+  "vitesse_moyenne_nd": 6.21,
   "dangersRoute": [],
   "previsionArrivee": {
-    "time": "2026-12-22T17:40",
-    "wind_speed_kn": 6.105897254357813,
-    "wind_direction": 87.43965162023477,
-    "wind_gusts_kn": 9.009739083589297,
-    "wave_height_m": 0.1443917042599724,
-    "swell_height_m": 0.8880172413967753
+    "time": "2026-12-23T00:39",
+    "wind_speed_kn": 11.422560564435585,
+    "wind_direction": 68.18813135300627,
+    "wind_gusts_kn": 13.174165254170022,
+    "wave_height_m": 1.0046816980727924,
+    "swell_height_m": 0.7303948124525007
   },
   "seuils_rouges": [
     {
@@ -78,6 +78,6 @@
       "unite": "m"
     }
   ],
-  "alerte_sat": "RTG 0540Z HDG225 TWA86 6.4kt D172NM ETA 12-22 17:40Z AGE72686M",
-  "reutilise_routage_classique": false
+  "alerte_sat": "RTG 1639Z HDG195 TWA135 6.2kt D172NM ETA 12-23 00:39Z AGE73345M",
+  "reutilise_routage_classique": true
 }
