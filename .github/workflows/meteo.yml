@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   update-meteo:
+    if: ${{ github.event_name != 'schedule' || vars.AUTOMATE_METEO != 'false' }}
     runs-on: ubuntu-latest
     env:
       METEO_SOURCE: noaa
