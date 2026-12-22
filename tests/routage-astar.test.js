@@ -241,3 +241,16 @@ test("A* attend sur place plutôt que de zigzaguer quand tous les déplacements 
     assert.ok(Math.abs(ecartCap(capsMobiles[i], capsMobiles[i - 1])) <= 30.001);
   }
 });
+
+test("A* n’autorise les attentes qu’avant le premier déplacement", () => {
+  const depart = { latitude: 43, longitude: 5 };
+  const arrivee = { latitude: 43, longitude: 6 };
+  const prev = prevAvecVent((lat, lon, t) => {
+    return lon > 5.2 && lon < 5.8 && t >= START + 3600000 && t < START + 5 * 3600000 ? 30 : 10;
+  }, 12);
+  const sim = calculer({ depart, arrivee, prev, rayon: 1, evitement: true, hours: 12 });
+
+  assert.ok(sim);
+  const attentes = sim.track.filter((point) => point.attente);
+  assert.ok(attentes.every((point) => point.lat === depart.latitude && point.lon === depart.longitude));
+});
