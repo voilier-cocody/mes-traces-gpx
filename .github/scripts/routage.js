@@ -38,7 +38,7 @@ const ISOCHRONE_MAX_H = FORECAST_DAYS * 24;
 const ISOCHRONE_RES_DEG = 0.1;
 const ISOCHRONE_CAP_PAS_DEG = 15;
 const ISOCHRONE_DT_H = 1;
-const ISOCHRONE_MAX_ITERATIONS = 500000;
+const ISOCHRONE_MAX_ITERATIONS = Math.max(1, Math.floor(Number(process.env.ISOCHRONE_MAX_ITERATIONS) || 2000000));
 const PENALITE_VIREMENT_H = 0.08; // ~5 min équivalentes par changement d'amure
 const PENALITE_ROTATION_PAR_DEG_H = 1 / 180;
 
@@ -654,8 +654,15 @@ function creerTasAstar() {
   return { push: push, pop: pop, taille: function() { return tas.length; } };
 }
 
-function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, distanceTotale, vitesseFn, vitesseVoileFn, twaMin, rayonArriveeMn, masque, margeTerreMn, vitesseMaxNd, evitementMeteo = false) {
+function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, distanceTotale, vitesseFn, vitesseVoileFn, twaMin, rayonArriveeMn, masque, margeTerreMn, vitesseMaxNd, evitementMeteo = false, options = {}) {
   if (!ISOCHRONE_ACTIF) return null;
+  const maxIterations = Number.isInteger(options.maxIterations) && options.maxIterations > 0
+    ? options.maxIterations : ISOCHRONE_MAX_ITERATIONS;
+  const diagnostics = options.diagnostics || null;
+  if (diagnostics) {
+    diagnostics.limiteIterationsAtteinte = false;
+    diagnostics.maxIterations = maxIterations;
+  }
   const horizon = horizonPrevision(prev);
   const dtMs = ISOCHRONE_DT_H * 3600000;
   const maxPas = Math.max(0, Math.min(ISOCHRONE_MAX_H, HORIZON_SIMULATION_H, Math.floor((horizon.finMs - tDepartMs) / dtMs)));
@@ -769,7 +776,7 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
   tas.push({ f: heuristique(departNoeud), cost: 0, cle: cleDepart, noeud: departNoeud });
   let iterations = 0;
 
-  while (tas.taille() > 0 && iterations++ < ISOCHRONE_MAX_ITERATIONS) {
+  while (tas.taille() > 0 && iterations++ < maxIterations) {
     const element = tas.pop();
     const connu = meilleurs.get(element.cle);
     if (!connu || connu.noeud !== element.noeud || connu.cost !== element.cost) continue;
@@ -829,6 +836,11 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
       meilleurs.set(cleSuivant, { cost: cost, noeud: suivant });
       tas.push({ f: cost + heuristique(suivant), cost: cost, cle: cleSuivant, noeud: suivant });
     }
+  }
+  if (diagnostics) {
+    diagnostics.iterations = iterations;
+    diagnostics.etatsRestants = tas.taille();
+    diagnostics.limiteIterationsAtteinte = iterations > maxIterations && tas.taille() > 0;
   }
   return null;
 }
@@ -1048,15 +1060,20 @@ const parametresRoutage = [
 depart, arrivee, maintenantMs, prev, ECHANTILLONS_ROUTE, pasMn,
 distanceTotale, vitesseFn, vitesseVoileFn, twaMin, rayonArriveeMn, masque, margeTerreMn, vitesseMaxNd
 ];
-const sim = routageIsochrone(...parametresRoutage);
+const diagnosticsClassique = {};
+const sim = routageIsochrone(...parametresRoutage, false, { diagnostics: diagnosticsClassique });
+if (!sim && diagnosticsClassique.limiteIterationsAtteinte) {
+throw new Error(`Limite de ${diagnosticsClassique.maxIterations} itérations A* atteinte avant de trouver un routage`);
+}
 if (!sim) throw new Error("Aucun routage isochrone sûr ne rejoint la destination dans l’horizon de prévision");
 const dangersClassiques = dangersSurRoute(prev, ECHANTILLONS_ROUTE, pasMn, sim.track, tHorizonMs);
 const reutiliseClassique = dangersClassiques.length === 0;
 let simEvitement = sim;
 let detailErreurEvitement = null;
+const diagnosticsEvitement = {};
 if (!reutiliseClassique) {
 try {
-simEvitement = routageIsochrone(...parametresRoutage, true);
+simEvitement = routageIsochrone(...parametresRoutage, true, { diagnostics: diagnosticsEvitement });
 } catch (error) {
 simEvitement = null;
 detailErreurEvitement = error.message;
@@ -1152,7 +1169,10 @@ console.log(
 const outClassique = construireResultat(sim, "classique", dangersClassiques);
 publierResultat(outClassique, sim, routageFile, gpxFile);
 let dangersEvitement = [];
-let codeErreurEvitement = "aucune_route_sure";
+let codeErreurEvitement = diagnosticsEvitement.limiteIterationsAtteinte ? "limite_iterations" : "aucune_route_sure";
+if (diagnosticsEvitement.limiteIterationsAtteinte && !detailErreurEvitement) {
+detailErreurEvitement = `Limite de ${diagnosticsEvitement.maxIterations} itérations atteinte avec ${diagnosticsEvitement.etatsRestants} états encore en file.`;
+}
 if (simEvitement) {
 dangersEvitement = dangersSurRoute(prev, ECHANTILLONS_ROUTE, pasMn, simEvitement.track, tHorizonMs);
 if (dangersEvitement.length > 0) {
@@ -1167,7 +1187,10 @@ const outEvitement = construireResultat(simEvitement, "evitement", dangersEvitem
 outEvitement.reutilise_routage_classique = reutiliseClassique;
 publierResultat(outEvitement, simEvitement, routageEvitementFile, gpxEvitementFile);
 } else {
-const messageEvitement = "Aucune route d'évitement ne respecte les seuils rouges dans l'horizon de prévision.";
+const limiteIterations = codeErreurEvitement === "limite_iterations";
+const messageEvitement = limiteIterations
+? "La recherche d'évitement a atteint sa limite d'itérations ; l'existence d'une route sûre reste indéterminée."
+: "Aucune route d'évitement ne respecte les seuils rouges dans l'horizon de prévision.";
 const outEvitement = Object.assign({}, outClassique, {
 active: false,
 type_route: "evitement",
@@ -1187,10 +1210,10 @@ detail_erreur: detailErreurEvitement,
 reutilise_routage_classique: false,
 seuils_rouges: SEUILS
 });
-outEvitement.alerte_sat = ("RTG EVITEMENT IMPOSSIBLE " + MODELE_METEO + " " + updatedAt)
+outEvitement.alerte_sat = ((limiteIterations ? "RTG EVITEMENT INDETERMINE " : "RTG EVITEMENT IMPOSSIBLE ") + MODELE_METEO + " " + updatedAt)
 .replace(/[^\x20-\x7E]/g, "").slice(0, 160);
 fs.writeFileSync(routageEvitementFile, JSON.stringify(outEvitement, null, 2));
-ecrireGpx("Aucun routage d'évitement sûr", [], {
+ecrireGpx(limiteIterations ? "Routage d'évitement indéterminé" : "Aucun routage d'évitement sûr", [], {
 debutMs: horizon.debutMs,
 finMs: horizon.finMs,
 routeComplete: false,

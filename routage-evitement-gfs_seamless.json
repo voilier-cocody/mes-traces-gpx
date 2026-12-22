@@ -1,19 +1,19 @@
 {
-  "updatedAt": "2026-12-22T00:35:48.619Z",
-  "runId": "50936382011",
-  "vent_run_id": "50936382011",
-  "mer_run_id": "50936382011",
-  "vent_updated_at": "2026-12-22T00:34:59.972Z",
-  "mer_updated_at": "2026-12-22T00:34:59.972Z",
+  "updatedAt": "2026-12-22T08:08:46.950Z",
+  "runId": "51007138275",
+  "vent_run_id": "51007138275",
+  "mer_run_id": "51007138275",
+  "vent_updated_at": "2026-12-22T08:07:59.401Z",
+  "mer_updated_at": "2026-12-22T08:07:59.401Z",
   "donnees_en_cache": false,
-  "active": false,
+  "active": true,
   "type_route": "evitement",
   "evitement_meteo": true,
-  "route_complete": false,
+  "route_complete": true,
   "horizon_atteint": false,
   "horizon_prevision": {
-    "debut": "2026-12-21T18:00:00.000Z",
-    "fin": "2026-12-25T18:00:00.000Z"
+    "debut": "2026-12-22T00:00:00.000Z",
+    "fin": "2026-12-26T00:00:00.000Z"
   },
   "mode": "polaire",
   "methode_routage": "isochrone",
@@ -28,24 +28,26 @@
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "position_age_min": 73821,
+  "position_age_min": 74274,
   "position_perimee": true,
   "position_max_age_min": 360,
   "distance_mn": 203.4,
   "cap_deg": 192,
-  "cap_recommande_deg": null,
-  "twa_recommande_deg": null,
-  "eta": null,
-  "eta_dans_prevision": false,
-  "duree_h": null,
-  "vitesse_moyenne_nd": null,
+  "cap_recommande_deg": 180,
+  "twa_recommande_deg": 96,
+  "eta": "2026-12-24T21:08:46.950Z",
+  "eta_dans_prevision": true,
+  "duree_h": 61,
+  "vitesse_moyenne_nd": 4.39,
   "dangersRoute": [],
-  "previsionArrivee": null,
-  "alerte_sat": "RTG EVITEMENT IMPOSSIBLE gfs_seamless 2026-12-22T00:35:48.619Z",
-  "erreur": "aucune_route_sure",
-  "message": "Aucune route d'évitement ne respecte les seuils rouges dans l'horizon de prévision.",
-  "detail_erreur": null,
-  "reutilise_routage_classique": false,
+  "previsionArrivee": {
+    "time": "2026-12-24T21:08",
+    "wind_speed_kn": 9.981097814834682,
+    "wind_direction": 315.53770430515806,
+    "wind_gusts_kn": 13.816251408628736,
+    "wave_height_m": 0.28172149646211553,
+    "swell_height_m": 1.140971177506074
+  },
   "seuils_rouges": [
     {
       "code": "vent_fort",
@@ -75,5 +77,7 @@
       "seuil": 2,
       "unite": "m"
     }
-  ]
+  ],
+  "alerte_sat": "RTG 0808Z HDG180 TWA96 4.4kt D203NM ETA 12-24 21:08Z AGE74274M",
+  "reutilise_routage_classique": false
 }

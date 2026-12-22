@@ -122,7 +122,10 @@ action d’attente permet de rester sur place si le point est sûr à l’heure 
 allers-retours artificiels pour laisser passer un danger ; elle est interdite au départ sur terre et
 publiée dans le GPX par `<rtx:attente>1</rtx:attente>`. Les segments sont validés contre le masque
 de terre tous les 0,5 mn, y compris l’approche finale. Les candidats hors de la grille de prévisions
-marine sont ignorés sans interrompre les autres recherches.
+marine sont ignorés sans interrompre les autres recherches. La recherche est limitée à 2 millions
+d’itérations, configurable avec `ISOCHRONE_MAX_ITERATIONS`. Si cette limite est atteinte, le résultat
+inactif porte `erreur: "limite_iterations"` et indique que l’existence d’une route sûre reste
+indéterminée ; `aucune_route_sure` est réservé à un espace de recherche entièrement exploré.
 Si aucune route sûre ne rejoint la destination dans l’horizon, le calcul échoue explicitement au
 lieu d’utiliser un repli glouton. L’ETA correspond à l’entrée dans le rayon d’arrivée ; le GPX
 conserve ce point puis ajoute la destination pour l’affichage.
@@ -134,7 +137,7 @@ dans l’A* au départ, à chaque point candidat à son horaire et à la destina
 route classique est déjà sans danger, elle est réutilisée ; sinon un second A* recherche une
 alternative. Aucun repli dangereux n’est produit : si aucune route sûre n’existe, le JSON et le
 GPX d’évitement sont explicitement inactifs sans bloquer la publication du classique. Les alertes
-distinguent les deux routes et signalent aussi l’absence d’alternative sûre.
+distinguent les deux routes et signalent aussi l’absence d’alternative sûre ou une limite de recherche.
 
 Pour les scénarios de développement dont le départ ou la destination est sur le masque de terre,
 les exceptions signalées dans les logs concernent le premier segment, la traversée de la marge
