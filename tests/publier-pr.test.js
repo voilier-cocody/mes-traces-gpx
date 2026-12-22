@@ -49,8 +49,8 @@ if (args[0] === "pr" && args[1] === "list") {
   state.prs.push({ number, url, head: option("--head"), state: "open" });
   fs.writeFileSync(statePath, JSON.stringify(state));
   console.log(url);
-} else if (args[0] === "pr" && args[1] === "merge" && process.env.FAKE_GH_MERGE_FAIL === "true") {
-  console.error("auto-merge disabled");
+} else if (args[0] === "pr" && args[1] === "merge" && (process.env.FAKE_GH_MERGE_FAIL === "true" || (process.env.FAKE_GH_DIRECT_MERGE_FAIL === "true" && !args.includes("--auto")))) {
+  console.error("merge refused");
   process.exit(1);
 }
 `);
@@ -110,13 +110,32 @@ test("crée puis réutilise une PR avec des pushs fast-forward", (t) => {
   const appels = appelsGh(depot);
   assert.equal(appels.filter((args) => args[1] === "create").length, 1);
   assert.equal(appels.filter((args) => args[1] === "edit").length, 1);
-  assert.equal(appels.filter((args) => args[1] === "merge").length, 2);
+  const merges = appels.filter((args) => args[1] === "merge");
+  assert.equal(merges.length, 2);
+  assert.ok(merges.every((args) => !args.includes("--auto")));
+  assert.match(premier.stdout, /PR #1 fusionnée dans main/);
+  assert.match(second.stdout, /PR #1 fusionnée dans main/);
 
   git(depot.work, ["fetch", "origin", "automation/ais"]);
   const tip = git(depot.work, ["rev-parse", "FETCH_HEAD"]);
   const commit = git(depot.work, ["cat-file", "-p", tip]);
   assert.equal((commit.match(/^parent /gm) || []).length, 2);
   assert.equal(git(depot.work, ["show", `${tip}:position.json`]), "2");
+});
+
+test("demande l’auto-merge si le merge immédiat est refusé", (t) => {
+  const depot = creerDepot(t);
+  depot.env.FAKE_GH_DIRECT_MERGE_FAIL = "true";
+  fs.writeFileSync(path.join(depot.work, "position.json"), "1\n");
+  git(depot.work, ["add", "position.json"]);
+  const result = publier(depot, "run-repli-auto");
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(result.stdout, /merge immédiat refusé, auto-merge demandé/);
+
+  const merges = appelsGh(depot).filter((args) => args[1] === "merge");
+  assert.equal(merges.length, 2);
+  assert.equal(merges[0].includes("--auto"), false);
+  assert.equal(merges[1].includes("--auto"), true);
 });
 
 test("ne crée ni commit ni PR sans changement", (t) => {
@@ -138,6 +157,9 @@ test("laisse la PR ouverte si le merge automatique est refusé", (t) => {
   const result = publier(depot, "run-sans-merge");
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stdout, /::warning::PR #1 publiée, mais le merge automatique a été refusé/);
+  const merges = appelsGh(depot).filter((args) => args[1] === "merge");
+  assert.equal(merges.length, 2);
+  assert.equal(merges[1].includes("--auto"), true);
   const state = JSON.parse(fs.readFileSync(depot.state, "utf8"));
   assert.equal(state.prs[0].state, "open");
 });
