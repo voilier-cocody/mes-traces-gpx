@@ -63,6 +63,11 @@ Les runs successifs ajoutent des commits sans force-push. Dans **Settings → Ac
 autoriser **Allow GitHub Actions to create pull requests**. Pour une autonomie complète, le ruleset doit
 autoriser le merge par le `GITHUB_TOKEN` ; **Allow auto-merge** reste nécessaire uniquement pour le repli.
 
+La planification de `meteo.yml` est pilotée par la variable Actions `AUTOMATE_METEO`. Absente ou
+différente de `false`, elle laisse l’automate actif ; à `false`, le job planifié est ignoré. Les
+`workflow_dispatch` manuels restent toujours autorisés. Le front gère cette variable avec l’API Actions
+et un PAT disposant des permissions **Actions: Read and write**.
+
 ### Source NOAA NOMADS
 
 Le workflow utilise `noaa.js` et l’outil système `wgrib2`, sans dépendance npm. Il compile la
