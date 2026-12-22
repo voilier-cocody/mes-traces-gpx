@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-22T16:01:08.455Z",
+  "updatedAt": "2026-12-22T16:05:37.853Z",
   "fenetreHeures": 56,
   "active": true,
   "indetermine": true,
-  "position_age_min": 74747,
+  "position_age_min": 74751,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [
@@ -23,8 +23,8 @@
       "label": "Vent fort",
       "unite": "nd",
       "max": 33.1,
-      "heureMax": "2026-12-23T08:00",
-      "latitude": 41.356,
+      "heureMax": "2026-12-23T08:04",
+      "latitude": 41.355,
       "longitude": 4.698,
       "distance_mn": 125
     },
@@ -35,7 +35,7 @@
       "label": "Mer très forte",
       "unite": "m",
       "max": 4,
-      "heureMax": "2026-12-23T15:00",
+      "heureMax": "2026-12-23T15:04",
       "latitude": 40.481,
       "longitude": 4.363,
       "distance_mn": 179
@@ -47,8 +47,8 @@
       "label": "Rafales violentes",
       "unite": "nd",
       "max": 38.2,
-      "heureMax": "2026-12-23T17:00",
-      "latitude": 40.239,
+      "heureMax": "2026-12-23T17:04",
+      "latitude": 40.238,
       "longitude": 4.228,
       "distance_mn": 195
     }
@@ -59,7 +59,7 @@
       "modele": "gfs_seamless",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-23T18:00:00.760Z",
+      "eta": "2026-12-23T18:04:55.541Z",
       "duree_h": 26,
       "erreur": null
     },
@@ -67,7 +67,7 @@
       "modele": "gfs_seamless",
       "type_route": "evitement",
       "active": true,
-      "eta": "2026-12-25T00:00:00.760Z",
+      "eta": "2026-12-25T00:04:55.541Z",
       "duree_h": 56,
       "erreur": null
     }
