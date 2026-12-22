@@ -800,7 +800,7 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
       capsVus.add(cleCap);
       const distPas = evaluation.vitesse * ISOCHRONE_DT_H;
       if (attente ? distPas !== 0 : !(distPas > 0)) continue;
-      if (attente && noeud.step === 0 && modeDepartTerre) continue;
+      if (attente && (noeud.s > 0 || modeDepartTerre)) continue;
       const pNext = avancer(noeud.lat, noeud.lon, cap, distPas);
       const cellule = celluleDe(pNext.latitude, pNext.longitude);
       if (cellule < 0) continue;
