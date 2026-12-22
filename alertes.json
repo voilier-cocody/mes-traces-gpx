@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-22T13:59:15.735Z",
-  "fenetreHeures": 30,
+  "updatedAt": "2026-12-22T16:01:08.455Z",
+  "fenetreHeures": 56,
   "active": true,
   "indetermine": true,
-  "position_age_min": 74625,
+  "position_age_min": 74747,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [
@@ -15,23 +15,60 @@
       "heureMax": "2026-12-23T18:00"
     }
   ],
-  "dangersRoute": [],
+  "dangersRoute": [
+    {
+      "modele": "gfs_seamless",
+      "typeRoute": "classique",
+      "code": "vent_fort",
+      "label": "Vent fort",
+      "unite": "nd",
+      "max": 33.1,
+      "heureMax": "2026-12-23T08:00",
+      "latitude": 41.356,
+      "longitude": 4.698,
+      "distance_mn": 125
+    },
+    {
+      "modele": "gfs_seamless",
+      "typeRoute": "classique",
+      "code": "vagues",
+      "label": "Mer très forte",
+      "unite": "m",
+      "max": 4,
+      "heureMax": "2026-12-23T15:00",
+      "latitude": 40.481,
+      "longitude": 4.363,
+      "distance_mn": 179
+    },
+    {
+      "modele": "gfs_seamless",
+      "typeRoute": "classique",
+      "code": "rafales",
+      "label": "Rafales violentes",
+      "unite": "nd",
+      "max": 38.2,
+      "heureMax": "2026-12-23T17:00",
+      "latitude": 40.239,
+      "longitude": 4.228,
+      "distance_mn": 195
+    }
+  ],
   "echecsEvitement": [],
   "routages": [
     {
       "modele": "gfs_seamless",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-23T19:59:06.571Z",
-      "duree_h": 30,
+      "eta": "2026-12-23T18:00:00.760Z",
+      "duree_h": 26,
       "erreur": null
     },
     {
       "modele": "gfs_seamless",
       "type_route": "evitement",
       "active": true,
-      "eta": "2026-12-23T19:59:06.571Z",
-      "duree_h": 30,
+      "eta": "2026-12-25T00:00:00.760Z",
+      "duree_h": 56,
       "erreur": null
     }
   ],
