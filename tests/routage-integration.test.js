@@ -129,13 +129,13 @@ test("publie un évitement inactif explicite sans faire échouer le classique", 
     const times = Array.from({length: 72}, (_, i) => new Date(start + i * 3600000).toISOString().slice(0, 16));
     global.fetch = async (url) => {
       const count = new URL(url).searchParams.get('latitude').split(',').length;
-      const response = () => ({ hourly: {
+      const response = (index) => ({ hourly: {
         time: times,
-        wind_speed_10m: times.map(() => 30),
+        wind_speed_10m: times.map(() => process.env.VENT_DEPART_SAFE === '1' && index === 0 ? 10 : 30),
         wind_direction_10m: times.map(() => 0),
-        wind_gusts_10m: times.map(() => 35)
+        wind_gusts_10m: times.map(() => process.env.VENT_DEPART_SAFE === '1' && index === 0 ? 15 : 35)
       } });
-      return { ok: true, status: 200, json: async () => Array.from({length: count}, response) };
+      return { ok: true, status: 200, json: async () => Array.from({length: count}, (_, index) => response(index)) };
     };
   `);
   const result = spawnSync(process.execPath, [path.join(scripts, "routage.js")], {
@@ -156,6 +156,28 @@ test("publie un évitement inactif explicite sans faire échouer le classique", 
   const gpx = fs.readFileSync(path.join(root, "routage", "routage-evitement-gfs_seamless.gpx"), "utf8");
   assert.match(gpx, /<rtx:erreur>Aucune route d'évitement/);
   assert.doesNotMatch(gpx, /<trkpt /);
+
+  const limite = spawnSync(process.execPath, [path.join(scripts, "routage.js")], {
+    encoding: "utf8",
+    timeout: 120000,
+    env: {
+      ...process.env,
+      NODE_OPTIONS: `--require=${mock}`,
+      MODELE_METEO: "gfs_seamless",
+      GITHUB_RUN_ID: "smoke-run",
+      VENT_DEPART_SAFE: "1",
+      ISOCHRONE_MAX_ITERATIONS: "50",
+    },
+  });
+  assert.equal(limite.status, 0, limite.stderr || limite.stdout);
+  const evitementLimite = JSON.parse(fs.readFileSync(path.join(root, "routage-evitement-gfs_seamless.json"), "utf8"));
+  assert.equal(evitementLimite.active, false);
+  assert.equal(evitementLimite.erreur, "limite_iterations");
+  assert.match(evitementLimite.message, /reste indéterminée/);
+  assert.match(evitementLimite.detail_erreur, /Limite de 50 itérations/);
+  assert.match(evitementLimite.alerte_sat, /INDETERMINE/);
+  const gpxLimite = fs.readFileSync(path.join(root, "routage", "routage-evitement-gfs_seamless.gpx"), "utf8");
+  assert.match(gpxLimite, /Routage d'évitement indéterminé/);
 });
 
 test("échoue avant tout appel API si la grille marine 2D est absente", (t) => {

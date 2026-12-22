@@ -35,7 +35,7 @@ function makePrev(hours, wdir) {
   };
 }
 
-function calculer({ depart = { latitude: 43, longitude: 5 }, arrivee, hours = 12, wdir = 0, twaMin = 30, rayon = 5, masque = null, prev = null, evitement = false }) {
+function calculer({ depart = { latitude: 43, longitude: 5 }, arrivee, hours = 12, wdir = 0, twaMin = 30, rayon = 5, masque = null, prev = null, evitement = false, options = {} }) {
   const distanceTotale = distanceMn(depart, arrivee);
   return routageIsochrone(
     depart,
@@ -52,7 +52,8 @@ function calculer({ depart = { latitude: 43, longitude: 5 }, arrivee, hours = 12
     masque,
     1,
     5,
-    evitement
+    evitement,
+    options
   );
 }
 
@@ -146,14 +147,31 @@ test("A* accepte le premier segment de sortie lorsque le départ est à terre", 
 });
 
 test("A* renvoie null plutôt qu’une route gloutonne lorsqu’aucun passage sûr n’existe", () => {
+  const diagnostics = {};
   const sim = calculer({
     arrivee: { latitude: 43.2, longitude: 5 },
     hours: 2,
     wdir: 90,
     rayon: 1,
     masque: { estSurTerre: () => true },
+    options: { diagnostics },
   });
   assert.equal(sim, null);
+  assert.equal(diagnostics.limiteIterationsAtteinte, false);
+});
+
+test("A* distingue une limite d’itérations d’une absence de route", () => {
+  const diagnostics = {};
+  const sim = calculer({
+    arrivee: { latitude: 43, longitude: 6 },
+    options: { maxIterations: 1, diagnostics },
+  });
+
+  assert.equal(sim, null);
+  assert.equal(diagnostics.limiteIterationsAtteinte, true);
+  assert.equal(diagnostics.maxIterations, 1);
+  assert.equal(diagnostics.iterations, 2);
+  assert.ok(diagnostics.etatsRestants > 0);
 });
 
 function prevAvecVent(ventAuTemps, hours = 20) {
