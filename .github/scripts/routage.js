@@ -736,7 +736,7 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
       t: dernier.t, s: dernier.s, lat: dernier.lat, lon: dernier.lon,
       cap: capFin, twa: twaFin, tws: mDernier.tws, gusts: mDernier.gusts, wdir: mDernier.wdir,
       wave: mDernier.wave, waveDir: mDernier.waveDir, swell: mDernier.swell, swellDir: mDernier.swellDir,
-      vitesse: 0, auMoteur: false, attente: false, contournement: false
+      vitesse: dernier.vitesse, auMoteur: dernier.auMoteur, attente: Boolean(dernier.attente), contournement: false
     });
     track.push({
       t: dernier.t, s: distanceTotale, lat: arrivee.latitude, lon: arrivee.longitude,
