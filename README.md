@@ -124,7 +124,9 @@ empêche les notifications de danger ou de fin basées sur des données non fiab
 Le routeur utilise une recherche **A\* spatio-temporelle** dont l’état contient la cellule
 spatiale, le pas de temps, l’amure et le secteur de cap. Le coût additionne les heures de navigation,
 une pénalité de 0,08 h par virement et une pénalité de rotation proportionnelle à l’angle (1 h pour
-180°) ; l’heuristique est la distance restante divisée par la vitesse maximale de la polaire. Une
+180°) ; l’heuristique est la distance restante divisée par la vitesse maximale de la polaire. Pour
+l’évitement, une rotation de plus de 90° qui augmente la distance restante au but est refusée afin de
+privilégier une trajectoire lisse sans aller-retour, même si cela peut allonger l’ETA. Une
 action d’attente permet de laisser passer un danger **uniquement sur le point de départ**, y compris
 plusieurs heures consécutives tant que `s = 0` ; elle est interdite après le premier déplacement et au
 départ sur terre, évitant les arrêts intermédiaires et les allers-retours artificiels. Elle est
