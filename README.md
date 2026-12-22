@@ -66,7 +66,9 @@ autoriser le merge par le `GITHUB_TOKEN` ; **Allow auto-merge** reste nécessai
 La planification de `meteo.yml` est pilotée par la variable Actions `AUTOMATE_METEO`. Absente ou
 différente de `false`, elle laisse l’automate actif ; à `false`, le job planifié est ignoré. Les
 `workflow_dispatch` manuels restent toujours autorisés. Le front gère cette variable avec l’API Actions
-et un PAT disposant des permissions **Actions: Read and write**.
+et un PAT fine-grained disposant des permissions **Variables: Read and write** sur le dépôt. Le PAT doit
+aussi conserver **Actions: Read and write** pour le déclenchement manuel et **Contents: Read and write**
+pour les autres fonctions du front.
 
 ### Source NOAA NOMADS
 
