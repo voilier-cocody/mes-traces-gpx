@@ -118,8 +118,9 @@ Le routeur utilise une recherche **A\* spatio-temporelle** dont l’état contie
 spatiale, le pas de temps, l’amure et le secteur de cap. Le coût additionne les heures de navigation,
 une pénalité de 0,08 h par virement et une pénalité de rotation proportionnelle à l’angle (1 h pour
 180°) ; l’heuristique est la distance restante divisée par la vitesse maximale de la polaire. Une
-action d’attente permet de rester sur place si le point est sûr à l’heure candidate, évitant des
-allers-retours artificiels pour laisser passer un danger ; elle est interdite au départ sur terre et
+action d’attente permet de laisser passer un danger **uniquement sur le point de départ**, y compris
+plusieurs heures consécutives tant que `s = 0` ; elle est interdite après le premier déplacement et au
+départ sur terre, évitant les arrêts intermédiaires et les allers-retours artificiels. Elle est
 publiée dans le GPX par `<rtx:attente>1</rtx:attente>`. Les segments sont validés contre le masque
 de terre tous les 0,5 mn, y compris l’approche finale. Les candidats hors de la grille de prévisions
 marine sont ignorés sans interrompre les autres recherches. La recherche est limitée à 2 millions
