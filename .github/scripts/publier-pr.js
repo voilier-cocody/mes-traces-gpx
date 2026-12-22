@@ -127,10 +127,18 @@ function main() {
   }
 
   if (autoMerge) {
-    const fusion = gh(["pr", "merge", String(pr.number), "--repo", repository, "--auto", "--merge"], true);
-    if (fusion.status !== 0) {
-      const detail = (fusion.stderr || fusion.stdout || "merge automatique refusé").trim();
-      console.log(`::warning::PR #${pr.number} publiée, mais le merge automatique a été refusé : ${detail}`);
+    const fusion = gh(["pr", "merge", String(pr.number), "--repo", repository, "--merge"], true);
+    if (fusion.status === 0) {
+      console.log(`PR #${pr.number} fusionnée dans ${base}`);
+    } else {
+      const detailDirect = (fusion.stderr || fusion.stdout || "merge immédiat refusé").trim();
+      const auto = gh(["pr", "merge", String(pr.number), "--repo", repository, "--auto", "--merge"], true);
+      if (auto.status !== 0) {
+        const detailAuto = (auto.stderr || auto.stdout || "auto-merge refusé").trim();
+        console.log(`::warning::PR #${pr.number} publiée, mais le merge automatique a été refusé : ${detailDirect} ; auto-merge : ${detailAuto}`);
+      } else {
+        console.log(`::warning::PR #${pr.number} : merge immédiat refusé, auto-merge demandé : ${detailDirect}`);
+      }
     }
   }
 
