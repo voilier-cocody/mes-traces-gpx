@@ -55,13 +55,13 @@ et les bibliothèques Leaflet depuis un CDN : prévoir une connexion Internet.
 `VESSELAPI_KEY`, `RESEND_API_KEY`, `ALERT_EMAIL`.
 
 Les workflows publient les données dans des PR automatiques (`automation/meteo` et
-`automation/ais`) au lieu de pousser directement sur `main`. Une PR existante est réutilisée et
-le merge automatique est demandé lorsque le ruleset l'autorise ; sinon, la PR reste ouverte pour
-une fusion manuelle. Le `GITHUB_TOKEN` natif utilise les permissions `contents: write` et
-`pull-requests: write` ; aucun PAT de push n'est nécessaire. Les runs successifs ajoutent des
-commits sans force-push. Dans **Settings → Actions → General**, il faut autoriser **Allow GitHub
-Actions to create pull requests**. Pour une autonomie complète, **Allow auto-merge** doit aussi
-être activé dans les réglages des PR et autorisé par le ruleset.
+`automation/ais`) au lieu de pousser directement sur `main`. Une PR existante est réutilisée et le
+script tente d’abord un **merge immédiat**. Si le ruleset le refuse, il demande l’auto-merge en repli ;
+si les deux sont refusés, la PR reste ouverte avec un avertissement explicite. Le `GITHUB_TOKEN` natif
+utilise les permissions `contents: write` et `pull-requests: write` ; aucun PAT de push n'est nécessaire.
+Les runs successifs ajoutent des commits sans force-push. Dans **Settings → Actions → General**, il faut
+autoriser **Allow GitHub Actions to create pull requests**. Pour une autonomie complète, le ruleset doit
+autoriser le merge par le `GITHUB_TOKEN` ; **Allow auto-merge** reste nécessaire uniquement pour le repli.
 
 ### Source NOAA NOMADS
 
