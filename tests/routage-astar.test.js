@@ -85,6 +85,21 @@ test("A* trouve la route directe optimale et borne le dernier segment", () => {
   assert.ok(sim.track.every((point, i) => i === 0 || point.t >= sim.track[i - 1].t));
 });
 
+test("conserve la vitesse d’approche dans les routages classique et évitement", () => {
+  for (const evitement of [false, true]) {
+    const sim = calculer({ arrivee: { latitude: 43, longitude: 6 }, hours: 15, wdir: 0, evitement });
+    assert.ok(sim);
+    const avantDernier = sim.track[sim.track.length - 2];
+    const precedent = sim.track[sim.track.length - 3];
+    const destination = sim.track[sim.track.length - 1];
+    assert.ok(avantDernier.vitesse > 0);
+    assert.equal(avantDernier.vitesse, precedent.vitesse);
+    assert.equal(avantDernier.auMoteur, precedent.auMoteur);
+    assert.equal(avantDernier.attente, precedent.attente);
+    assert.equal(destination.vitesse, 0);
+  }
+});
+
 test("A* respecte l’angle mort pendant un près", () => {
   const sim = calculer({
     arrivee: { latitude: 43.2, longitude: 5 },
@@ -236,7 +251,7 @@ test("A* attend sur place plutôt que de zigzaguer quand tous les déplacements 
   assert.equal(attentes.length, 3);
   assert.ok(attentes.every((point) => point.vitesse === 0 && point.lat === depart.latitude && point.lon === depart.longitude));
   assert.equal(sim.duree_h, 3 + Math.ceil((distanceMn(depart, arrivee) - 1) / 5));
-  const capsMobiles = sim.track.filter((point) => point.vitesse > 0).map((point) => point.cap);
+  const capsMobiles = sim.track.slice(0, -2).filter((point) => point.vitesse > 0).map((point) => point.cap);
   for (let i = 1; i < capsMobiles.length; i += 1) {
     assert.ok(Math.abs(ecartCap(capsMobiles[i], capsMobiles[i - 1])) <= 30.001);
   }
