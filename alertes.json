@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-22T18:16:44.542Z",
-  "fenetreHeures": 59,
+  "updatedAt": "2026-12-22T21:20:30.601Z",
+  "fenetreHeures": 57,
   "active": true,
   "indetermine": true,
-  "position_age_min": 74882,
+  "position_age_min": 75066,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [
@@ -17,9 +17,9 @@
     {
       "code": "rafales",
       "label": "Rafales violentes",
-      "max": 40.3,
+      "max": 42.2,
       "unite": "nd",
-      "heureMax": "2026-12-25T05:00"
+      "heureMax": "2026-12-25T06:00"
     }
   ],
   "dangersRoute": [
@@ -29,11 +29,11 @@
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 38.9,
-      "heureMax": "2026-12-23T05:14",
-      "latitude": 42.166,
-      "longitude": 3.716,
-      "distance_mn": 95
+      "max": 37.9,
+      "heureMax": "2026-12-23T08:18",
+      "latitude": 42.27,
+      "longitude": 3.719,
+      "distance_mn": 90
     },
     {
       "modele": "gfs_seamless",
@@ -41,11 +41,11 @@
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 40.7,
-      "heureMax": "2026-12-23T07:14",
-      "latitude": 41.884,
-      "longitude": 3.497,
-      "distance_mn": 114
+      "max": 40.5,
+      "heureMax": "2026-12-23T09:18",
+      "latitude": 42.138,
+      "longitude": 3.616,
+      "distance_mn": 99
     },
     {
       "modele": "gfs_seamless",
@@ -53,11 +53,11 @@
       "code": "vagues",
       "label": "Mer très forte",
       "unite": "m",
-      "max": 3.2,
-      "heureMax": "2026-12-23T05:14",
-      "latitude": 42.166,
-      "longitude": 3.716,
-      "distance_mn": 95
+      "max": 3,
+      "heureMax": "2026-12-23T08:18",
+      "latitude": 42.27,
+      "longitude": 3.719,
+      "distance_mn": 90
     }
   ],
   "echecsEvitement": [],
@@ -66,16 +66,16 @@
       "modele": "gfs_seamless",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-23T18:14:06.408Z",
-      "duree_h": 24,
+      "eta": "2026-12-23T22:18:53.338Z",
+      "duree_h": 25,
       "erreur": null
     },
     {
       "modele": "gfs_seamless",
       "type_route": "evitement",
       "active": true,
-      "eta": "2026-12-25T05:14:06.408Z",
-      "duree_h": 59,
+      "eta": "2026-12-25T06:18:53.338Z",
+      "duree_h": 57,
       "erreur": null
     }
   ],

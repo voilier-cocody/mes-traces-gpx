@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { routageIsochrone } = require("../.github/scripts/routage.js");
+const { routageIsochrone, estRotationReculInterdite } = require("../.github/scripts/routage.js");
 
 const START = Date.parse("2026-01-01T00:00:00Z");
 const RAYON_TERRE_MN = 3440.065;
@@ -255,6 +255,18 @@ test("A* attend sur place plutôt que de zigzaguer quand tous les déplacements 
   for (let i = 1; i < capsMobiles.length; i += 1) {
     assert.ok(Math.abs(ecartCap(capsMobiles[i], capsMobiles[i - 1])) <= 30.001);
   }
+});
+
+test("interdit les fortes rotations qui éloignent du but uniquement en évitement", () => {
+  const arrivee = { latitude: 43, longitude: 6 };
+  const noeud = { lat: 43, lon: 5 };
+  const versBut = { latitude: 43, longitude: 5.1 };
+  const loinDuBut = { latitude: 43, longitude: 4.9 };
+
+  assert.equal(estRotationReculInterdite(noeud, loinDuBut, arrivee, 120, true), true);
+  assert.equal(estRotationReculInterdite(noeud, versBut, arrivee, 120, true), false);
+  assert.equal(estRotationReculInterdite(noeud, loinDuBut, arrivee, 90, true), false);
+  assert.equal(estRotationReculInterdite(noeud, loinDuBut, arrivee, 120, false), false);
 });
 
 test("A* n’autorise les attentes qu’avant le premier déplacement", () => {

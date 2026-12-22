@@ -41,6 +41,7 @@ const ISOCHRONE_DT_H = 1;
 const ISOCHRONE_MAX_ITERATIONS = Math.max(1, Math.floor(Number(process.env.ISOCHRONE_MAX_ITERATIONS) || 2000000));
 const PENALITE_VIREMENT_H = 0.08; // ~5 min équivalentes par changement d'amure
 const PENALITE_ROTATION_PAR_DEG_H = 1 / 180;
+const ROTATION_RECUL_MAX_DEG = 90;
 
 // --- LECTURE DES FICHIERS DE CONFIGURATION ---
 
@@ -104,6 +105,13 @@ function capDeg(lat1, lon1, lat2, lon2) {
   const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
     Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
   return norm360(toDeg(Math.atan2(y, x)));
+}
+
+function estRotationReculInterdite(noeud, pNext, arrivee, rotation, evitementMeteo) {
+  if (!evitementMeteo || rotation <= ROTATION_RECUL_MAX_DEG) return false;
+  const distanceAvant = distanceMn(noeud.lat, noeud.lon, arrivee.latitude, arrivee.longitude);
+  const distanceApres = distanceMn(pNext.latitude, pNext.longitude, arrivee.latitude, arrivee.longitude);
+  return distanceApres > distanceAvant;
 }
 
 // Écart signé a - b ramené dans ]-180, 180]
@@ -818,6 +826,7 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
       }
       const changement = noeud.amure !== 0 && evaluation.amure !== 0 && noeud.amure !== evaluation.amure;
       const rotation = noeud.step === 0 ? 0 : Math.abs(ecartCap(cap, noeud.cap));
+      if (estRotationReculInterdite(noeud, pNext, arrivee, rotation, evitementMeteo)) continue;
       const cost = noeud.cost + ISOCHRONE_DT_H + (changement ? PENALITE_VIREMENT_H : 0) +
         rotation * PENALITE_ROTATION_PAR_DEG_H;
       const step = noeud.step + 1;
@@ -1245,6 +1254,7 @@ timesCouvrentInstant,
 horizonPrevision,
 estDansHorizon,
 routageIsochrone,
+estRotationReculInterdite,
 positionEstPerimee,
 POSITION_MAX_AGE_MIN,
 grilleVentValide,
