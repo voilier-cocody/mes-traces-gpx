@@ -26,7 +26,9 @@ const FORECAST_HOURS = Number(process.env.NOAA_FORECAST_HOURS || 96);
 const CYCLE_DELAY_H = Number(process.env.NOAA_CYCLE_DELAY_H ?? 5);
 const MARGE_DEG = 2;
 const DELAI_MS = Math.max(0, Number(process.env.NOAA_DELAI_MS ?? 500));
-const MAX_TENTATIVES = 3;
+const MAX_TENTATIVES = 6;
+const RETRY_BASE_MS = 1000;
+const RETRY_MAX_MS = 30000;
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = Math.max(1000, Number(process.env.NOAA_FETCH_TIMEOUT_MS || 120000));
 const WGRIB2 = process.env.NOAA_WGRIB2 || "wgrib2";
@@ -163,6 +165,14 @@ function pause() {
   return DELAI_MS > 0 ? new Promise((resolve) => setTimeout(resolve, DELAI_MS)) : Promise.resolve();
 }
 
+function calculerDelaiRetryNoaa(retryAfter, tentative) {
+  const delaiEntete = Number(retryAfter);
+  if (Number.isFinite(delaiEntete) && delaiEntete > 0) {
+    return Math.min(RETRY_MAX_MS, delaiEntete * 1000);
+  }
+  return Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** Math.max(0, tentative - 1));
+}
+
 async function fetchAvecRetry(url) {
   for (let tentative = 1; tentative <= MAX_TENTATIVES; tentative++) {
     let response;
@@ -176,19 +186,15 @@ async function fetchAvecRetry(url) {
       });
     } catch (error) {
       if (tentative === MAX_TENTATIVES) throw new Error(`Erreur réseau NOAA après ${tentative} essais : ${error.message}`);
-      await pause();
+      await new Promise((resolve) => setTimeout(resolve, calculerDelaiRetryNoaa(null, tentative)));
       continue;
     }
     if (response.status === 404) return null;
     if ((response.status === 429 || response.status >= 500) && tentative < MAX_TENTATIVES) {
       const retryAfter = response.headers && typeof response.headers.get === "function"
-        ? Number(response.headers.get("retry-after"))
-        : NaN;
-      if (Number.isFinite(retryAfter) && retryAfter > 0) {
-        await new Promise((resolve) => setTimeout(resolve, Math.min(30000, retryAfter * 1000)));
-      } else {
-        await pause();
-      }
+        ? response.headers.get("retry-after")
+        : null;
+      await new Promise((resolve) => setTimeout(resolve, calculerDelaiRetryNoaa(retryAfter, tentative)));
       continue;
     }
     if (!response.ok) {
@@ -844,5 +850,8 @@ module.exports = {
   bboxGrille,
   cacheNoaaValide,
   construireMeteo,
+  MAX_TENTATIVES,
+  calculerDelaiRetryNoaa,
+  fetchAvecRetry,
   main,
 };
