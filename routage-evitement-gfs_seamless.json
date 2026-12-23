@@ -1,19 +1,19 @@
 {
-  "updatedAt": "2026-12-22T21:18:53.338Z",
-  "runId": "51172446761",
-  "vent_run_id": "51132938568",
-  "mer_run_id": "51132938568",
-  "vent_updated_at": "2026-12-22T18:13:16.214Z",
-  "mer_updated_at": "2026-12-22T18:13:16.214Z",
-  "donnees_en_cache": true,
-  "active": true,
+  "updatedAt": "2026-12-23T11:59:20.526Z",
+  "runId": "51326542976",
+  "vent_run_id": "51326542976",
+  "mer_run_id": "51326542976",
+  "vent_updated_at": "2026-12-23T11:58:33.010Z",
+  "mer_updated_at": "2026-12-23T11:58:33.010Z",
+  "donnees_en_cache": false,
+  "active": false,
   "type_route": "evitement",
   "evitement_meteo": true,
-  "route_complete": true,
+  "route_complete": false,
   "horizon_atteint": false,
   "horizon_prevision": {
-    "debut": "2026-12-22T12:00:00.000Z",
-    "fin": "2026-12-26T12:00:00.000Z"
+    "debut": "2026-12-23T06:00:00.000Z",
+    "fin": "2026-12-27T06:00:00.000Z"
   },
   "mode": "polaire",
   "methode_routage": "isochrone",
@@ -28,26 +28,24 @@
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "position_age_min": 75065,
+  "position_age_min": 75945,
   "position_perimee": true,
   "position_max_age_min": 360,
   "distance_mn": 175.8,
   "cap_deg": 227,
-  "cap_recommande_deg": 195,
-  "twa_recommande_deg": 155,
-  "eta": "2026-12-25T06:18:53.338Z",
-  "eta_dans_prevision": true,
-  "duree_h": 57,
-  "vitesse_moyenne_nd": 6.22,
+  "cap_recommande_deg": null,
+  "twa_recommande_deg": null,
+  "eta": null,
+  "eta_dans_prevision": false,
+  "duree_h": null,
+  "vitesse_moyenne_nd": null,
   "dangersRoute": [],
-  "previsionArrivee": {
-    "time": "2026-12-25T06:18",
-    "wind_speed_kn": 7.889080518398244,
-    "wind_direction": 300.4406274424467,
-    "wind_gusts_kn": 9.23689549138692,
-    "wave_height_m": 0.13612684091232283,
-    "swell_height_m": 0.16889709880477394
-  },
+  "previsionArrivee": null,
+  "alerte_sat": "RTG EVITEMENT IMPOSSIBLE gfs_seamless 2026-12-23T11:59:20.526Z",
+  "erreur": "aucune_route_sure",
+  "message": "Aucune route d'évitement ne respecte les seuils rouges dans l'horizon de prévision.",
+  "detail_erreur": null,
+  "reutilise_routage_classique": false,
   "seuils_rouges": [
     {
       "code": "vent_fort",
@@ -77,7 +75,5 @@
       "seuil": 2,
       "unite": "m"
     }
-  ],
-  "alerte_sat": "RTG 2118Z HDG195 TWA155 6.2kt D176NM ETA 12-25 06:18Z AGE75065M",
-  "reutilise_routage_classique": false
+  ]
 }

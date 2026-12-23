@@ -9,6 +9,27 @@ const { estDonneeFraiche, estSourceNoaa, lireGrilleMer, combinerMasqueMer } = re
 
 const CYCLE = noaa.cycleDepuisId("2026122100");
 
+function reponseNoaa(status, body = "", headers = {}) {
+  const bytes = new TextEncoder().encode(body);
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: { get: (nom) => headers[nom.toLowerCase()] ?? null },
+    text: async () => body,
+    arrayBuffer: async () => bytes.buffer,
+  };
+}
+
+function mockerDelaisNoaa(t, delais) {
+  const original = global.setTimeout;
+  t.after(() => { global.setTimeout = original; });
+  global.setTimeout = (fn, ms) => {
+    delais.push(ms);
+    fn();
+    return null;
+  };
+}
+
 function dateWgrib(ms) {
   return new Date(ms).toISOString().replace("T", " ").slice(0, 19);
 }
@@ -43,6 +64,82 @@ test("calcule les cycles NOAA de 6 h et le cycle cible avec délai de publicatio
   assert.equal(noaa.cyclePrecedent(CYCLE).id, "2026122018");
   assert.equal(noaa.cycleDepuisId(CYCLE.id).ms, CYCLE.ms);
   assert.throws(() => noaa.cycleDepuisId("2026122103"), /Cycle NOAA invalide/);
+});
+
+test("calcule le backoff NOAA exponentiel, plafonné et Retry-After", () => {
+  assert.equal(noaa.calculerDelaiRetryNoaa(null, 1), 1000);
+  assert.equal(noaa.calculerDelaiRetryNoaa(null, 2), 2000);
+  assert.equal(noaa.calculerDelaiRetryNoaa(null, 5), 16000);
+  assert.equal(noaa.calculerDelaiRetryNoaa(null, 6), 30000);
+  assert.equal(noaa.calculerDelaiRetryNoaa("2", 1), 2000);
+  assert.equal(noaa.calculerDelaiRetryNoaa("120", 1), 30000);
+  assert.equal(noaa.calculerDelaiRetryNoaa("0", 2), 2000);
+});
+
+test("réessaie un 503 NOAA avec backoff avant de réussir", async (t) => {
+  const delais = [];
+  mockerDelaisNoaa(t, delais);
+  const fetchOriginal = global.fetch;
+  t.after(() => { global.fetch = fetchOriginal; });
+  let appels = 0;
+  global.fetch = async () => {
+    appels += 1;
+    return reponseNoaa(appels < 4 ? 503 : 200, appels < 4 ? "indisponible" : "GRIB2");
+  };
+
+  const data = await noaa.fetchAvecRetry("https://example.test/gfs");
+  assert.equal(appels, 4);
+  assert.deepEqual(delais, [1000, 2000, 4000]);
+  assert.equal(data.toString(), "GRIB2");
+});
+
+test("épuise six essais NOAA en conservant le détail HTTP", async (t) => {
+  const delais = [];
+  mockerDelaisNoaa(t, delais);
+  const fetchOriginal = global.fetch;
+  t.after(() => { global.fetch = fetchOriginal; });
+  let appels = 0;
+  global.fetch = async () => {
+    appels += 1;
+    return reponseNoaa(503, "panne NOAA");
+  };
+
+  await assert.rejects(() => noaa.fetchAvecRetry("https://example.test/gfs"), /Erreur NOAA HTTP 503.*panne NOAA/);
+  assert.equal(appels, noaa.MAX_TENTATIVES);
+  assert.deepEqual(delais, [1000, 2000, 4000, 8000, 16000]);
+});
+
+test("réessaie une erreur réseau NOAA avec le même backoff", async (t) => {
+  const delais = [];
+  mockerDelaisNoaa(t, delais);
+  const fetchOriginal = global.fetch;
+  t.after(() => { global.fetch = fetchOriginal; });
+  let appels = 0;
+  global.fetch = async () => {
+    appels += 1;
+    if (appels === 1) throw new TypeError("fetch failed");
+    return reponseNoaa(200, "GRIB2");
+  };
+
+  const data = await noaa.fetchAvecRetry("https://example.test/gfs");
+  assert.equal(appels, 2);
+  assert.deepEqual(delais, [1000]);
+  assert.equal(data.toString(), "GRIB2");
+});
+
+test("ne réessaie pas les erreurs NOAA 400 et 404", async (t) => {
+  const fetchOriginal = global.fetch;
+  t.after(() => { global.fetch = fetchOriginal; });
+  const statuts = [400, 404];
+  let appels = 0;
+  global.fetch = async () => {
+    appels += 1;
+    return reponseNoaa(statuts.shift(), "réponse NOAA");
+  };
+
+  await assert.rejects(() => noaa.fetchAvecRetry("https://example.test/gfs"), /Erreur NOAA HTTP 400/);
+  assert.equal(await noaa.fetchAvecRetry("https://example.test/gfs"), null);
+  assert.equal(appels, 2);
 });
 
 test("limite les échéances à un pas de 6 h sur au plus 120 h", () => {

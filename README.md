@@ -79,7 +79,9 @@ défaut (`NOAA_CYCLE_DELAY_H`). Le cache est indexé par `cycle_id`, `cycle_debu
 et `cycle_step_h` : s’il couvre la route avec sa marge de 2° à horizon identique et s’il est au moins
 aussi récent que le cycle cible, **aucun appel NOMADS n’est fait**. Sinon, seuls les petits index de la dernière échéance sont interrogés. Un
 cycle pas encore complet conserve le cache valide ; un nouveau cycle complet est téléchargé une
-seule fois.
+seule fois. Les erreurs réseau, HTTP 429 et 5xx sont réessayées jusqu’à **6 tentatives au total**,
+avec un backoff exponentiel plafonné à 30 s et la prise en compte de `Retry-After`. Les erreurs
+HTTP 400 et 404 ne sont pas réessayées.
 
 Le prototype limite les téléchargements à 17 échéances vent et 17 échéances mer, toutes les 6 h
 sur 96 h. Les filtres NOMADS ne sélectionnent que les variables et la bbox nécessaires, puis
