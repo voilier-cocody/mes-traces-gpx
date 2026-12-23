@@ -1,10 +1,10 @@
 {
-  "updatedAt": "2026-12-23T13:17:23.061Z",
-  "runId": "51341507598",
-  "vent_run_id": "51341507598",
-  "mer_run_id": "51341507598",
-  "vent_updated_at": "2026-12-23T13:16:32.318Z",
-  "mer_updated_at": "2026-12-23T13:16:32.318Z",
+  "updatedAt": "2026-12-23T18:05:45.356Z",
+  "runId": "51402037295",
+  "vent_run_id": "51402037295",
+  "mer_run_id": "51402037295",
+  "vent_updated_at": "2026-12-23T18:04:57.035Z",
+  "mer_updated_at": "2026-12-23T18:04:57.035Z",
   "donnees_en_cache": false,
   "active": false,
   "type_route": "evitement",
@@ -12,8 +12,8 @@
   "route_complete": false,
   "horizon_atteint": false,
   "horizon_prevision": {
-    "debut": "2026-12-23T06:00:00.000Z",
-    "fin": "2026-12-27T06:00:00.000Z"
+    "debut": "2026-12-23T12:00:00.000Z",
+    "fin": "2026-12-27T12:00:00.000Z"
   },
   "mode": "polaire",
   "methode_routage": "isochrone",
@@ -28,7 +28,7 @@
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "position_age_min": 76023,
+  "position_age_min": 76311,
   "position_perimee": true,
   "position_max_age_min": 360,
   "distance_mn": 187.6,
@@ -41,7 +41,7 @@
   "vitesse_moyenne_nd": null,
   "dangersRoute": [],
   "previsionArrivee": null,
-  "alerte_sat": "RTG EVITEMENT IMPOSSIBLE gfs_seamless 2026-12-23T13:17:23.061Z",
+  "alerte_sat": "RTG EVITEMENT IMPOSSIBLE gfs_seamless 2026-12-23T18:05:45.356Z",
   "erreur": "aucune_route_sure",
   "message": "Aucune route d'évitement ne respecte les seuils rouges dans l'horizon de prévision.",
   "detail_erreur": null,
