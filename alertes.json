@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-23T18:06:11.307Z",
-  "fenetreHeures": 34,
+  "updatedAt": "2026-12-23T21:34:08.761Z",
+  "fenetreHeures": 31,
   "active": true,
   "indetermine": true,
-  "position_age_min": 76312,
+  "position_age_min": 76520,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [
@@ -26,26 +26,26 @@
     {
       "modele": "gfs_seamless",
       "typeRoute": "classique",
-      "code": "vent_fort",
-      "label": "Vent fort",
+      "code": "rafales",
+      "label": "Rafales violentes",
       "unite": "nd",
-      "max": 31.3,
-      "heureMax": "2026-12-23T19:05",
-      "latitude": 43.269,
-      "longitude": 5.032,
-      "distance_mn": 8
+      "max": 39.8,
+      "heureMax": "2026-12-23T23:33",
+      "latitude": 43.213,
+      "longitude": 4.777,
+      "distance_mn": 16
     },
     {
       "modele": "gfs_seamless",
       "typeRoute": "classique",
-      "code": "rafales",
-      "label": "Rafales violentes",
+      "code": "vent_fort",
+      "label": "Vent fort",
       "unite": "nd",
-      "max": 37.7,
-      "heureMax": "2026-12-23T19:05",
-      "latitude": 43.269,
-      "longitude": 5.032,
-      "distance_mn": 8
+      "max": 33.4,
+      "heureMax": "2026-12-24T07:33",
+      "latitude": 42.469,
+      "longitude": 3.835,
+      "distance_mn": 77
     },
     {
       "modele": "gfs_seamless",
@@ -53,11 +53,11 @@
       "code": "vagues",
       "label": "Mer très forte",
       "unite": "m",
-      "max": 2,
-      "heureMax": "2026-12-23T20:05",
-      "latitude": 43.156,
-      "longitude": 5.122,
-      "distance_mn": 16
+      "max": 2.6,
+      "heureMax": "2026-12-24T07:33",
+      "latitude": 42.469,
+      "longitude": 3.835,
+      "distance_mn": 77
     }
   ],
   "echecsEvitement": [
@@ -72,8 +72,8 @@
       "modele": "gfs_seamless",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-25T04:05:45.356Z",
-      "duree_h": 34,
+      "eta": "2026-12-25T04:33:40.658Z",
+      "duree_h": 31,
       "erreur": null
     },
     {
