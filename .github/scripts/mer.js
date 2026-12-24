@@ -72,7 +72,7 @@ function indexLePlusProche(arr, v) {
   return best;
 }
 
-function comblerNullsTerre(series, autorises, nx, ny, variables = VARIABLES) {
+function comblerNullsTerre(series, autorises, nx, ny, variables = VARIABLES, completRequis = true) {
   const nbCellules = nx * ny;
   const cellules = new Set();
   for (const v of variables) {
@@ -87,7 +87,10 @@ function comblerNullsTerre(series, autorises, nx, ny, variables = VARIABLES) {
           file.push(idx);
         }
       }
-      if (file.length === 0) return null;
+      if (file.length === 0) {
+        if (completRequis) return null;
+        continue;
+      }
 
       for (let cursor = 0; cursor < file.length; cursor++) {
         const idx = file[cursor];
@@ -169,10 +172,10 @@ function construireGrilleMer(reponses, lats, lons, pas, masque = null) {
   }
   for (const v of VARIABLES_PERIODE) {
     if (!series[v]) continue;
-    const extrapolation = comblerNullsTerre({ [v]: series[v] }, { [v]: autorises[v] }, nx, ny, [v]);
-    if (extrapolation === null || !series[v].every((ligne) => ligne.every((valeur) =>
-      typeof valeur === "number" && Number.isFinite(valeur)
-    ))) delete series[v];
+    comblerNullsTerre({ [v]: series[v] }, { [v]: autorises[v] }, nx, ny, [v], false);
+    if (!series[v].some((ligne) => ligne.some((valeur) => typeof valeur === "number" && Number.isFinite(valeur)))) {
+      delete series[v];
+    }
   }
 
   return {

@@ -167,6 +167,7 @@ test("télécharge un cycle NOAA puis évite tout appel tant que le cache est va
   const meteo = JSON.parse(initial.meteo);
   assert.equal(vent.cycle_id, "2026122100");
   assert.equal(mer.cycle_id, "2026122100");
+  assert.equal(mer.periodes_verifiees, true);
   assert.equal(vent.times.length, 13);
   assert.equal(mer.times.length, 13);
   assert.equal(vent.nx, 18);
@@ -206,28 +207,44 @@ test("télécharge un cycle NOAA puis évite tout appel tant que le cache est va
   assert.equal(calls().length, 8);
   assert.deepEqual(files(), initial);
 
+  const ancienCache = JSON.parse(initial.mer);
+  delete ancienCache.periodes_verifiees;
+  delete ancienCache.wind_wave_period;
+  delete ancienCache.swell_wave_period;
+  fs.writeFileSync(path.join(root, "mer.json"), JSON.stringify(ancienCache));
+  result = run("2026-12-21T06:18:00Z");
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(result.stdout, /antérieur aux périodes/);
+  assert.equal(calls().length, 16);
+  assert.deepEqual(files(), initial);
+
+  result = run("2026-12-21T06:18:00Z", { fail: true });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(result.stdout, /aucun appel NOMADS/);
+  assert.equal(calls().length, 16);
+
   result = run("2026-12-21T11:18:00Z", { missing: true });
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stdout + result.stderr, /conservation du cache 2026122100/);
-  assert.equal(calls().length, 9);
+  assert.equal(calls().length, 17);
   assert.deepEqual(files(), initial);
 
   result = run("2026-12-21T12:18:00Z", { missing: true });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Aucun cycle NOAA complet et aucun cache NOAA valide/);
-  assert.equal(calls().length, 11);
+  assert.equal(calls().length, 19);
   assert.deepEqual(files(), initial);
 
   result = run("2026-12-21T12:18:00Z");
   assert.equal(result.status, 0, result.stderr || result.stdout);
-  assert.equal(calls().length, 19);
+  assert.equal(calls().length, 27);
   const suivant = JSON.parse(files().vent);
   assert.equal(suivant.cycle_id, "2026122106");
   assert.equal(suivant.times.length, 13);
 
   result = run("2026-12-21T12:18:00Z", { horizon: 24 });
   assert.equal(result.status, 0, result.stderr || result.stdout);
-  assert.equal(calls().length, 31);
+  assert.equal(calls().length, 39);
   assert.equal(JSON.parse(files().vent).times.length, 25);
   assert.equal(JSON.parse(files().meteo).forecast_hours, 24);
 });

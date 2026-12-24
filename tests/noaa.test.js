@@ -477,14 +477,25 @@ test("interpole les échéances de 6 h en horaires avec directions angulaires", 
     nx: 2, ny: 2,
     wind_wave_height: [[1, 1, 1, 1], [3, 3, 3, 3]],
     wind_wave_direction: [[350, 350, 350, 350], [10, 10, 10, 10]],
+    wind_wave_period: [[8, null, 10, 12], [12, null, 14, 16]],
   };
   const mer = noaa.interpolerHoraire(grilleMer, {
     wind_wave_height: false,
     wind_wave_direction: true,
+    wind_wave_period: false,
   }, CYCLE, 6);
   assert.deepEqual(mer.wind_wave_height[3], [2, 2, 2, 2]);
   assert.deepEqual(mer.wind_wave_direction[3], [0, 0, 0, 0]);
+  assert.deepEqual(mer.wind_wave_period[3], [10, null, 12, 14]);
   assert.equal(noaa.interpAngle(0, 350, 0.5), 355);
+});
+
+test("ne transforme pas une période absente en zéro", () => {
+  assert.equal(noaa.round(null, 1), null);
+  assert.equal(noaa.round(undefined, 1), null);
+  assert.equal(noaa.round(NaN, 1), null);
+  assert.equal(noaa.round(Infinity, 1), null);
+  assert.equal(noaa.round(12.25, 1), 12.3);
 });
 
 test("accepte un cycle NOAA de 7 h mais le refuse après 12 h", () => {
