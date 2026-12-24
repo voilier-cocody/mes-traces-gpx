@@ -459,7 +459,7 @@ function lireGrilleMer(maintenantMs = Date.now(), data = lireJson(merFile), runI
       lon >= g.lo1 - 1e-9 && lon <= maxLon + 1e-9;
   }
 
-  function champEn(serie, lat, lon, hIdx, angulaire = false) {
+  function champEn(serie, lat, lon, hIdx, angulaire = false, optionnelle = false) {
     if (!couvre(lat, lon)) throw new Error("Position hors de la grille marine");
     const x = (lon - g.lo1) / g.dx;
     const y = (g.la1 - lat) / g.dy;
@@ -472,13 +472,24 @@ function lireGrilleMer(maintenantMs = Date.now(), data = lireJson(merFile), runI
     const v01 = serie[hIdx][idx(j, i + 1)];
     const v10 = serie[hIdx][idx(j + 1, i)];
     const v11 = serie[hIdx][idx(j + 1, i + 1)];
+    if (optionnelle) {
+      const valeurs = [v00, v01, v10, v11];
+      const poids = [(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy];
+      let resultat = 0;
+      for (let k = 0; k < valeurs.length; k++) {
+        if (poids[k] === 0) continue;
+        if (!Number.isFinite(valeurs[k])) return null;
+        resultat += valeurs[k] * poids[k];
+      }
+      return resultat;
+    }
     if (angulaire) {
       return lerpAngle(lerpAngle(v00, v01, fx), lerpAngle(v10, v11, fx), fy);
     }
     return lerp(lerp(v00, v01, fx), lerp(v10, v11, fx), fy);
   }
 
-  function serieAuTemps(serie, lat, lon, tMs, angulaire = false) {
+  function serieAuTemps(serie, lat, lon, tMs, angulaire = false, optionnelle = false) {
     if (tMs < timesMs[0] || tMs > timesMs[timesMs.length - 1]) {
       throw new Error("Hors horizon de prévision marine");
     }
@@ -486,15 +497,18 @@ function lireGrilleMer(maintenantMs = Date.now(), data = lireJson(merFile), runI
     const h0 = Math.min(g.times.length - 1, Math.max(0, Math.floor(posT)));
     const h1 = Math.min(g.times.length - 1, h0 + 1);
     const ft = h0 === h1 ? 0 : Math.min(1, Math.max(0, posT - h0));
-    const a = champEn(serie, lat, lon, h0, angulaire);
-    const b = ft > 0 ? champEn(serie, lat, lon, h1, angulaire) : a;
-    return angulaire ? lerpAngle(a, b, ft) : lerp(a, b, ft);
+    const a = champEn(serie, lat, lon, h0, angulaire, optionnelle);
+    const b = ft > 0 ? champEn(serie, lat, lon, h1, angulaire, optionnelle) : a;
+    if (optionnelle && (!Number.isFinite(a) || !Number.isFinite(b))) return null;
+    const valeur = angulaire ? lerpAngle(a, b, ft) : lerp(a, b, ft);
+    return optionnelle && !Number.isFinite(valeur) ? null : valeur;
   }
 
   function serieOptionnelleAuTemps(serie, lat, lon, tMs) {
-    if (!serieGrilleValide(serie, g.times.length, g.nx * g.ny)) return null;
-    const valeur = serieAuTemps(serie, lat, lon, tMs);
-    return Number.isFinite(valeur) ? valeur : null;
+    if (!Array.isArray(serie) || serie.length !== g.times.length || serie.some((ligne) =>
+      !Array.isArray(ligne) || ligne.length !== g.nx * g.ny
+    )) return null;
+    return serieAuTemps(serie, lat, lon, tMs, false, true);
   }
 
   const noaaLandCells = Array.isArray(g.noaa_land_cells) ? new Set(g.noaa_land_cells) : null;
