@@ -108,7 +108,7 @@ test("construit une grille marine avec la même orientation que la grille de ven
   assert.deepEqual(grille.wind_wave_height[1], [4, 5, 2, 3]);
 });
 
-test("conserve les périodes optionnelles seulement si elles sont complètes", () => {
+test("conserve les périodes optionnelles même lorsqu’elles sont partielles", () => {
   const reponses = [
     avecPeriodes(reponse(43, 5, 1)),
     avecPeriodes(reponse(43, 6, 2)),
@@ -130,7 +130,18 @@ test("conserve les périodes optionnelles seulement si elles sont complètes", (
   const partielle = construireGrilleMer(incompletes, [43, 44], [5, 6], 1);
   assert.ok(partielle);
   assert.deepEqual(partielle.wind_wave_period[0], [8, 8, 8, 8]);
-  assert.equal(partielle.swell_wave_period, undefined);
+  assert.equal(partielle.swell_wave_period[0][0], 12);
+  assert.equal(partielle.swell_wave_period[0][1], 12);
+  assert.ok(Number.isNaN(partielle.swell_wave_period[0][2]));
+  assert.equal(partielle.swell_wave_period[0][3], 12);
+
+  const absentes = incompletes.map((r) => {
+    r.hourly.swell_wave_period = [null, null];
+    return r;
+  });
+  const sansPeriodes = construireGrilleMer(absentes, [43, 44], [5, 6], 1);
+  assert.ok(sansPeriodes);
+  assert.equal(sansPeriodes.swell_wave_period, undefined);
 });
 
 test("mappe les réponses snappées selon leurs coordonnées demandées", () => {
@@ -327,6 +338,7 @@ test("interpole les périodes et les propage aux prévisions", () => {
   assert.equal(sansPeriodes.wave, 3.5);
   assert.equal(sansPeriodes.wavePeriod, null);
   assert.equal(sansPeriodes.swellPeriod, null);
+  assert.equal(cacheIncomplet.merAuTemps(44, 5, instant).swellPeriod, 12);
 });
 
 test("utilise les coordonnées réelles plutôt que la distance sur la ligne directe", () => {

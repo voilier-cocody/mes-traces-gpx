@@ -116,8 +116,9 @@ Les périodes sont exprimées en secondes : NOAA fournit `WVPER:surface` pour l
 `SWPER:1 in sequence` pour la première partition de houle ; le rollback Open-Meteo utilise
 `wind_wave_period` et `swell_wave_period`. Les grilles exposent ces deux derniers noms, `meteo.json`
 utilise `wave_period_s` et `swell_period_s`, et le GPX ajoute les extensions optionnelles
-`<rtx:periode_vagues_s>` et `<rtx:periode_houle_s>`. Une série de période absente ou incomplète est
-ignorée sans invalider les hauteurs et directions, ni empêcher la lecture des anciens caches et GPX.
+`<rtx:periode_vagues_s>` et `<rtx:periode_houle_s>`. Les valeurs de période absentes restent `null`
+et les extensions correspondantes sont omises du GPX, sans invalider les hauteurs et directions ni
+empêcher la lecture des anciens caches et GPX. Les valeurs valides d’une série partielle sont conservées.
 
 Les scripts `meteo.js`, `vent.js` et `mer.js` sont conservés pour un rollback manuel Open-Meteo.
 Leur cache de 6 h et leurs replis API ne s’appliquent pas aux fichiers marqués NOAA.

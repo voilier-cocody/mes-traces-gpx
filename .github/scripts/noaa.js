@@ -591,6 +591,10 @@ function interpolerHoraire(grille, variables, cycle, horizonH = FORECAST_HOURS) 
       for (let cell = 0; cell < nbCellules; cell++) {
         const a = grille[variable][i][cell];
         const b = grille[variable][j][cell];
+        if (!Number.isFinite(a) || !Number.isFinite(b)) {
+          serie[h][cell] = null;
+          continue;
+        }
         const valeur = angulaire ? interpAngle(a, b, f) : a + (b - a) * f;
         serie[h][cell] = Number(valeur.toFixed(6));
       }
@@ -628,6 +632,7 @@ function cacheNoaaValide(data, brut, maintenantMs, produit) {
 }
 
 function round(valeur, digits) {
+  if (typeof valeur !== "number" || !Number.isFinite(valeur)) return null;
   const facteur = 10 ** digits;
   return Math.round(valeur * facteur) / facteur;
 }
@@ -770,10 +775,15 @@ async function telechargerEtPublier(cycle, brut, position, maintenantMs, fichier
       ...zone,
       bbox: bboxGrille(merHoraire),
       ...merHoraire,
+      periodes_verifiees: true,
     };
     if (!cacheNoaaValide(vent, brut, maintenantMs, "vent") || !cacheNoaaValide(mer, brut, maintenantMs, "mer")) {
       throw new Error("Les grilles NOAA décodées ne couvrent pas toute la zone de routage");
     }
+    const nbPeriodes = (variable) => Array.isArray(mer[variable])
+      ? mer[variable].reduce((total, ligne) => total + ligne.filter((valeur) => Number.isFinite(valeur)).length, 0)
+      : 0;
+    console.log(`Périodes NOAA : ${nbPeriodes("wind_wave_period")} valeurs vagues, ${nbPeriodes("swell_wave_period")} valeurs houle.`);
     const meteo = construireMeteo(position, vent, mer, cycle, maintenantMs, runId);
     ecrireJsonAtomique(fichiers.vent, vent);
     ecrireJsonAtomique(fichiers.mer, mer);
@@ -802,12 +812,17 @@ async function main() {
   const merCache = lireJson(fichiers.mer);
   const memeCycle = Boolean(ventCache && merCache && ventCache.cycle_id && ventCache.cycle_id === merCache.cycle_id);
   const cachesValides = memeCycle && cacheNoaaValide(ventCache, brut, maintenantMs, "vent") && cacheNoaaValide(merCache, brut, maintenantMs, "mer");
+  const periodesARefresh = Boolean(cachesValides && merCache.periodes_verifiees !== true &&
+    (!Array.isArray(merCache.wind_wave_period) || !Array.isArray(merCache.swell_wave_period)));
   let cycleCache = null;
   if (memeCycle) {
     try { cycleCache = cycleDepuisId(ventCache.cycle_id); } catch (e) { cycleCache = null; }
   }
   const cible = cycleCible(maintenantMs);
-  if (cachesValides && cycleCache.ms >= cible.ms) {
+  if (periodesARefresh) {
+    console.log(`Cycle NOAA ${cycleCache.id} antérieur aux périodes : nouvelle tentative de téléchargement.`);
+  }
+  if (cachesValides && cycleCache.ms >= cible.ms && !periodesARefresh) {
     console.log(`Cycle NOAA ${cycleCache.id} déjà en cache et valide : aucun appel NOMADS.`);
     assurerMeteo(position, ventCache, merCache, cycleCache, maintenantMs, process.env.GITHUB_RUN_ID || null, fichiers.meteo);
     return;
@@ -861,6 +876,7 @@ module.exports = {
   bboxGrille,
   cacheNoaaValide,
   construireMeteo,
+  round,
   MAX_TENTATIVES,
   calculerDelaiRetryNoaa,
   fetchAvecRetry,
