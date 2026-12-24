@@ -112,6 +112,13 @@ Le routeur enregistre séparément `runId`, `vent_run_id`, `mer_run_id`, leurs d
 utilisée. Les vagues et la houle sont interpolées aux coordonnées et à l’heure réelles de chaque
 point, y compris pour les dangers sur route et la prévision d’arrivée.
 
+Les périodes sont exprimées en secondes : NOAA fournit `WVPER:surface` pour les vagues de vent et
+`SWPER:1 in sequence` pour la première partition de houle ; le rollback Open-Meteo utilise
+`wind_wave_period` et `swell_wave_period`. Les grilles exposent ces deux derniers noms, `meteo.json`
+utilise `wave_period_s` et `swell_period_s`, et le GPX ajoute les extensions optionnelles
+`<rtx:periode_vagues_s>` et `<rtx:periode_houle_s>`. Une série de période absente ou incomplète est
+ignorée sans invalider les hauteurs et directions, ni empêcher la lecture des anciens caches et GPX.
+
 Les scripts `meteo.js`, `vent.js` et `mer.js` sont conservés pour un rollback manuel Open-Meteo.
 Leur cache de 6 h et leurs replis API ne s’appliquent pas aux fichiers marqués NOAA.
 

@@ -17,6 +17,11 @@ const VARIABLES = [
   "swell_wave_height",
   "swell_wave_direction",
 ];
+const VARIABLES_PERIODE = [
+  "wind_wave_period",
+  "swell_wave_period",
+];
+const VARIABLES_API = [...VARIABLES, ...VARIABLES_PERIODE];
 
 function lireJson(f) {
   try { return JSON.parse(fs.readFileSync(f, "utf-8")); } catch (e) { return null; }
@@ -67,10 +72,10 @@ function indexLePlusProche(arr, v) {
   return best;
 }
 
-function comblerNullsTerre(series, autorises, nx, ny) {
+function comblerNullsTerre(series, autorises, nx, ny, variables = VARIABLES) {
   const nbCellules = nx * ny;
   const cellules = new Set();
-  for (const v of VARIABLES) {
+  for (const v of variables) {
     for (let h = 0; h < series[v].length; h++) {
       const valeurs = series[v][h];
       const autorise = autorises[v][h];
@@ -116,11 +121,14 @@ function construireGrilleMer(reponses, lats, lons, pas, masque = null) {
 
   const times = reference.hourly.time;
   const nx = lons.length, ny = lats.length;
-  const series = Object.fromEntries(VARIABLES.map((v) => [
+  const variablesPresentes = VARIABLES_API.filter((v) => VARIABLES.includes(v) || reponses.some((r) =>
+    r && r.hourly && Array.isArray(r.hourly[v])
+  ));
+  const series = Object.fromEntries(variablesPresentes.map((v) => [
     v,
     Array.from({ length: times.length }, () => new Array(nx * ny).fill(NaN)),
   ]));
-  const autorises = Object.fromEntries(VARIABLES.map((v) => [
+  const autorises = Object.fromEntries(variablesPresentes.map((v) => [
     v,
     Array.from({ length: times.length }, () => new Array(nx * ny).fill(false)),
   ]));
@@ -137,7 +145,7 @@ function construireGrilleMer(reponses, lats, lons, pas, masque = null) {
     const idx = j * nx + i;
     const surTerre = masque && typeof masque.estSurTerre === "function" &&
       masque.estSurTerre(r.latitude, r.longitude, 0);
-    for (const v of VARIABLES) {
+    for (const v of variablesPresentes) {
       if (!Array.isArray(r.hourly[v])) continue;
       for (let h = 0; h < times.length; h++) {
         const valeur = r.hourly[v][h];
@@ -150,12 +158,21 @@ function construireGrilleMer(reponses, lats, lons, pas, masque = null) {
     }
   }
 
-  const cellulesTerreExtrapolées = comblerNullsTerre(series, autorises, nx, ny);
+  const seriesDeBase = Object.fromEntries(VARIABLES.map((v) => [v, series[v]]));
+  const autorisesDeBase = Object.fromEntries(VARIABLES.map((v) => [v, autorises[v]]));
+  const cellulesTerreExtrapolées = comblerNullsTerre(seriesDeBase, autorisesDeBase, nx, ny);
   if (cellulesTerreExtrapolées === null) return null;
   for (const v of VARIABLES) {
     if (!series[v].every((ligne) => ligne.every((valeur) => typeof valeur === "number" && Number.isFinite(valeur)))) {
       return null;
     }
+  }
+  for (const v of VARIABLES_PERIODE) {
+    if (!series[v]) continue;
+    const extrapolation = comblerNullsTerre({ [v]: series[v] }, { [v]: autorises[v] }, nx, ny, [v]);
+    if (extrapolation === null || !series[v].every((ligne) => ligne.every((valeur) =>
+      typeof valeur === "number" && Number.isFinite(valeur)
+    ))) delete series[v];
   }
 
   return {
@@ -206,7 +223,7 @@ async function getGrilleMultiPoints(lats, lons) {
     const url = "https://marine-api.open-meteo.com/v1/marine?latitude=" + lons.map(() => lat).join(",") +
       "&longitude=" + lons.join(",") +
       `&timezone=UTC&forecast_days=${FORECAST_DAYS}` +
-      `&hourly=${VARIABLES.join(",")}`;
+      `&hourly=${VARIABLES_API.join(",")}`;
     const partie = await getJson(url);
     const recu = Array.isArray(partie) ? partie : [partie];
     if (recu.length !== lons.length) {

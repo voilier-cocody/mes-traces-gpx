@@ -39,6 +39,12 @@ function reponseNulle(latitude, longitude) {
   return r;
 }
 
+function avecPeriodes(reponse, periodeVagues = 8, periodeHoule = 12) {
+  reponse.hourly.wind_wave_period = [periodeVagues, periodeVagues + 1];
+  reponse.hourly.swell_wave_period = [periodeHoule, periodeHoule + 1];
+  return reponse;
+}
+
 function grilleMerData() {
   return {
     updatedAt: new Date(NOW).toISOString(),
@@ -102,6 +108,31 @@ test("construit une grille marine avec la même orientation que la grille de ven
   assert.deepEqual(grille.wind_wave_height[1], [4, 5, 2, 3]);
 });
 
+test("conserve les périodes optionnelles seulement si elles sont complètes", () => {
+  const reponses = [
+    avecPeriodes(reponse(43, 5, 1)),
+    avecPeriodes(reponse(43, 6, 2)),
+    avecPeriodes(reponse(44, 5, 3)),
+    avecPeriodes(reponse(44, 6, 4)),
+  ];
+  const complete = construireGrilleMer(reponses, [43, 44], [5, 6], 1);
+  assert.ok(complete);
+  assert.deepEqual(complete.wind_wave_period[0], [8, 8, 8, 8]);
+  assert.deepEqual(complete.swell_wave_period[0], [12, 12, 12, 12]);
+
+  const incompletes = [
+    avecPeriodes(reponse(43, 5, 1)),
+    avecPeriodes(reponse(43, 6, 2)),
+    avecPeriodes(reponse(44, 5, 3)),
+    avecPeriodes(reponse(44, 6, 4)),
+  ];
+  delete incompletes[0].hourly.swell_wave_period;
+  const partielle = construireGrilleMer(incompletes, [43, 44], [5, 6], 1);
+  assert.ok(partielle);
+  assert.deepEqual(partielle.wind_wave_period[0], [8, 8, 8, 8]);
+  assert.equal(partielle.swell_wave_period, undefined);
+});
+
 test("mappe les réponses snappées selon leurs coordonnées demandées", () => {
   const grille = construireGrilleMer([
     Object.assign(reponse(43.1, 5.1, 1), { requestedLatitude: 43, requestedLongitude: 5 }),
@@ -116,8 +147,10 @@ test("mappe les réponses snappées selon leurs coordonnées demandées", () => 
 
 test("associe chaque réponse à sa coordonnée demandée", async (t) => {
   const fetchOriginal = global.fetch;
+  const urls = [];
   t.after(() => { global.fetch = fetchOriginal; });
   global.fetch = async (url) => {
+    urls.push(url);
     const parametres = new URL(url).searchParams;
     const lat = Number(parametres.get("latitude").split(",")[0]);
     const lons = parametres.get("longitude").split(",").map(Number);
@@ -135,6 +168,8 @@ test("associe chaque réponse à sa coordonnée demandée", async (t) => {
     [44, 5],
     [44, 6],
   ]);
+  assert.match(urls[0], /wind_wave_period/);
+  assert.match(urls[0], /swell_wave_period/);
 });
 
 test("refuse un nombre de réponses marines incohérent", async (t) => {
@@ -260,6 +295,38 @@ test("interpole les vagues dans l’espace et le temps et les directions angulai
   assert.equal(grille.couvre(43, 5), true);
   assert.equal(grille.couvre(42.9, 5), false);
   assert.throws(() => grille.merAuTemps(42.9, 5, Date.parse("2026-01-01T00:30:00Z")), /hors de la grille marine/);
+});
+
+test("interpole les périodes et les propage aux prévisions", () => {
+  const data = {
+    ...grilleMerData(),
+    wind_wave_period: TIMES.map((_, h) => [8 + h, 8 + h, 8 + h, 8 + h]),
+    swell_wave_period: TIMES.map((_, h) => [12 + h, 12 + h, 12 + h, 12 + h]),
+  };
+  const instant = Date.parse("2026-01-01T00:30:00Z");
+  const grille = lireGrilleMer(NOW, data, "run-1");
+  const mer = grille.merAuTemps(43.5, 5.5, instant);
+  assert.equal(mer.wavePeriod, 8.5);
+  assert.equal(mer.swellPeriod, 12.5);
+
+  const prevision = previsionsAuPoint(makePrev(data), 2, 50, 0, instant, 43.5, 5.5);
+  assert.equal(prevision.wavePeriod, 8.5);
+  assert.equal(prevision.swellPeriod, 12.5);
+
+  const ancien = lireGrilleMer(NOW, grilleMerData(), "run-1").merAuTemps(43.5, 5.5, instant);
+  assert.equal(ancien.wavePeriod, null);
+  assert.equal(ancien.swellPeriod, null);
+
+  const cacheIncomplet = lireGrilleMer(NOW, {
+    ...grilleMerData(),
+    wind_wave_period: [[8, 8, 8, 8]],
+    swell_wave_period: TIMES.map(() => [12, 12, null, 12]),
+  }, "run-1");
+  assert.ok(cacheIncomplet);
+  const sansPeriodes = cacheIncomplet.merAuTemps(43.5, 5.5, instant);
+  assert.equal(sansPeriodes.wave, 3.5);
+  assert.equal(sansPeriodes.wavePeriod, null);
+  assert.equal(sansPeriodes.swellPeriod, null);
 });
 
 test("utilise les coordonnées réelles plutôt que la distance sur la ligne directe", () => {

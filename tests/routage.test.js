@@ -27,6 +27,23 @@ test("reste compatible avec les segments GPX sans mode moteur", () => {
   assert.doesNotMatch(gpx, /<rtx:moteur>/);
 });
 
+test("écrit les périodes de vagues et de houle sans les rendre obligatoires", () => {
+  const avecPeriodes = fabriquerGpx("Test", [{
+    ...point,
+    wave: 1.2,
+    waveDir: 350,
+    wavePeriod: 8.25,
+    swell: 0.8,
+    swellDir: 10,
+    swellPeriod: 12.34,
+  }]);
+  assert.match(avecPeriodes, /<rtx:periode_vagues_s>8.3<\/rtx:periode_vagues_s>/);
+  assert.match(avecPeriodes, /<rtx:periode_houle_s>12.3<\/rtx:periode_houle_s>/);
+
+  const sansPeriodes = fabriquerGpx("Test", [point]);
+  assert.doesNotMatch(sansPeriodes, /periode_vagues_s|periode_houle_s/);
+});
+
 test("écrit explicitement les temps d’attente dans le GPX", () => {
   const gpx = fabriquerGpx("Test", [
     { ...point, vitesse: 0, auMoteur: false, attente: true },

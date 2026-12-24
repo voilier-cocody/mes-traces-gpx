@@ -36,7 +36,7 @@ const PAS_VENT = 0.25;
 const PAS_MER = 1 / 6;
 const CSV_COLONNES = ["time0", "time1", "time2", "field", "ftime", "level", "longitude", "latitude", "grid-value"];
 const MATCH_VENT = ":(UGRD:10 m above ground|VGRD:10 m above ground|GUST:surface):";
-const MATCH_MER = ":(WVHGT:surface|WVDIR:surface|HTSGW:surface|DIRPW:surface|SWELL:1 in sequence|SWDIR:1 in sequence):";
+const MATCH_MER = ":(WVHGT:surface|WVDIR:surface|WVPER:surface|HTSGW:surface|DIRPW:surface|SWELL:1 in sequence|SWDIR:1 in sequence|SWPER:1 in sequence):";
 
 function lireJson(fichier) {
   try { return JSON.parse(fs.readFileSync(fichier, "utf8")); } catch (e) { return null; }
@@ -137,10 +137,12 @@ function construireUrlFiltre(produit, cycle, heure, bbox) {
     params.set("lev_1_in_sequence", "on");
     params.set("var_WVHGT", "on");
     params.set("var_WVDIR", "on");
+    params.set("var_WVPER", "on");
     params.set("var_HTSGW", "on");
     params.set("var_DIRPW", "on");
     params.set("var_SWELL", "on");
     params.set("var_SWDIR", "on");
+    params.set("var_SWPER", "on");
   }
   params.set("subregion", "");
   const coords = coordonneesFiltre(bbox, produit);
@@ -483,7 +485,8 @@ function construireReponses(echeances, produit, cycle, masque = null, bbox = nul
         hourly.wind_gusts_10m = new Array(heures.length).fill(null);
       } else {
         for (const variable of [
-          "wind_wave_height", "wind_wave_direction", "swell_wave_height", "swell_wave_direction",
+          "wind_wave_height", "wind_wave_direction", "wind_wave_period",
+          "swell_wave_height", "swell_wave_direction", "swell_wave_period",
           "_total_wave_height", "_total_wave_direction",
         ]) {
           hourly[variable] = new Array(heures.length).fill(null);
@@ -497,10 +500,12 @@ function construireReponses(echeances, produit, cycle, masque = null, bbox = nul
   const variablesMer = {
     "WVHGT|surface": "wind_wave_height",
     "WVDIR|surface": "wind_wave_direction",
+    "WVPER|surface": "wind_wave_period",
     "HTSGW|surface": "_total_wave_height",
     "DIRPW|surface": "_total_wave_direction",
     "SWELL|1 in sequence": "swell_wave_height",
     "SWDIR|1 in sequence": "swell_wave_direction",
+    "SWPER|1 in sequence": "swell_wave_period",
   };
   for (const echeance of echeances) {
     for (const row of echeance.rows) {
@@ -643,8 +648,10 @@ function construireMeteo(position, vent, mer, cycle, maintenantMs, runId) {
       wind_gusts_kn: round(v.gusts, 1),
       wave_height_m: round(m.wave, 2),
       wave_direction: round(m.waveDir, 0),
+      wave_period_s: round(m.wavePeriod, 1),
       swell_height_m: round(m.swell, 2),
       swell_direction: round(m.swellDir, 0),
+      swell_period_s: round(m.swellPeriod, 1),
     };
   });
   const index = Math.max(0, Math.min(hourly.length - 1, Math.floor((maintenantMs - cycle.ms) / 3600000)));
@@ -722,12 +729,16 @@ async function telechargerEtPublier(cycle, brut, position, maintenantMs, fichier
     grilleMer.partition_ratio_cells_estimated = merBrut.partitionRatioCellsEstimated;
     grilleMer.partition_ratio_estimation_method = "nearest_valid_energy_ratio_dirpw";
     const ventHoraire = interpolerHoraire(grilleVent, { u: false, v: false, gusts: false }, cycle);
-    const merHoraire = interpolerHoraire(grilleMer, {
+    const variablesMerHoraire = {
       wind_wave_height: false,
       wind_wave_direction: true,
       swell_wave_height: false,
       swell_wave_direction: true,
-    }, cycle);
+    };
+    for (const variable of ["wind_wave_period", "swell_wave_period"]) {
+      if (Array.isArray(grilleMer[variable])) variablesMerHoraire[variable] = false;
+    }
+    const merHoraire = interpolerHoraire(grilleMer, variablesMerHoraire, cycle);
     const runId = process.env.GITHUB_RUN_ID || null;
     const destination = lireJson(path.join(REPO, "destination.json"));
     const arrivee = destination && destination.active === true &&
