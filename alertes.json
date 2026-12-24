@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-24T18:24:59.699Z",
+  "updatedAt": "2026-12-24T18:40:20.798Z",
   "fenetreHeures": 41,
   "active": true,
   "indetermine": true,
-  "position_age_min": 77771,
+  "position_age_min": 77786,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [
@@ -29,11 +29,11 @@
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 37.2,
-      "heureMax": "2026-12-25T00:23",
-      "latitude": 42.616,
-      "longitude": 5.304,
-      "distance_mn": 51
+      "max": 38.1,
+      "heureMax": "2026-12-24T23:38",
+      "latitude": 42.718,
+      "longitude": 5.233,
+      "distance_mn": 42
     },
     {
       "modele": "gfs_seamless",
@@ -41,10 +41,10 @@
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 53.7,
-      "heureMax": "2026-12-25T00:23",
-      "latitude": 42.616,
-      "longitude": 5.304,
+      "max": 54.5,
+      "heureMax": "2026-12-25T00:38",
+      "latitude": 42.573,
+      "longitude": 5.286,
       "distance_mn": 51
     },
     {
@@ -53,11 +53,11 @@
       "code": "vagues",
       "label": "Mer très forte",
       "unite": "m",
-      "max": 3.4,
-      "heureMax": "2026-12-25T01:23",
-      "latitude": 42.52,
-      "longitude": 5.435,
-      "distance_mn": 59
+      "max": 3.6,
+      "heureMax": "2026-12-25T05:38",
+      "latitude": 42.048,
+      "longitude": 5.854,
+      "distance_mn": 92
     },
     {
       "modele": "gfs_seamless",
@@ -65,11 +65,11 @@
       "code": "houle",
       "label": "Forte houle",
       "unite": "m",
-      "max": 2.1,
-      "heureMax": "2026-12-25T12:23",
-      "latitude": 41.598,
-      "longitude": 6.675,
-      "distance_mn": 137
+      "max": 2.2,
+      "heureMax": "2026-12-25T12:38",
+      "latitude": 41.511,
+      "longitude": 6.674,
+      "distance_mn": 141
     }
   ],
   "echecsEvitement": [
@@ -84,7 +84,7 @@
       "modele": "gfs_seamless",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-26T11:23:02.319Z",
+      "eta": "2026-12-26T11:38:41.741Z",
       "duree_h": 41,
       "erreur": null
     },
