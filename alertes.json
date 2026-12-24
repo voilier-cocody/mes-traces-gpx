@@ -1,25 +1,25 @@
 {
-  "updatedAt": "2026-12-23T21:34:08.761Z",
-  "fenetreHeures": 31,
+  "updatedAt": "2026-12-24T07:36:10.937Z",
+  "fenetreHeures": 61,
   "active": true,
   "indetermine": true,
-  "position_age_min": 76520,
+  "position_age_min": 77122,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [
     {
       "code": "vent_fort",
       "label": "Vent fort",
-      "max": 28.8,
+      "max": 31.8,
       "unite": "nd",
-      "heureMax": "2026-12-25T00:00"
+      "heureMax": "2026-12-25T06:00"
     },
     {
       "code": "rafales",
       "label": "Rafales violentes",
-      "max": 48.1,
+      "max": 51,
       "unite": "nd",
-      "heureMax": "2026-12-25T04:00"
+      "heureMax": "2026-12-25T06:00"
     }
   ],
   "dangersRoute": [
@@ -29,11 +29,11 @@
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 39.8,
-      "heureMax": "2026-12-23T23:33",
-      "latitude": 43.213,
-      "longitude": 4.777,
-      "distance_mn": 16
+      "max": 44,
+      "heureMax": "2026-12-24T20:35",
+      "latitude": 42.074,
+      "longitude": 3.744,
+      "distance_mn": 99
     },
     {
       "modele": "gfs_seamless",
@@ -41,11 +41,11 @@
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 33.4,
-      "heureMax": "2026-12-24T07:33",
-      "latitude": 42.469,
-      "longitude": 3.835,
-      "distance_mn": 77
+      "max": 32,
+      "heureMax": "2026-12-24T18:35",
+      "latitude": 42.251,
+      "longitude": 3.983,
+      "distance_mn": 84
     },
     {
       "modele": "gfs_seamless",
@@ -54,35 +54,29 @@
       "label": "Mer très forte",
       "unite": "m",
       "max": 2.6,
-      "heureMax": "2026-12-24T07:33",
-      "latitude": 42.469,
-      "longitude": 3.835,
-      "distance_mn": 77
+      "heureMax": "2026-12-24T17:35",
+      "latitude": 42.338,
+      "longitude": 4.099,
+      "distance_mn": 76
     }
   ],
-  "echecsEvitement": [
-    {
-      "modele": "gfs_seamless",
-      "erreur": "aucune_route_sure",
-      "message": "Aucune route d'évitement ne respecte les seuils rouges dans l'horizon de prévision."
-    }
-  ],
+  "echecsEvitement": [],
   "routages": [
     {
       "modele": "gfs_seamless",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-25T04:33:40.658Z",
-      "duree_h": 31,
+      "eta": "2026-12-25T09:35:04.339Z",
+      "duree_h": 26,
       "erreur": null
     },
     {
       "modele": "gfs_seamless",
       "type_route": "evitement",
-      "active": false,
-      "eta": null,
-      "duree_h": null,
-      "erreur": "aucune_route_sure"
+      "active": true,
+      "eta": "2026-12-26T20:35:04.339Z",
+      "duree_h": 61,
+      "erreur": null
     }
   ],
   "position": {
