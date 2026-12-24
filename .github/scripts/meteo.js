@@ -95,8 +95,8 @@ async function getMeteo() {
 
     const marine = await getJson(
       `https://marine-api.open-meteo.com/v1/marine?${common}` +
-      `&current=wind_wave_height,wind_wave_direction,swell_wave_height,swell_wave_direction,sea_surface_temperature` +
-      `&hourly=wind_wave_height,swell_wave_height`
+      `&current=wind_wave_height,wind_wave_direction,wind_wave_period,swell_wave_height,swell_wave_direction,swell_wave_period,sea_surface_temperature` +
+      `&hourly=wind_wave_height,wind_wave_period,swell_wave_height,swell_wave_period`
     );
 
     const current = {
@@ -106,8 +106,10 @@ async function getMeteo() {
       wind_gusts_kn: round(forecast.current.wind_gusts_10m, 1),
       wave_height_m: round(marine.current.wind_wave_height, 2),
       wave_direction: round(marine.current.wind_wave_direction, 0),
+      wave_period_s: round(marine.current.wind_wave_period, 1),
       swell_height_m: round(marine.current.swell_wave_height, 2),
       swell_direction: round(marine.current.swell_wave_direction, 0),
+      swell_period_s: round(marine.current.swell_wave_period, 1),
       sea_surface_temperature_c: round(marine.current.sea_surface_temperature, 1),
     };
 
@@ -120,7 +122,9 @@ async function getMeteo() {
         wind_direction: round(forecast.hourly.wind_direction_10m[i], 0),
         wind_gusts_kn: round(forecast.hourly.wind_gusts_10m[i], 1),
         wave_height_m: round(marine.hourly.wind_wave_height[i], 2),
+        wave_period_s: round(marine.hourly.wind_wave_period?.[i], 1),
         swell_height_m: round(marine.hourly.swell_wave_height[i], 2),
+        swell_period_s: round(marine.hourly.swell_wave_period?.[i], 1),
       });
     }
 

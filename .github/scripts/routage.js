@@ -491,6 +491,12 @@ function lireGrilleMer(maintenantMs = Date.now(), data = lireJson(merFile), runI
     return angulaire ? lerpAngle(a, b, ft) : lerp(a, b, ft);
   }
 
+  function serieOptionnelleAuTemps(serie, lat, lon, tMs) {
+    if (!serieGrilleValide(serie, g.times.length, g.nx * g.ny)) return null;
+    const valeur = serieAuTemps(serie, lat, lon, tMs);
+    return Number.isFinite(valeur) ? valeur : null;
+  }
+
   const noaaLandCells = Array.isArray(g.noaa_land_cells) ? new Set(g.noaa_land_cells) : null;
   function estTerreNoaa(lat, lon) {
     if (!noaaLandCells || !couvre(lat, lon)) return false;
@@ -514,8 +520,10 @@ function lireGrilleMer(maintenantMs = Date.now(), data = lireJson(merFile), runI
       return {
         wave: serieAuTemps(g.wind_wave_height, lat, lon, tMs),
         waveDir: serieAuTemps(g.wind_wave_direction, lat, lon, tMs, true),
+        wavePeriod: serieOptionnelleAuTemps(g.wind_wave_period, lat, lon, tMs),
         swell: serieAuTemps(g.swell_wave_height, lat, lon, tMs),
         swellDir: serieAuTemps(g.swell_wave_direction, lat, lon, tMs, true),
+        swellPeriod: serieOptionnelleAuTemps(g.swell_wave_period, lat, lon, tMs),
       };
     },
   };
@@ -621,8 +629,10 @@ return {
   gusts,
   wave: mer.wave,
   waveDir: mer.waveDir,
+  wavePeriod: mer.wavePeriod,
   swell: mer.swell,
   swellDir: mer.swellDir,
+  swellPeriod: mer.swellPeriod,
 };
 }
 // --- ROUTEUR ISOCHRONE DÉPENDANT DU TEMPS ---
@@ -730,7 +740,7 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
       track.push({
         t: a.t, s: a.s, lat: a.lat, lon: a.lon,
         cap: b.cap, twa: b.twa, tws: mPoint.tws, gusts: mPoint.gusts, wdir: mPoint.wdir,
-        wave: mPoint.wave, waveDir: mPoint.waveDir, swell: mPoint.swell, swellDir: mPoint.swellDir,
+        wave: mPoint.wave, waveDir: mPoint.waveDir, wavePeriod: mPoint.wavePeriod, swell: mPoint.swell, swellDir: mPoint.swellDir, swellPeriod: mPoint.swellPeriod,
         vitesse: b.vitesse, auMoteur: b.auMoteur, attente: Boolean(b.attente), contournement: false
       });
     }
@@ -743,13 +753,13 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
     track.push({
       t: dernier.t, s: dernier.s, lat: dernier.lat, lon: dernier.lon,
       cap: capFin, twa: twaFin, tws: mDernier.tws, gusts: mDernier.gusts, wdir: mDernier.wdir,
-      wave: mDernier.wave, waveDir: mDernier.waveDir, swell: mDernier.swell, swellDir: mDernier.swellDir,
+      wave: mDernier.wave, waveDir: mDernier.waveDir, wavePeriod: mDernier.wavePeriod, swell: mDernier.swell, swellDir: mDernier.swellDir, swellPeriod: mDernier.swellPeriod,
       vitesse: dernier.vitesse, auMoteur: dernier.auMoteur, attente: Boolean(dernier.attente), contournement: false
     });
     track.push({
       t: dernier.t, s: distanceTotale, lat: arrivee.latitude, lon: arrivee.longitude,
       cap: capFin, twa: twaFin, tws: mFin.tws, gusts: mFin.gusts, wdir: mFin.wdir,
-      wave: mFin.wave, waveDir: mFin.waveDir, swell: mFin.swell, swellDir: mFin.swellDir,
+      wave: mFin.wave, waveDir: mFin.waveDir, wavePeriod: mFin.wavePeriod, swell: mFin.swell, swellDir: mFin.swellDir, swellPeriod: mFin.swellPeriod,
       vitesse: 0, auMoteur: false, attente: false, contournement: false
     });
     const dureeH = (dernier.t - tDepartMs) / 3600000;
@@ -772,7 +782,7 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
     lat: depart.latitude, lon: depart.longitude, t: tDepartMs, step: 0, s: 0,
     cap: capDeg(depart.latitude, depart.longitude, arrivee.latitude, arrivee.longitude),
     twa: 0, tws: m0.tws, gusts: m0.gusts, wdir: m0.wdir,
-    wave: m0.wave, waveDir: m0.waveDir, swell: m0.swell, swellDir: m0.swellDir,
+    wave: m0.wave, waveDir: m0.waveDir, wavePeriod: m0.wavePeriod, swell: m0.swell, swellDir: m0.swellDir, swellPeriod: m0.swellPeriod,
     vitesse: 0, auMoteur: false, amure: 0, parent: null, cost: 0, meteoEvitement: m0
   };
   if (arriveeAtteinte(departNoeud)) return reconstruire(departNoeud);
@@ -838,7 +848,7 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
       const suivant = {
         lat: pNext.latitude, lon: pNext.longitude, t: tNext, step: step, s: sNext,
         cap: cap, twa: evaluation.twa, tws: m.tws, gusts: m.gusts, wdir: m.wdir,
-        wave: m.wave, waveDir: m.waveDir, swell: m.swell, swellDir: m.swellDir,
+        wave: m.wave, waveDir: m.waveDir, wavePeriod: m.wavePeriod, swell: m.swell, swellDir: m.swellDir, swellPeriod: m.swellPeriod,
         vitesse: evaluation.vitesse, auMoteur: evaluation.auMoteur, amure: evaluation.amure,
         attente, parent: noeud, cost: cost, meteoEvitement: mNext
       };
@@ -921,7 +931,9 @@ function previsionAuWaypoint(prev, nbPoints, pasMn, distanceTotale, eta, arrivee
     wind_direction: m.wdir,
     wind_gusts_kn: m.gusts,
     wave_height_m: m.wave,
+    wave_period_s: round(m.wavePeriod, 1),
     swell_height_m: m.swell,
+    swell_period_s: round(m.swellPeriod, 1),
   };
 }
 function round(value, digits) {
@@ -962,8 +974,10 @@ function fabriquerGpx(titre, segments, horizon = null) {
       (typeof e.auMoteur === "boolean" ? '<rtx:moteur>' + (e.auMoteur ? "1" : "0") + '</rtx:moteur>' : '') +
       (typeof e.wave === "number" ? '<rtx:vagues_m>' + (Math.round(e.wave * 10) / 10) + '</rtx:vagues_m>' : '') +
       (typeof e.waveDir === "number" ? '<rtx:dir_vagues_deg>' + Math.round(e.waveDir) + '</rtx:dir_vagues_deg>' : '') +
+      (Number.isFinite(e.wavePeriod) ? '<rtx:periode_vagues_s>' + (Math.round(e.wavePeriod * 10) / 10) + '</rtx:periode_vagues_s>' : '') +
       (typeof e.swell === "number" ? '<rtx:houle_m>' + (Math.round(e.swell * 10) / 10) + '</rtx:houle_m>' : '') +
       (typeof e.swellDir === "number" ? '<rtx:dir_houle_deg>' + Math.round(e.swellDir) + '</rtx:dir_houle_deg>' : '') +
+      (Number.isFinite(e.swellPeriod) ? '<rtx:periode_houle_s>' + (Math.round(e.swellPeriod * 10) / 10) + '</rtx:periode_houle_s>' : '') +
       (e.attente ? '<rtx:attente>1</rtx:attente>' : '') +
       (e.contournement ? '<rtx:contournement>1</rtx:contournement>' : '') +
       '</extensions></trkpt>';

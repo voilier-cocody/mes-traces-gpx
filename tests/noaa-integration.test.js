@@ -65,27 +65,33 @@ function ecrireMockFetch(fichier) {
       for (const lat of lats) {
         for (const lon of lons) {
           if (mer) {
-            if (lat === lats[lats.length - 1] && lon === lons[lons.length - 1]) continue;
+            const terre = lat === lats[lats.length - 1] && lon === lons[lons.length - 1];
             const wave = 1 + heure / 6;
             const swell = 0.5 + heure / 12;
             const houleAbsente = lat === lats[lats.length - 1] && lon === lons[0];
             const ventAbsent = lat === lats[0] && lon === lons[0];
+            if (!terre) {
+              rows.push(
+                row("HTSGW", "surface", lat, lon, Math.hypot(wave, swell), ms, heure),
+                row("DIRPW", "surface", lat, lon, 30, ms, heure)
+              );
+              if (!ventAbsent) {
+                rows.push(
+                  row("WVHGT", "surface", lat, lon, wave, ms, heure),
+                  row("WVDIR", "surface", lat, lon, heure === 0 ? 350 : heure === 6 ? 355 : 10, ms, heure)
+                );
+              }
+              if (!houleAbsente) {
+                rows.push(
+                  row("SWELL", "1 in sequence", lat, lon, swell, ms, heure),
+                  row("SWDIR", "1 in sequence", lat, lon, 10, ms, heure)
+                );
+              }
+            }
             rows.push(
-              row("HTSGW", "surface", lat, lon, Math.hypot(wave, swell), ms, heure),
-              row("DIRPW", "surface", lat, lon, 30, ms, heure)
+              row("WVPER", "surface", lat, lon, 8 + heure / 6, ms, heure),
+              row("SWPER", "1 in sequence", lat, lon, 12 + heure / 12, ms, heure)
             );
-            if (!ventAbsent) {
-              rows.push(
-                row("WVHGT", "surface", lat, lon, wave, ms, heure),
-                row("WVDIR", "surface", lat, lon, heure === 0 ? 350 : heure === 6 ? 355 : 10, ms, heure)
-              );
-            }
-            if (!houleAbsente) {
-              rows.push(
-                row("SWELL", "1 in sequence", lat, lon, swell, ms, heure),
-                row("SWDIR", "1 in sequence", lat, lon, 10, ms, heure)
-              );
-            }
           } else {
             rows.push(
               row("UGRD", "10 m above ground", lat, lon, 3 + heure / 6, ms, heure),
@@ -169,6 +175,8 @@ test("télécharge un cycle NOAA puis évite tout appel tant que le cache est va
   assert.ok(Math.abs(vent.v[3][0] - 4 * 1.9438444924406046) < 1e-5);
   assert.ok(Math.abs(vent.gusts[3][0] - 10.5 * 1.9438444924406046) < 1e-5);
   assert.equal(mer.wind_wave_height[3][0], 1.5);
+  assert.equal(mer.wind_wave_period[3][0], 8.5);
+  assert.equal(mer.swell_wave_period[3][0], 12.25);
   assert.equal(mer.wind_wave_direction[3][0], 352.5);
   assert.equal(mer.wind_wave_direction[9][0], 2.5);
   assert.ok(mer.swell_wave_height.every((ligne) => ligne.every((v) => v < 99)));
@@ -188,6 +196,8 @@ test("télécharge un cycle NOAA puis évite tout appel tant que le cache est va
   assert.equal(mer.swell_wave_direction[0][0], 30);
   assert.deepEqual(meteo.modeles_disponibles, ["gfs_seamless"]);
   assert.equal(meteo.hourly.length, 13);
+  assert.equal(meteo.hourly[3].wave_period_s, 8.5);
+  assert.equal(meteo.hourly[3].swell_period_s, 12.3);
   assert.equal(meteo.current.time, "2026-12-21T06:00");
 
   result = run("2026-12-21T06:18:00Z", { fail: true });
