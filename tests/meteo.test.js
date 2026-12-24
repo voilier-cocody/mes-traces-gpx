@@ -188,8 +188,8 @@ test("getMeteo écrit meteo.json avec les API simulées", (t) => {
       status: 200,
       json: async () => url.includes("marine-api")
         ? {
-            current: { time: times[0], wind_wave_height: 1.2, wind_wave_direction: 180, swell_wave_height: 0.8, swell_wave_direction: 190, sea_surface_temperature: 14.5 },
-            hourly: { time: times, wind_wave_height: [1.2, 1.3], swell_wave_height: [0.8, 0.9] }
+            current: { time: times[0], wind_wave_height: 1.2, wind_wave_direction: 180, wind_wave_period: 8.4, swell_wave_height: 0.8, swell_wave_direction: 190, swell_wave_period: 12.6, sea_surface_temperature: 14.5 },
+            hourly: { time: times, wind_wave_height: [1.2, 1.3], wind_wave_period: [8.4, 8.6], swell_wave_height: [0.8, 0.9], swell_wave_period: [12.6, 12.8] }
           }
         : {
             current: { time: times[0], wind_speed_10m: 10, wind_direction_10m: 90, wind_gusts_10m: 15 },
@@ -208,6 +208,10 @@ test("getMeteo écrit meteo.json avec les API simulées", (t) => {
   assert.equal(out.longitude, 5.03);
   assert.equal(out.current.wind_speed_kn, 10);
   assert.equal(out.current.wave_height_m, 1.2);
+  assert.equal(out.current.wave_period_s, 8.4);
+  assert.equal(out.current.swell_period_s, 12.6);
   assert.equal(out.hourly.length, 2);
   assert.equal(out.hourly[1].wind_speed_kn, 11);
+  assert.equal(out.hourly[1].wave_period_s, 8.6);
+  assert.equal(out.hourly[1].swell_period_s, 12.8);
 });

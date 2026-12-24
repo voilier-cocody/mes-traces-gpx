@@ -176,6 +176,8 @@ test("construit les filtres GRIB et les index de disponibilité NOAA", () => {
   assert.equal(mer.searchParams.get("var_DIRPW"), "on");
   assert.equal(mer.searchParams.get("var_SWELL"), "on");
   assert.equal(mer.searchParams.get("var_SWDIR"), "on");
+  assert.equal(mer.searchParams.get("var_WVPER"), "on");
+  assert.equal(mer.searchParams.get("var_SWPER"), "on");
   assert.equal(mer.searchParams.get("rightlon"), "7.166667");
   assert.equal(mer.searchParams.get("dir"), "/gfs.20261221/00/wave/gridded");
 
@@ -247,12 +249,15 @@ test("retient uniquement la première partition de houle et refuse un trou en me
         echeance.rows.push(
           row("WVHGT", "surface", lat, lon, 1.5, ms),
           row("WVDIR", "surface", lat, lon, 350, ms),
+          row("WVPER", "surface", lat, lon, 8, ms),
           row("HTSGW", "surface", lat, lon, Math.hypot(1.5, 0.8), ms),
           row("DIRPW", "surface", lat, lon, 30, ms),
           row("SWELL", "1 in sequence", lat, lon, 0.8, ms),
           row("SWELL", "2 in sequence", lat, lon, 9, ms),
           row("SWDIR", "1 in sequence", lat, lon, 10, ms),
-          row("SWDIR", "2 in sequence", lat, lon, 200, ms)
+          row("SWDIR", "2 in sequence", lat, lon, 200, ms),
+          row("SWPER", "1 in sequence", lat, lon, 12, ms),
+          row("SWPER", "2 in sequence", lat, lon, 99, ms)
         );
       }
     }
@@ -261,10 +266,14 @@ test("retient uniquement la première partition de houle et refuse un trou en me
   const response = data.reponses.find((r) => r.latitude === 43 && r.longitude === 5);
   assert.ok(response.hourly.swell_wave_height.every((v) => v === 0.8));
   assert.ok(response.hourly.swell_wave_direction.every((v) => v === 10));
+  assert.ok(response.hourly.wind_wave_period.every((v) => v === 8));
+  assert.ok(response.hourly.swell_wave_period.every((v) => v === 12));
   assert.equal(data.swellCellsEstimated, 0);
   const grille = construireGrilleMer(data.reponses, data.lats, data.lons, data.pas);
   assert.ok(grille);
   assert.equal(grille.swell_wave_height[0][0], 0.8);
+  assert.equal(grille.wind_wave_period[0][0], 8);
+  assert.equal(grille.swell_wave_period[0][0], 12);
 
   echeances[0].rows = echeances[0].rows.filter((r) =>
     !(r.field === "WVHGT" && r.latitude === "43" && r.longitude === "5")
