@@ -1,75 +1,44 @@
 {
-  "updatedAt": "2026-12-24T18:40:20.798Z",
-  "fenetreHeures": 41,
+  "updatedAt": "2026-12-25T16:15:18.730Z",
+  "fenetreHeures": 40,
   "active": true,
   "indetermine": true,
-  "position_age_min": 77786,
+  "position_age_min": 79081,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [
     {
-      "code": "vent_fort",
-      "label": "Vent fort",
-      "max": 31.6,
-      "unite": "nd",
-      "heureMax": "2026-12-25T06:00"
-    },
-    {
       "code": "rafales",
       "label": "Rafales violentes",
-      "max": 50.3,
+      "max": 35.3,
       "unite": "nd",
-      "heureMax": "2026-12-25T06:00"
+      "heureMax": "2026-12-27T08:00"
     }
   ],
   "dangersRoute": [
     {
       "modele": "gfs_seamless",
       "typeRoute": "classique",
-      "code": "vent_fort",
-      "label": "Vent fort",
-      "unite": "nd",
-      "max": 38.1,
-      "heureMax": "2026-12-24T23:38",
-      "latitude": 42.718,
-      "longitude": 5.233,
-      "distance_mn": 42
-    },
-    {
-      "modele": "gfs_seamless",
-      "typeRoute": "classique",
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 54.5,
-      "heureMax": "2026-12-25T00:38",
-      "latitude": 42.573,
-      "longitude": 5.286,
-      "distance_mn": 51
+      "max": 35.3,
+      "heureMax": "2026-12-25T17:14",
+      "latitude": 43.276,
+      "longitude": 5.032,
+      "distance_mn": 7
     },
     {
       "modele": "gfs_seamless",
       "typeRoute": "classique",
-      "code": "vagues",
-      "label": "Mer très forte",
-      "unite": "m",
-      "max": 3.6,
-      "heureMax": "2026-12-25T05:38",
-      "latitude": 42.048,
-      "longitude": 5.854,
-      "distance_mn": 92
-    },
-    {
-      "modele": "gfs_seamless",
-      "typeRoute": "classique",
-      "code": "houle",
-      "label": "Forte houle",
-      "unite": "m",
-      "max": 2.2,
-      "heureMax": "2026-12-25T12:38",
-      "latitude": 41.511,
-      "longitude": 6.674,
-      "distance_mn": 141
+      "code": "vent_fort",
+      "label": "Vent fort",
+      "unite": "nd",
+      "max": 29.8,
+      "heureMax": "2026-12-25T17:14",
+      "latitude": 43.276,
+      "longitude": 5.032,
+      "distance_mn": 7
     }
   ],
   "echecsEvitement": [
@@ -84,8 +53,8 @@
       "modele": "gfs_seamless",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-26T11:38:41.741Z",
-      "duree_h": 41,
+      "eta": "2026-12-27T08:14:37.614Z",
+      "duree_h": 40,
       "erreur": null
     },
     {
