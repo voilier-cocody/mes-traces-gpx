@@ -1,19 +1,19 @@
 {
-  "updatedAt": "2026-12-26T13:01:23.039Z",
-  "runId": "51951231099",
-  "vent_run_id": "51951231099",
-  "mer_run_id": "51951231099",
-  "vent_updated_at": "2026-12-26T13:00:27.553Z",
-  "mer_updated_at": "2026-12-26T13:00:27.553Z",
+  "updatedAt": "2026-12-26T21:49:51.123Z",
+  "runId": "52013567523",
+  "vent_run_id": "52013567523",
+  "mer_run_id": "52013567523",
+  "vent_updated_at": "2026-12-26T21:48:40.957Z",
+  "mer_updated_at": "2026-12-26T21:48:40.957Z",
   "donnees_en_cache": false,
-  "active": true,
+  "active": false,
   "type_route": "evitement",
   "evitement_meteo": true,
-  "route_complete": true,
+  "route_complete": false,
   "horizon_atteint": false,
   "horizon_prevision": {
-    "debut": "2026-12-26T06:00:00.000Z",
-    "fin": "2026-12-30T06:00:00.000Z"
+    "debut": "2026-12-26T12:00:00.000Z",
+    "fin": "2026-12-30T12:00:00.000Z"
   },
   "mode": "polaire",
   "methode_routage": "isochrone",
@@ -28,28 +28,24 @@
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "position_age_min": 80327,
+  "position_age_min": 80856,
   "position_perimee": true,
   "position_max_age_min": 360,
   "distance_mn": 224.2,
   "cap_deg": 139,
-  "cap_recommande_deg": 180,
-  "twa_recommande_deg": 143,
-  "eta": "2026-12-29T00:01:23.039Z",
-  "eta_dans_prevision": true,
-  "duree_h": 59,
-  "vitesse_moyenne_nd": 5.6,
+  "cap_recommande_deg": null,
+  "twa_recommande_deg": null,
+  "eta": null,
+  "eta_dans_prevision": false,
+  "duree_h": null,
+  "vitesse_moyenne_nd": null,
   "dangersRoute": [],
-  "previsionArrivee": {
-    "time": "2026-12-29T00:01",
-    "wind_speed_kn": 3.451540784398609,
-    "wind_direction": 128.1366046151387,
-    "wind_gusts_kn": 3.0698311720492875,
-    "wave_height_m": 0.024586250164064363,
-    "wave_period_s": null,
-    "swell_height_m": 1.1718000176374224,
-    "swell_period_s": 8.1
-  },
+  "previsionArrivee": null,
+  "alerte_sat": "RTG EVITEMENT IMPOSSIBLE gfs_seamless 2026-12-26T21:49:51.123Z",
+  "erreur": "aucune_route_sure",
+  "message": "Aucune route d'évitement ne respecte les seuils rouges dans l'horizon de prévision.",
+  "detail_erreur": null,
+  "reutilise_routage_classique": false,
   "seuils_rouges": [
     {
       "code": "vent_fort",
@@ -79,7 +75,5 @@
       "seuil": 2,
       "unite": "m"
     }
-  ],
-  "alerte_sat": "RTG 1301Z HDG180 TWA143 5.6kt D224NM ETA 12-29 00:01Z AGE80327M",
-  "reutilise_routage_classique": false
+  ]
 }
