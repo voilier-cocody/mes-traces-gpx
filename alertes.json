@@ -1,16 +1,16 @@
 {
-  "updatedAt": "2026-12-27T17:15:43.316Z",
+  "updatedAt": "2026-12-27T17:35:11.152Z",
   "source_meteo": "NOAA NOMADS GFS + GFS-Wave",
   "modele_actif": "gfs_seamless",
   "secours": {
     "actif": true,
     "source_nominale": "Open-Meteo ecmwf_ifs025",
-    "raison": "mer.js : API 429, nouvelle tentative dans 20 s... API 429, nouvelle tentative dans 30 s... Erreur mer.js : Réponse marine incomplète ou incohérente"
+    "raison": "mer.js : Erreur réseau marine, nouvelle tentative dans 20 s... Échec marine à 0.25° : repli sur 0.5°. Erreur mer.js : Réponse marine incomplète ou incohérente"
   },
-  "fenetreHeures": 32,
+  "fenetreHeures": 33,
   "active": true,
   "indetermine": true,
-  "position_age_min": 82021,
+  "position_age_min": 82041,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [
@@ -36,11 +36,11 @@
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 37.5,
-      "heureMax": "2026-12-27T20:15",
-      "latitude": 43.018,
-      "longitude": 5.22,
-      "distance_mn": 25
+      "max": 34.9,
+      "heureMax": "2026-12-27T21:34",
+      "latitude": 42.85,
+      "longitude": 5.161,
+      "distance_mn": 35
     },
     {
       "modele": "gfs_seamless",
@@ -48,11 +48,11 @@
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 47.9,
-      "heureMax": "2026-12-27T19:15",
-      "latitude": 43.138,
-      "longitude": 5.126,
-      "distance_mn": 17
+      "max": 47,
+      "heureMax": "2026-12-27T18:34",
+      "latitude": 43.255,
+      "longitude": 5.032,
+      "distance_mn": 9
     },
     {
       "modele": "gfs_seamless",
@@ -61,10 +61,10 @@
       "label": "Mer très forte",
       "unite": "m",
       "max": 3.2,
-      "heureMax": "2026-12-27T21:15",
-      "latitude": 42.92,
-      "longitude": 5.354,
-      "distance_mn": 33
+      "heureMax": "2026-12-27T22:34",
+      "latitude": 42.778,
+      "longitude": 5.331,
+      "distance_mn": 44
     }
   ],
   "echecsEvitement": [
@@ -79,8 +79,8 @@
       "modele": "gfs_seamless",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-29T01:15:18.149Z",
-      "duree_h": 32,
+      "eta": "2026-12-29T02:34:30.747Z",
+      "duree_h": 33,
       "erreur": null
     },
     {
