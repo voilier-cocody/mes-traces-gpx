@@ -93,6 +93,13 @@ partitions vent/houle ne sont ni demandées ni fabriquées. Dans le GPX, les ext
 danger de 2 m s’applique une seule fois à cette hauteur totale ; les anciens fichiers sans
 `mode_mer` conservent le fonctionnement par partitions.
 
+Lorsque les masques WAM et Natural Earth diffèrent sur une cellule côtière, un `null` n’est
+extrapolé en mode total que s’il est persistant sur **toutes les variables core et tous les
+horaires** et si une terre connue est adjacente. Ces cellules sont comptées dans
+`coastal_cells_extrapolated` et leurs indices dans `coastal_cells`. Un null intermittent, une
+réponse absente ou un null sans terre adjacente reste bloquant ; le fonctionnement NOAA et des
+grilles par partitions est inchangé.
+
 ### Secours NOAA NOMADS
 
 Le secours utilise `noaa.js` et l’outil système `wgrib2`, sans dépendance npm. Il compile la

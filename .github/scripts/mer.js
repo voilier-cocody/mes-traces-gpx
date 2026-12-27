@@ -166,6 +166,12 @@ function construireGrilleMer(reponses, lats, lons, pas, masque = null, mode = mo
     v,
     Array.from({ length: times.length }, () => new Array(nx * ny).fill(false)),
   ]));
+  const nullsObserves = configuration.mode === "total"
+    ? Object.fromEntries(configuration.variables.map((v) => [
+        v,
+        Array.from({ length: times.length }, () => new Array(nx * ny).fill(false)),
+      ]))
+    : null;
 
   for (let index = 0; index < reponses.length; index++) {
     const r = reponses[index];
@@ -200,9 +206,42 @@ function construireGrilleMer(reponses, lats, lons, pas, masque = null, mode = mo
         const valeur = r.hourly[v][h];
         if (typeof valeur === "number" && Number.isFinite(valeur)) {
           series[v][h][idx] = valeur;
-        } else if (valeur === null && surTerre) {
-          autorises[v][h][idx] = true;
+          if (nullsObserves && nullsObserves[v]) nullsObserves[v][h][idx] = false;
+        } else if (valeur === null) {
+          if (nullsObserves && nullsObserves[v]) nullsObserves[v][h][idx] = true;
+          if (surTerre) autorises[v][h][idx] = true;
         }
+      }
+    }
+  }
+
+  const cellulesCotieres = [];
+  if (nullsObserves && masque && typeof masque.estSurTerre === "function") {
+    function terreConnue(idx) {
+      const j = Math.floor(idx / nx);
+      const latitude = lats[ny - 1 - j];
+      const longitude = lons[idx - j * nx];
+      return masque.estSurTerre(latitude, longitude, 0);
+    }
+    for (let idx = 0; idx < nx * ny; idx++) {
+      const persistant = configuration.variables.every((v) =>
+        nullsObserves[v].every((ligne) => ligne[idx] === true)
+      );
+      if (!persistant || terreConnue(idx)) continue;
+      const j = Math.floor(idx / nx);
+      const i = idx - j * nx;
+      const voisins = [];
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let di = -1; di <= 1; di++) {
+          if (di === 0 && dj === 0) continue;
+          const ii = i + di, jj = j + dj;
+          if (ii >= 0 && ii < nx && jj >= 0 && jj < ny) voisins.push(jj * nx + ii);
+        }
+      }
+      if (!voisins.some(terreConnue)) continue;
+      cellulesCotieres.push(idx);
+      for (const v of configuration.variables) {
+        for (let h = 0; h < times.length; h++) autorises[v][h][idx] = true;
       }
     }
   }
@@ -250,6 +289,10 @@ function construireGrilleMer(reponses, lats, lons, pas, masque = null, mode = mo
     dy: pas,
     times,
     land_cells_extrapolated: cellulesTerreExtrapolées,
+    ...(cellulesCotieres.length > 0 ? {
+      coastal_cells_extrapolated: cellulesCotieres.length,
+      coastal_cells: cellulesCotieres,
+    } : {}),
     ...series,
   };
 }
