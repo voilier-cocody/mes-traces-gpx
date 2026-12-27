@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-27T17:34:30.747Z",
-  "runId": "52145541567",
+  "updatedAt": "2026-12-27T18:41:55.494Z",
+  "runId": "52153789865",
   "vent_run_id": "52143038864",
   "mer_run_id": "52143038864",
   "vent_updated_at": "2026-12-27T17:13:44.901Z",
@@ -29,7 +29,7 @@
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "position_age_min": 82040,
+  "position_age_min": 82108,
   "position_perimee": true,
   "position_max_age_min": 360,
   "distance_mn": 171.9,
@@ -42,7 +42,7 @@
   "vitesse_moyenne_nd": null,
   "dangersRoute": [],
   "previsionArrivee": null,
-  "alerte_sat": "RTG EVITEMENT IMPOSSIBLE gfs_seamless 2026-12-27T17:34:30.747Z",
+  "alerte_sat": "RTG EVITEMENT IMPOSSIBLE gfs_seamless 2026-12-27T18:41:55.494Z",
   "erreur": "aucune_route_sure",
   "message": "Aucune route d'évitement ne respecte les seuils rouges dans l'horizon de prévision.",
   "detail_erreur": null,

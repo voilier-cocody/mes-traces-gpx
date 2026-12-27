@@ -1194,6 +1194,6 @@
   "secours": {
     "actif": true,
     "source_nominale": "Open-Meteo ecmwf_ifs025",
-    "raison": "mer.js : Erreur réseau marine, nouvelle tentative dans 20 s... Échec marine à 0.25° : repli sur 0.5°. Erreur mer.js : Réponse marine incomplète ou incohérente"
+    "raison": "mer.js : Erreur réseau marine, nouvelle tentative dans 20 s... Échec marine à 0.25° : repli sur 0.5°. Erreur mer.js : Réponse marine incomplète ou incohérente — {\"raison\":\"valeur core non finie\",\"variable\":\"wave_height\",\"indexHoraire\":0,\"heure\":\"2026-12-27T00:00\",\"indexCellule\":132,\"latitude\":42,\"longitude\":9.5}"
   }
 }
