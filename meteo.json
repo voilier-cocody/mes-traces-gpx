@@ -1194,6 +1194,6 @@
   "secours": {
     "actif": true,
     "source_nominale": "Open-Meteo ecmwf_ifs025",
-    "raison": "mer.js : API 429, nouvelle tentative dans 20 s... API 429, nouvelle tentative dans 30 s... Erreur mer.js : Réponse marine incomplète ou incohérente"
+    "raison": "mer.js : Erreur réseau marine, nouvelle tentative dans 20 s... Échec marine à 0.25° : repli sur 0.5°. Erreur mer.js : Réponse marine incomplète ou incohérente"
   }
 }
