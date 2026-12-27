@@ -15,8 +15,11 @@ const gpxEvitementFile = path.join(__dirname, `../../routage/routage-evitement-$
 // Grille de vent du même modèle, écrite par vent.js juste avant : le routage
 // s'appuie dessus (mêmes prévisions que les particules de la carte).
 const grilleVentFile = path.join(__dirname, `../../vent-${MODELE_METEO}.json`);
-// Grille marine 2D écrite par mer.js, commune aux trois modèles météo.
-const merFile = path.join(__dirname, "../../mer.json");
+// Grille marine 2D du fournisseur actif.
+function fichierMerPourSource(source = process.env.METEO_SOURCE || "", modele = process.env.MODELE_METEO || "") {
+return path.join(__dirname, source === "open-meteo" && modele ? `../../mer-${modele}.json` : "../../mer.json");
+}
+const merFile = fichierMerPourSource();
 // Masque de terre rasterisé (routage/masque-terre.json) : lecture O(1) en CI.
 const masqueFile = path.join(__dirname, "../../routage/masque-terre.json");
 
@@ -429,13 +432,16 @@ const VARIABLES_MER = [
   "swell_wave_height",
   "swell_wave_direction",
 ];
+const VARIABLES_MER_TOTALE = ["wave_height", "wave_direction"];
 function grilleMerValide(m, maintenantMs = Date.now(), runId = "") {
   if (!m || !Array.isArray(m.times) || m.times.length < 2 ||
     !Number.isInteger(m.nx) || !Number.isInteger(m.ny) || m.nx < 2 || m.ny < 2 ||
     !Number.isFinite(m.lo1) || !Number.isFinite(m.la1) ||
-    !Number.isFinite(m.dx) || !Number.isFinite(m.dy) || m.dx <= 0 || m.dy <= 0) return false;
+    !Number.isFinite(m.dx) || !Number.isFinite(m.dy) || m.dx <= 0 || m.dy <= 0 ||
+    (m.mode_mer != null && m.mode_mer !== "total" && m.mode_mer !== "partitions")) return false;
   const nbCellules = m.nx * m.ny;
-  for (const v of VARIABLES_MER) {
+  const variables = m.mode_mer === "total" ? VARIABLES_MER_TOTALE : VARIABLES_MER;
+  for (const v of variables) {
     if (!serieGrilleValide(m[v], m.times.length, nbCellules)) return false;
   }
   const noaa = typeof m.source === "string" && m.source.startsWith("NOAA NOMADS");
@@ -524,6 +530,7 @@ function lireGrilleMer(maintenantMs = Date.now(), data = lireJson(merFile), runI
     updatedAt: g.updatedAt,
     source: g.source || null,
     cycleId: g.cycle_id || null,
+    modeMer: g.mode_mer === "total" ? "total" : "partitions",
     times: g.times,
     timesMs,
     resDeg: Math.max(g.dx, g.dy),
@@ -531,6 +538,17 @@ function lireGrilleMer(maintenantMs = Date.now(), data = lireJson(merFile), runI
     aMasqueNoaa: Boolean(noaaLandCells && noaaLandCells.size > 0),
     estTerreNoaa,
     merAuTemps: function(lat, lon, tMs) {
+      if (g.mode_mer === "total") {
+        return {
+          wave: serieAuTemps(g.wave_height, lat, lon, tMs),
+          waveDir: serieAuTemps(g.wave_direction, lat, lon, tMs, true),
+          wavePeriod: serieOptionnelleAuTemps(g.wave_period, lat, lon, tMs),
+          swell: null,
+          swellDir: null,
+          swellPeriod: null,
+          modeMer: "total",
+        };
+      }
       return {
         wave: serieAuTemps(g.wind_wave_height, lat, lon, tMs),
         waveDir: serieAuTemps(g.wind_wave_direction, lat, lon, tMs, true),
@@ -538,6 +556,7 @@ function lireGrilleMer(maintenantMs = Date.now(), data = lireJson(merFile), runI
         swell: serieAuTemps(g.swell_wave_height, lat, lon, tMs),
         swellDir: serieAuTemps(g.swell_wave_direction, lat, lon, tMs, true),
         swellPeriod: serieOptionnelleAuTemps(g.swell_wave_period, lat, lon, tMs),
+        modeMer: "partitions",
       };
     },
   };
@@ -647,6 +666,7 @@ return {
   swell: mer.swell,
   swellDir: mer.swellDir,
   swellPeriod: mer.swellPeriod,
+  modeMer: mer.modeMer,
 };
 }
 // --- ROUTEUR ISOCHRONE DÉPENDANT DU TEMPS ---
@@ -754,7 +774,7 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
       track.push({
         t: a.t, s: a.s, lat: a.lat, lon: a.lon,
         cap: b.cap, twa: b.twa, tws: mPoint.tws, gusts: mPoint.gusts, wdir: mPoint.wdir,
-        wave: mPoint.wave, waveDir: mPoint.waveDir, wavePeriod: mPoint.wavePeriod, swell: mPoint.swell, swellDir: mPoint.swellDir, swellPeriod: mPoint.swellPeriod,
+        wave: mPoint.wave, waveDir: mPoint.waveDir, wavePeriod: mPoint.wavePeriod, swell: mPoint.swell, swellDir: mPoint.swellDir, swellPeriod: mPoint.swellPeriod, modeMer: mPoint.modeMer,
         vitesse: b.vitesse, auMoteur: b.auMoteur, attente: Boolean(b.attente), contournement: false
       });
     }
@@ -767,13 +787,13 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
     track.push({
       t: dernier.t, s: dernier.s, lat: dernier.lat, lon: dernier.lon,
       cap: capFin, twa: twaFin, tws: mDernier.tws, gusts: mDernier.gusts, wdir: mDernier.wdir,
-      wave: mDernier.wave, waveDir: mDernier.waveDir, wavePeriod: mDernier.wavePeriod, swell: mDernier.swell, swellDir: mDernier.swellDir, swellPeriod: mDernier.swellPeriod,
+      wave: mDernier.wave, waveDir: mDernier.waveDir, wavePeriod: mDernier.wavePeriod, swell: mDernier.swell, swellDir: mDernier.swellDir, swellPeriod: mDernier.swellPeriod, modeMer: mDernier.modeMer,
       vitesse: dernier.vitesse, auMoteur: dernier.auMoteur, attente: Boolean(dernier.attente), contournement: false
     });
     track.push({
       t: dernier.t, s: distanceTotale, lat: arrivee.latitude, lon: arrivee.longitude,
       cap: capFin, twa: twaFin, tws: mFin.tws, gusts: mFin.gusts, wdir: mFin.wdir,
-      wave: mFin.wave, waveDir: mFin.waveDir, wavePeriod: mFin.wavePeriod, swell: mFin.swell, swellDir: mFin.swellDir, swellPeriod: mFin.swellPeriod,
+      wave: mFin.wave, waveDir: mFin.waveDir, wavePeriod: mFin.wavePeriod, swell: mFin.swell, swellDir: mFin.swellDir, swellPeriod: mFin.swellPeriod, modeMer: mFin.modeMer,
       vitesse: 0, auMoteur: false, attente: false, contournement: false
     });
     const dureeH = (dernier.t - tDepartMs) / 3600000;
@@ -796,7 +816,7 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
     lat: depart.latitude, lon: depart.longitude, t: tDepartMs, step: 0, s: 0,
     cap: capDeg(depart.latitude, depart.longitude, arrivee.latitude, arrivee.longitude),
     twa: 0, tws: m0.tws, gusts: m0.gusts, wdir: m0.wdir,
-    wave: m0.wave, waveDir: m0.waveDir, wavePeriod: m0.wavePeriod, swell: m0.swell, swellDir: m0.swellDir, swellPeriod: m0.swellPeriod,
+    wave: m0.wave, waveDir: m0.waveDir, wavePeriod: m0.wavePeriod, swell: m0.swell, swellDir: m0.swellDir, swellPeriod: m0.swellPeriod, modeMer: m0.modeMer,
     vitesse: 0, auMoteur: false, amure: 0, parent: null, cost: 0, meteoEvitement: m0
   };
   if (arriveeAtteinte(departNoeud)) return reconstruire(departNoeud);
@@ -862,7 +882,7 @@ function routageIsochrone(depart, arrivee, tDepartMs, prev, nbPoints, pasMn, dis
       const suivant = {
         lat: pNext.latitude, lon: pNext.longitude, t: tNext, step: step, s: sNext,
         cap: cap, twa: evaluation.twa, tws: m.tws, gusts: m.gusts, wdir: m.wdir,
-        wave: m.wave, waveDir: m.waveDir, wavePeriod: m.wavePeriod, swell: m.swell, swellDir: m.swellDir, swellPeriod: m.swellPeriod,
+        wave: m.wave, waveDir: m.waveDir, wavePeriod: m.wavePeriod, swell: m.swell, swellDir: m.swellDir, swellPeriod: m.swellPeriod, modeMer: m.modeMer,
         vitesse: evaluation.vitesse, auMoteur: evaluation.auMoteur, amure: evaluation.amure,
         attente, parent: noeud, cost: cost, meteoEvitement: mNext
       };
@@ -887,6 +907,9 @@ const SEUILS = [
 ];
 function depassementsRouges(m) {
 return SEUILS.filter(function(s) { return typeof m[s.variable] === "number" && m[s.variable] >= s.seuil; });
+}
+function hauteurMerEffective(m) {
+return m.modeMer === "total" ? m.wave : Math.max(m.wave, m.swell);
 }
 function dangersSurRoute(prev, nbPoints, pasMn, track, tHorizonMs) {
 const horizon = horizonPrevision(prev);
@@ -948,6 +971,7 @@ function previsionAuWaypoint(prev, nbPoints, pasMn, distanceTotale, eta, arrivee
     wave_period_s: round(m.wavePeriod, 1),
     swell_height_m: m.swell,
     swell_period_s: round(m.swellPeriod, 1),
+    mode_mer: m.modeMer,
   };
 }
 function round(value, digits) {
@@ -986,6 +1010,7 @@ function fabriquerGpx(titre, segments, horizon = null) {
       (typeof e.gusts === "number" ? '<rtx:rafales_nd>' + (Math.round(e.gusts * 10) / 10) + '</rtx:rafales_nd>' : '') +
       '<rtx:vitesse_nd>' + (Math.round(e.vitesse * 100) / 100) + '</rtx:vitesse_nd>' +
       (typeof e.auMoteur === "boolean" ? '<rtx:moteur>' + (e.auMoteur ? "1" : "0") + '</rtx:moteur>' : '') +
+      (e.modeMer === "total" ? '<rtx:mode_mer>total</rtx:mode_mer>' : '') +
       (typeof e.wave === "number" ? '<rtx:vagues_m>' + (Math.round(e.wave * 10) / 10) + '</rtx:vagues_m>' : '') +
       (typeof e.waveDir === "number" ? '<rtx:dir_vagues_deg>' + Math.round(e.waveDir) + '</rtx:dir_vagues_deg>' : '') +
       (Number.isFinite(e.wavePeriod) ? '<rtx:periode_vagues_s>' + (Math.round(e.wavePeriod * 10) / 10) + '</rtx:periode_vagues_s>' : '') +
@@ -1062,7 +1087,7 @@ mode = "polaire";
 vitesseVoileFn = function(m, twa) {
 return polarVitesse(polaire, m.tws, twa) *
 coefAjustementPolaire(polaire) *
-penaliteMer(polaire, Math.max(m.wave, m.swell), twa);
+penaliteMer(polaire, hauteurMerEffective(m), twa);
 };
 vitesseFn = function(m, twa) {
 const v = vitesseVoileFn(m, twa);
@@ -1145,6 +1170,7 @@ debut: new Date(horizon.debutMs).toISOString(),
 fin: new Date(horizon.finMs).toISOString()
 },
 mode: mode,
+mode_mer: prev.grilleMer.modeMer,
 methode_routage: simulation.methode,
 marge_approche_mn: simulation.margeApprocheMn,
 destination: {
@@ -1292,6 +1318,8 @@ lireGrilleMer,
 combinerMasqueMer,
 previsionsRoute,
 estSourceNoaa,
+fichierMerPourSource,
 previsionAuWaypoint,
 dangersSurRoute,
+hauteurMerEffective,
 };

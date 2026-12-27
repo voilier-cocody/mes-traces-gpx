@@ -12,6 +12,8 @@ const {
   lireGrilleMer,
   previsionsAuPoint,
   dangersSurRoute,
+  fichierMerPourSource,
+  hauteurMerEffective,
 } = require("../.github/scripts/routage.js");
 
 const NOW = Date.parse("2026-01-01T01:00:00Z");
@@ -27,6 +29,19 @@ function reponse(latitude, longitude, base) {
       wind_wave_direction: [350, 10],
       swell_wave_height: [base / 10, base / 10],
       swell_wave_direction: [0, 0],
+    },
+  };
+}
+
+function reponseTotale(latitude, longitude, base, periode = 8) {
+  return {
+    latitude,
+    longitude,
+    hourly: {
+      time: ["2026-01-01T00:00", "2026-01-01T01:00"],
+      wave_height: [base, base + 1],
+      wave_direction: [350, 10],
+      wave_period: [periode, periode + 1],
     },
   };
 }
@@ -79,6 +94,20 @@ function grilleMerData() {
   };
 }
 
+function grilleMerTotaleData() {
+  const data = {
+    ...grilleMerData(),
+    mode_mer: "total",
+    wave_height: TIMES.map((_, h) => [4 + 2 * h, 3 + 2 * h, 2 + 2 * h, 1 + 2 * h]),
+    wave_direction: TIMES.map((_, h) => [350 + h * 20, 350 + h * 20, 350 + h * 20, 350 + h * 20]),
+    wave_period: TIMES.map((_, h) => [8 + h, 8 + h, 8 + h, 8 + h]),
+  };
+  for (const v of ["wind_wave_height", "wind_wave_direction", "swell_wave_height", "swell_wave_direction"]) {
+    delete data[v];
+  }
+  return data;
+}
+
 function makePrev(data) {
   return {
     times: TIMES,
@@ -106,6 +135,30 @@ test("construit une grille marine avec la même orientation que la grille de ven
   assert.equal(grille.la1, 44);
   assert.deepEqual(grille.wind_wave_height[0], [3, 4, 1, 2]);
   assert.deepEqual(grille.wind_wave_height[1], [4, 5, 2, 3]);
+});
+
+test("construit une grille ECMWF en vague totale avec une période optionnelle", () => {
+  const reponses = [
+    reponseTotale(43, 5, 1),
+    reponseTotale(43, 6, 2),
+    reponseTotale(44, 5, 3),
+    reponseTotale(44, 6, 4),
+  ];
+  const grille = construireGrilleMer(reponses, [43, 44], [5, 6], 1, null, "total");
+  assert.ok(grille);
+  assert.equal(grille.mode_mer, "total");
+  assert.deepEqual(grille.wave_height[0], [3, 4, 1, 2]);
+  assert.deepEqual(grille.wave_period[0], [8, 8, 8, 8]);
+  assert.equal(grille.wind_wave_height, undefined);
+  assert.equal(grille.swell_wave_height, undefined);
+
+  for (const r of reponses) delete r.hourly.wave_period;
+  const sansPeriode = construireGrilleMer(reponses, [43, 44], [5, 6], 1, null, "total");
+  assert.ok(sansPeriode);
+  assert.equal(sansPeriode.wave_period, undefined);
+
+  delete reponses[0].hourly.wave_height;
+  assert.equal(construireGrilleMer(reponses, [43, 44], [5, 6], 1, null, "total"), null);
 });
 
 test("conserve les périodes optionnelles même lorsqu’elles sont partielles", () => {
@@ -181,6 +234,35 @@ test("associe chaque réponse à sa coordonnée demandée", async (t) => {
   ]);
   assert.match(urls[0], /wind_wave_period/);
   assert.match(urls[0], /swell_wave_period/);
+});
+
+test("sélectionne ECMWF WAM et le fichier marine dédié sans changer le chemin NOAA", async (t) => {
+  assert.match(fichierMerPourSource("open-meteo", "ecmwf_ifs025"), /mer-ecmwf_ifs025\.json$/);
+  assert.match(fichierMerPourSource("noaa", "gfs_seamless"), /mer\.json$/);
+  assert.match(fichierMerPourSource("", "gfs_seamless"), /mer\.json$/);
+
+  const fetchOriginal = global.fetch;
+  const ancienModele = process.env.MODELE_MARIN;
+  const ancienModeMer = process.env.MODE_MER;
+  t.after(() => {
+    global.fetch = fetchOriginal;
+    if (ancienModele === undefined) delete process.env.MODELE_MARIN;
+    else process.env.MODELE_MARIN = ancienModele;
+    if (ancienModeMer === undefined) delete process.env.MODE_MER;
+    else process.env.MODE_MER = ancienModeMer;
+  });
+  process.env.MODELE_MARIN = "ecmwf_wam025";
+  process.env.MODE_MER = "total";
+  let urlAppelee;
+  global.fetch = async (url) => {
+    urlAppelee = url;
+    return { ok: true, status: 200, json: async () => [{}, {}] };
+  };
+  await getGrilleMultiPoints([43], [5, 6]);
+  const url = new URL(urlAppelee);
+  assert.equal(url.searchParams.get("models"), "ecmwf_wam025");
+  assert.equal(url.searchParams.get("hourly"), "wave_height,wave_direction,wave_period");
+  assert.doesNotMatch(urlAppelee, /wind_wave|swell_wave/);
 });
 
 test("refuse un nombre de réponses marines incohérent", async (t) => {
@@ -296,6 +378,38 @@ test("accepte un cache marin frais couvrant la zone et refuse son expiration", (
   }, brut, NOW), false);
 });
 
+test("valide et interpole la vague totale sans inventer de partition de houle", () => {
+  const data = grilleMerTotaleData();
+  assert.equal(grilleMerValide(data, NOW, "run-1"), true);
+  assert.equal(grilleMerValide({ ...data, mode_mer: "inconnu" }, NOW, "run-1"), false);
+  assert.equal(grilleMerValide({ ...data, wave_height: data.wave_height.slice(1) }, NOW, "run-1"), false);
+  const cacheEtendu = { ...data, lo1: 3, la1: 45, dx: 4, dy: 4 };
+  const zone = { minLat: 43, maxLat: 43, minLon: 5, maxLon: 5 };
+  assert.equal(cacheMerValide(cacheEtendu, zone, NOW, "total"), true);
+  assert.equal(cacheMerValide(cacheEtendu, zone, NOW, "partitions"), false);
+
+  const instant = Date.parse("2026-01-01T00:30:00Z");
+  const grille = lireGrilleMer(NOW, data, "run-1");
+  assert.ok(grille);
+  assert.equal(grille.modeMer, "total");
+  const mer = grille.merAuTemps(43.5, 5.5, instant);
+  assert.equal(mer.wave, 3.5);
+  assert.equal(mer.waveDir, 0);
+  assert.equal(mer.wavePeriod, 8.5);
+  assert.equal(mer.swell, null);
+  assert.equal(mer.swellDir, null);
+  assert.equal(mer.swellPeriod, null);
+  assert.equal(mer.modeMer, "total");
+
+  const prevision = previsionsAuPoint(makePrev(data), 2, 50, 0, instant, 43.5, 5.5);
+  assert.equal(prevision.wave, 3.5);
+  assert.equal(prevision.wavePeriod, 8.5);
+  assert.equal(prevision.swell, null);
+  assert.equal(prevision.modeMer, "total");
+  assert.equal(hauteurMerEffective(prevision), 3.5);
+  assert.equal(hauteurMerEffective({ modeMer: "partitions", wave: 1, swell: 2 }), 2);
+});
+
 test("interpole les vagues dans l’espace et le temps et les directions angulairement", () => {
   const grille = lireGrilleMer(NOW, grilleMerData(), "run-1");
   assert.ok(grille);
@@ -372,4 +486,19 @@ test("détecte un danger marin à la position réelle d’un contournement", () 
   assert.equal(dangers[0].latitude, 43);
   assert.equal(dangers[0].longitude, 6);
   assert.equal(dangers[0].distance_mn, 0);
+});
+
+test("applique le seuil de 2 m à la vague totale sans créer un danger de houle", () => {
+  const data = grilleMerTotaleData();
+  data.wave_height = TIMES.map(() => [0, 0, 0, 2]);
+  const dangers = dangersSurRoute(makePrev(data), 2, 50, [{
+    t: Date.parse("2026-01-01T00:30:00Z"),
+    s: 0,
+    lat: 43,
+    lon: 6,
+  }], Date.parse("2026-01-01T02:00:00Z"));
+
+  assert.equal(dangers.length, 1);
+  assert.equal(dangers[0].code, "vagues");
+  assert.equal(dangers[0].max, 2);
 });

@@ -1,8 +1,8 @@
 {
   "latitude": 43.40022145200273,
   "longitude": 5.03229944569878,
-  "updatedAt": "2026-12-27T13:14:56.781Z",
-  "runId": "52114005187",
+  "updatedAt": "2026-12-27T16:59:46.392Z",
+  "runId": "52141280175",
   "source": "NOAA NOMADS GFS + GFS-Wave",
   "cycle_id": "2026122706",
   "cycle_debut": "2026-12-27T06:00:00.000Z",
@@ -12,15 +12,15 @@
     "gfs_seamless"
   ],
   "current": {
-    "time": "2026-12-27T13:00",
-    "wind_speed_kn": 26.5,
-    "wind_direction": 328,
-    "wind_gusts_kn": 40.3,
-    "wave_height_m": 1.36,
-    "wave_direction": 290,
-    "wave_period_s": 5.9,
+    "time": "2026-12-27T16:00",
+    "wind_speed_kn": 28.8,
+    "wind_direction": 327,
+    "wind_gusts_kn": 43.8,
+    "wave_height_m": 1.6,
+    "wave_direction": 294,
+    "wave_period_s": 5.8,
     "swell_height_m": 0,
-    "swell_direction": 266,
+    "swell_direction": 279,
     "swell_period_s": null,
     "sea_surface_temperature_c": null
   },
@@ -1189,5 +1189,11 @@
       "swell_direction": 191,
       "swell_period_s": 5
     }
-  ]
+  ],
+  "modele_actif": "gfs_seamless",
+  "secours": {
+    "actif": true,
+    "source_nominale": "Open-Meteo ecmwf_ifs025",
+    "raison": "mer.js : API 429, nouvelle tentative dans 20 s... API 429, nouvelle tentative dans 30 s... Erreur mer.js : Réponse marine incomplète ou incohérente"
+  }
 }

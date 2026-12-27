@@ -1,27 +1,40 @@
 const fs = require("fs");
 const path = require("path");
-const { construireMasqueTerre, grilleMerValide } = require("./routage.js");
+const { construireMasqueTerre, grilleMerValide, fichierMerPourSource } = require("./routage.js");
 
 const REPO = path.join(__dirname, "../../");
 const positionFile = path.join(REPO, "position.json");
 const destinationFile = path.join(REPO, "destination.json");
-const merFile = path.join(REPO, "mer.json");
+const merFile = fichierMerPourSource();
 
 const FORECAST_DAYS = 7;
 const PAS_HAUTE_RES = 0.25;
 const PAS_REPLI = 0.5;
 const MARGE_DEG = 2;
-const VARIABLES = [
+const VARIABLES_PARTITIONS = [
   "wind_wave_height",
   "wind_wave_direction",
   "swell_wave_height",
   "swell_wave_direction",
 ];
-const VARIABLES_PERIODE = [
-  "wind_wave_period",
-  "swell_wave_period",
-];
-const VARIABLES_API = [...VARIABLES, ...VARIABLES_PERIODE];
+const PERIODES_PARTITIONS = ["wind_wave_period", "swell_wave_period"];
+const VARIABLES_TOTALES = ["wave_height", "wave_direction"];
+const PERIODES_TOTALES = ["wave_period"];
+
+function modeMer() {
+  return process.env.MODE_MER === "total" ? "total" : "partitions";
+}
+
+function configurationMer(mode = modeMer()) {
+  const total = mode === "total";
+  const variables = total ? VARIABLES_TOTALES : VARIABLES_PARTITIONS;
+  const periodes = total ? PERIODES_TOTALES : PERIODES_PARTITIONS;
+  return { mode, variables, periodes, api: [...variables, ...periodes] };
+}
+
+function modeleMarin() {
+  return process.env.MODELE_MARIN || "";
+}
 
 function lireJson(f) {
   try { return JSON.parse(fs.readFileSync(f, "utf-8")); } catch (e) { return null; }
@@ -72,7 +85,7 @@ function indexLePlusProche(arr, v) {
   return best;
 }
 
-function comblerNullsTerre(series, autorises, nx, ny, variables = VARIABLES, completRequis = true) {
+function comblerNullsTerre(series, autorises, nx, ny, variables = VARIABLES_PARTITIONS, completRequis = true) {
   const nbCellules = nx * ny;
   const cellules = new Set();
   for (const v of variables) {
@@ -117,14 +130,15 @@ function comblerNullsTerre(series, autorises, nx, ny, variables = VARIABLES, com
   return cellules.size;
 }
 
-function construireGrilleMer(reponses, lats, lons, pas, masque = null) {
+function construireGrilleMer(reponses, lats, lons, pas, masque = null, mode = modeMer()) {
+  const configuration = configurationMer(mode);
   const reference = reponses.find((r) => r && r.hourly && Array.isArray(r.hourly.time) &&
-    VARIABLES.every((v) => Array.isArray(r.hourly[v])));
+    configuration.variables.every((v) => Array.isArray(r.hourly[v])));
   if (!reference || reference.hourly.time.length < 2) return null;
 
   const times = reference.hourly.time;
   const nx = lons.length, ny = lats.length;
-  const variablesPresentes = VARIABLES_API.filter((v) => VARIABLES.includes(v) || reponses.some((r) =>
+  const variablesPresentes = configuration.api.filter((v) => configuration.variables.includes(v) || reponses.some((r) =>
     r && r.hourly && Array.isArray(r.hourly[v])
   ));
   const series = Object.fromEntries(variablesPresentes.map((v) => [
@@ -161,16 +175,18 @@ function construireGrilleMer(reponses, lats, lons, pas, masque = null) {
     }
   }
 
-  const seriesDeBase = Object.fromEntries(VARIABLES.map((v) => [v, series[v]]));
-  const autorisesDeBase = Object.fromEntries(VARIABLES.map((v) => [v, autorises[v]]));
-  const cellulesTerreExtrapolées = comblerNullsTerre(seriesDeBase, autorisesDeBase, nx, ny);
+  const seriesDeBase = Object.fromEntries(configuration.variables.map((v) => [v, series[v]]));
+  const autorisesDeBase = Object.fromEntries(configuration.variables.map((v) => [v, autorises[v]]));
+  const cellulesTerreExtrapolées = comblerNullsTerre(
+    seriesDeBase, autorisesDeBase, nx, ny, configuration.variables
+  );
   if (cellulesTerreExtrapolées === null) return null;
-  for (const v of VARIABLES) {
+  for (const v of configuration.variables) {
     if (!series[v].every((ligne) => ligne.every((valeur) => typeof valeur === "number" && Number.isFinite(valeur)))) {
       return null;
     }
   }
-  for (const v of VARIABLES_PERIODE) {
+  for (const v of configuration.periodes) {
     if (!series[v]) continue;
     comblerNullsTerre({ [v]: series[v] }, { [v]: autorises[v] }, nx, ny, [v], false);
     if (!series[v].some((ligne) => ligne.some((valeur) => typeof valeur === "number" && Number.isFinite(valeur)))) {
@@ -179,6 +195,7 @@ function construireGrilleMer(reponses, lats, lons, pas, masque = null) {
   }
 
   return {
+    ...(configuration.mode === "total" ? { mode_mer: "total" } : {}),
     nx,
     ny,
     lo1: lons[0],
@@ -222,11 +239,14 @@ async function getJson(url, tentative = 1) {
 
 async function getGrilleMultiPoints(lats, lons) {
   const reponses = [];
+  const configuration = configurationMer();
   for (const lat of lats) {
+    const modele = modeleMarin();
     const url = "https://marine-api.open-meteo.com/v1/marine?latitude=" + lons.map(() => lat).join(",") +
       "&longitude=" + lons.join(",") +
       `&timezone=UTC&forecast_days=${FORECAST_DAYS}` +
-      `&hourly=${VARIABLES_API.join(",")}`;
+      `&hourly=${configuration.api.join(",")}` +
+      (modele ? `&models=${encodeURIComponent(modele)}` : "");
     const partie = await getJson(url);
     const recu = Array.isArray(partie) ? partie : [partie];
     if (recu.length !== lons.length) {
@@ -243,8 +263,8 @@ async function getGrilleMultiPoints(lats, lons) {
   return reponses;
 }
 
-function cacheMerValide(data, brut, maintenantMs = Date.now()) {
-  if (!data || !grilleMerValide(data, maintenantMs)) return false;
+function cacheMerValide(data, brut, maintenantMs = Date.now(), mode = modeMer()) {
+  if (!data || (data.mode_mer || "partitions") !== mode || !grilleMerValide(data, maintenantMs)) return false;
   const minLat = data.la1 - (data.ny - 1) * data.dy;
   const maxLat = data.la1;
   const minLon = data.lo1;
@@ -285,17 +305,20 @@ async function main() {
   }
   if (!grille) throw new Error(`Grille marine indisponible à ${PAS_HAUTE_RES}° et ${PAS_REPLI}°`);
 
+  const modele = modeleMarin();
   const payload = {
     updatedAt: new Date().toISOString(),
     runId: process.env.GITHUB_RUN_ID || null,
-    source: "Open-Meteo marine (modèle par défaut)",
+    source: modele ? `Open-Meteo marine ${modele}` : "Open-Meteo marine (modèle par défaut)",
+    ...(modele ? { modeleMarin: modele } : {}),
+    ...(process.env.MODELE_METEO ? { modeleMeteo: process.env.MODELE_METEO } : {}),
     depuis: zone.depart,
     destination: zone.arrivee,
     bbox,
     ...grille,
   };
   fs.writeFileSync(merFile, JSON.stringify(payload));
-  console.log(`mer.json écrit : ${grille.times.length} heures x ${grille.nx * grille.ny} points à ${grille.dx}° (${Math.round(fs.statSync(merFile).size / 1024)} Ko).`);
+  console.log(`${path.basename(merFile)} écrit : ${grille.times.length} heures x ${grille.nx * grille.ny} points à ${grille.dx}° (${Math.round(fs.statSync(merFile).size / 1024)} Ko).`);
 }
 
 if (require.main === module) {
@@ -312,6 +335,8 @@ module.exports = {
   construireGrilleMer,
   cacheMerValide,
   getGrilleMultiPoints,
+  configurationMer,
+  modeMer,
   PAS_HAUTE_RES,
   PAS_REPLI,
   MARGE_DEG,
