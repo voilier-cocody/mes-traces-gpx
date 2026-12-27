@@ -1,32 +1,32 @@
 {
-  "updatedAt": "2026-12-27T17:35:11.152Z",
+  "updatedAt": "2026-12-27T18:42:28.681Z",
   "source_meteo": "NOAA NOMADS GFS + GFS-Wave",
   "modele_actif": "gfs_seamless",
   "secours": {
     "actif": true,
     "source_nominale": "Open-Meteo ecmwf_ifs025",
-    "raison": "mer.js : Erreur réseau marine, nouvelle tentative dans 20 s... Échec marine à 0.25° : repli sur 0.5°. Erreur mer.js : Réponse marine incomplète ou incohérente"
+    "raison": "mer.js : Erreur réseau marine, nouvelle tentative dans 20 s... Échec marine à 0.25° : repli sur 0.5°. Erreur mer.js : Réponse marine incomplète ou incohérente — {\"raison\":\"valeur core non finie\",\"variable\":\"wave_height\",\"indexHoraire\":0,\"heure\":\"2026-12-27T00:00\",\"indexCellule\":132,\"latitude\":42,\"longitude\":9.5}"
   },
-  "fenetreHeures": 33,
+  "fenetreHeures": 32,
   "active": true,
   "indetermine": true,
-  "position_age_min": 82041,
+  "position_age_min": 82108,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [
     {
       "code": "vent_fort",
       "label": "Vent fort",
-      "max": 29.4,
+      "max": 28.8,
       "unite": "nd",
-      "heureMax": "2026-12-27T18:00"
+      "heureMax": "2026-12-27T19:00"
     },
     {
       "code": "rafales",
       "label": "Rafales violentes",
-      "max": 45.1,
+      "max": 43.9,
       "unite": "nd",
-      "heureMax": "2026-12-27T18:00"
+      "heureMax": "2026-12-27T19:00"
     }
   ],
   "dangersRoute": [
@@ -36,11 +36,11 @@
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 34.9,
-      "heureMax": "2026-12-27T21:34",
-      "latitude": 42.85,
-      "longitude": 5.161,
-      "distance_mn": 35
+      "max": 34.7,
+      "heureMax": "2026-12-27T21:41",
+      "latitude": 42.981,
+      "longitude": 5.133,
+      "distance_mn": 26
     },
     {
       "modele": "gfs_seamless",
@@ -48,9 +48,9 @@
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 47,
-      "heureMax": "2026-12-27T18:34",
-      "latitude": 43.255,
+      "max": 45.9,
+      "heureMax": "2026-12-27T19:41",
+      "latitude": 43.256,
       "longitude": 5.032,
       "distance_mn": 9
     },
@@ -60,11 +60,11 @@
       "code": "vagues",
       "label": "Mer très forte",
       "unite": "m",
-      "max": 3.2,
-      "heureMax": "2026-12-27T22:34",
-      "latitude": 42.778,
-      "longitude": 5.331,
-      "distance_mn": 44
+      "max": 2.9,
+      "heureMax": "2026-12-27T22:41",
+      "latitude": 42.94,
+      "longitude": 5.338,
+      "distance_mn": 35
     }
   ],
   "echecsEvitement": [
@@ -79,8 +79,8 @@
       "modele": "gfs_seamless",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-29T02:34:30.747Z",
-      "duree_h": 33,
+      "eta": "2026-12-29T02:41:55.494Z",
+      "duree_h": 32,
       "erreur": null
     },
     {
