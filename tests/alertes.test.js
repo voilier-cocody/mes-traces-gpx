@@ -120,6 +120,9 @@ test("distingue les dangers classiques, l’alternative sûre et l’évitement 
   }));
   fs.writeFileSync(path.join(root, "meteo.json"), JSON.stringify({
     updatedAt: new Date().toISOString(),
+    source: "NOAA NOMADS GFS + GFS-Wave",
+    modele_actif: "gfs_seamless",
+    secours: { actif: true, source_nominale: "Open-Meteo ecmwf_ifs025", raison: "panne <test>" },
     modeles_disponibles: ["gfs_seamless"],
     hourly,
   }));
@@ -159,6 +162,8 @@ test("distingue les dangers classiques, l’alternative sûre et l’évitement 
   fs.writeFileSync(path.join(root, "routage-evitement-gfs_seamless.json"), JSON.stringify(route(true)));
   fs.writeFileSync(path.join(root, "routage-icon_seamless.json"), JSON.stringify(route(false)));
   fs.writeFileSync(path.join(root, "routage-evitement-icon_seamless.json"), JSON.stringify(route(true)));
+  fs.writeFileSync(path.join(root, "routage-ecmwf_ifs025.json"), JSON.stringify(route(false)));
+  fs.writeFileSync(path.join(root, "routage-evitement-ecmwf_ifs025.json"), JSON.stringify(route(true)));
   let result = run();
   assert.equal(result.status, 0, result.stderr || result.stdout);
   let state = JSON.parse(fs.readFileSync(path.join(root, "alertes.json"), "utf8"));
@@ -167,7 +172,12 @@ test("distingue les dangers classiques, l’alternative sûre et l’évitement 
   assert.equal(state.dangersRoute[0].typeRoute, "classique");
   assert.deepEqual(state.echecsEvitement, []);
   assert.equal(state.routages.length, 2);
+  assert.equal(state.source_meteo, "NOAA NOMADS GFS + GFS-Wave");
+  assert.equal(state.secours.actif, true);
   let email = JSON.parse(fs.readFileSync(bodyPath, "utf8"));
+  assert.match(email.subject, /secours NOAA GFS/);
+  assert.match(email.html, /secours après échec de Open-Meteo ecmwf_ifs025/);
+  assert.match(email.html, /panne &lt;test&gt;/);
   assert.match(email.html, /route classique/);
   assert.match(email.html, /route sûre trouvée/);
   assert.match(email.html, /évitement/);
@@ -182,4 +192,37 @@ test("distingue les dangers classiques, l’alternative sûre et l’évitement 
   email = JSON.parse(fs.readFileSync(bodyPath, "utf8"));
   assert.match(email.subject, /évitement impossible/);
   assert.match(email.html, /AUCUNE ROUTE SÛRE/);
+});
+
+test("distingue la vague totale des partitions dans le détail du routage", () => {
+  const source = fs.readFileSync(path.join(__dirname, "../.github/scripts/alertes.js"), "utf8");
+  const debut = source.indexOf("function htmlRoutage(");
+  const fin = source.indexOf("\nfunction htmlDangersRoute(", debut);
+  assert.ok(debut >= 0 && fin > debut);
+  const htmlRoutage = new Function(
+    "heureFrIso", "heureFr",
+    `${source.slice(debut, fin)}\nreturn htmlRoutage;`
+  )((iso) => iso, (iso) => iso);
+  const route = {
+    eta: "2026-01-01T02:00:00Z",
+    eta_dans_prevision: true,
+    vitesse_moyenne_nd: 5,
+    duree_h: 2,
+    distance_mn: 10,
+    cap_deg: 90,
+    destination: { nom: "Arrivée" },
+    mode_mer: "total",
+    previsionArrivee: {
+      time: "2026-01-01T02:00",
+      wind_speed_kn: 10,
+      wind_direction: 90,
+      wave_height_m: 1.2,
+      mode_mer: "total",
+    },
+  };
+  const total = htmlRoutage(route, "ecmwf_ifs025");
+  assert.match(total, /vague totale 1\.2 m/);
+  assert.doesNotMatch(total, /, vagues 1\.2 m/);
+  const partitions = htmlRoutage({ ...route, mode_mer: "partitions", previsionArrivee: { ...route.previsionArrivee, mode_mer: "partitions" } }, "gfs_seamless");
+  assert.match(partitions, /, vagues 1\.2 m/);
 });

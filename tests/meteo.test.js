@@ -215,3 +215,72 @@ test("getMeteo écrit meteo.json avec les API simulées", (t) => {
   assert.equal(out.hourly[1].wave_period_s, 8.6);
   assert.equal(out.hourly[1].swell_period_s, 12.8);
 });
+
+test("getMeteo utilise uniquement la vague totale ECMWF WAM et sépare les fichiers de sortie", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "meteo-ecmwf-test-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const scripts = path.join(root, ".github", "scripts");
+  fs.mkdirSync(scripts, { recursive: true });
+  const script = path.join(scripts, "meteo.js");
+  fs.copyFileSync(path.join(__dirname, "../.github/scripts/meteo.js"), script);
+  fs.copyFileSync(path.join(__dirname, "../.github/scripts/fraicheur.js"), path.join(scripts, "fraicheur.js"));
+  fs.writeFileSync(path.join(root, "position.json"), JSON.stringify({ latitude: 43.4, longitude: 5.03 }));
+
+  const mock = path.join(root, "mock.cjs");
+  const urlsFile = path.join(root, "urls.log");
+  fs.writeFileSync(mock, `
+    const fs = require("fs");
+    const times = ["2026-01-01T00:00", "2026-01-01T01:00"];
+    global.fetch = async (url) => {
+      fs.appendFileSync(process.env.MOCK_URLS, url + "\\n");
+      return { ok: true, status: 200, json: async () => url.includes("marine-api")
+        ? {
+            current: { wave_height: 1.2, wave_direction: 180, wave_period: 8.4 },
+            hourly: { time: times, wave_height: [1.2, 1.3], wave_period: [8.4, 8.6] }
+          }
+        : {
+            current: { time: times[0], wind_speed_10m: 10, wind_direction_10m: 90, wind_gusts_10m: 15 },
+            hourly: { time: times, wind_speed_10m: [10, 11], wind_direction_10m: [90, 100], wind_gusts_10m: [15, 16] }
+          }
+      };
+    };
+  `);
+
+  const result = spawnSync(process.execPath, [script], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      NODE_OPTIONS: `--require=${mock}`,
+      MODELE_METEO: "ecmwf_ifs025",
+      MODELE_MARIN: "ecmwf_wam025",
+      MODE_MER: "total",
+      MOCK_URLS: urlsFile,
+    },
+  });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const urls = fs.readFileSync(urlsFile, "utf8").trim().split("\n").map((url) => new URL(url));
+  assert.equal(urls.length, 2);
+  assert.equal(urls[0].searchParams.get("models"), "ecmwf_ifs025");
+  assert.equal(urls[1].searchParams.get("models"), "ecmwf_wam025");
+  assert.equal(urls[1].searchParams.get("current"), "wave_height,wave_direction,wave_period");
+  assert.equal(urls[1].searchParams.get("hourly"), "wave_height,wave_period");
+  assert.doesNotMatch(urls[1].href, /wind_wave|swell_wave|sea_surface_temperature/);
+  assert.equal(fs.existsSync(path.join(root, "meteo.json")), false);
+  const out = JSON.parse(fs.readFileSync(path.join(root, "meteo-ecmwf_ifs025.json"), "utf8"));
+  assert.equal(out.source, "Open-Meteo ecmwf_ifs025");
+  assert.equal(out.modeleMeteo, "ecmwf_ifs025");
+  assert.equal(out.modeleMarin, "ecmwf_wam025");
+  assert.equal(out.mode_mer, "total");
+  assert.equal(out.current.wave_height_m, 1.2);
+  assert.equal(out.current.wave_direction, 180);
+  assert.equal(out.current.wave_period_s, 8.4);
+  assert.equal(out.current.swell_height_m, null);
+  assert.equal(out.current.swell_direction, null);
+  assert.equal(out.current.swell_period_s, null);
+  assert.equal(out.current.sea_surface_temperature_c, null);
+  assert.equal(out.hourly[1].wave_height_m, 1.3);
+  assert.equal(out.hourly[1].wave_period_s, 8.6);
+  assert.equal(out.hourly[1].swell_height_m, null);
+  assert.equal(out.hourly[1].swell_period_s, null);
+  assert.deepEqual(out.modeles_disponibles, ["ecmwf_ifs025"]);
+});

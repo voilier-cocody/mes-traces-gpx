@@ -34,6 +34,24 @@ if (!fs.existsSync(meteoFile)) {
 }
 
 const meteo = JSON.parse(fs.readFileSync(meteoFile, "utf-8"));
+const SECOURS_ACTIF = Boolean(meteo.secours && meteo.secours.actif === true);
+
+function echapperHtml(valeur) {
+  return String(valeur ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+  })[c]);
+}
+
+function texteSourceMeteo() {
+  const modeleMarin = meteo.modeleMarin ? ` + ${meteo.modeleMarin}` : "";
+  const source = (meteo.source || "Open-Meteo") + modeleMarin;
+  if (!SECOURS_ACTIF) return source;
+  const nominal = meteo.secours.source_nominale || "Open-Meteo";
+  const raison = typeof meteo.secours.raison === "string" && meteo.secours.raison.trim()
+    ? ` (${meteo.secours.raison.trim()})`
+    : "";
+  return `${source} — secours après échec de ${nominal}${raison}`;
+}
 
 let position = null;
 if (fs.existsSync(positionFile)) {
@@ -129,7 +147,10 @@ function htmlRoutage(routage, labelModele) {
     html += "<li>" + (routage.eta ? "Prévu à l'arrivée" : "Prévision au waypoint (faute d'ETA)") +
       " (" + heureFr(p.time) + ") : vent " + p.wind_speed_kn + " nd de " + p.wind_direction + "°";
     if (typeof p.wind_gusts_kn === "number") html += ", rafales " + p.wind_gusts_kn + " nd";
-    if (typeof p.wave_height_m === "number") html += ", vagues " + p.wave_height_m + " m";
+    if (typeof p.wave_height_m === "number") {
+      const labelMer = p.mode_mer === "total" || routage.mode_mer === "total" ? "vague totale" : "vagues";
+      html += ", " + labelMer + " " + p.wave_height_m + " m";
+    }
     html += "</li>";
   }
   return html + "</ul>";
@@ -268,11 +289,12 @@ async function verifierAlertes() {
   if (active && !notificationActive && !donneesIncertaines) {
     notificationTentee = true;
     const modelesDangereux = [...new Set(dangersRoute.map(function(d) { return d.modele; }))];
-    const sujet = risques.length > 0
+    const sujetBase = risques.length > 0
       ? "⛔ Alerte météo dans les " + Math.round(fenetreHeures) + " h — position " + coordonnees
       : (echecsEvitement.length > 0 ? "⛔ Danger route / évitement impossible" : "⛔ Danger météo prévu sur la route") +
         (modelesDangereux.length > 0 ? " (modèles : " + modelesDangereux.join(", ") + ")" : "") +
         (routageRef && routageRef.data.destination && routageRef.data.destination.nom ? " vers " + routageRef.data.destination.nom : "");
+    const sujet = sujetBase + (SECOURS_ACTIF ? " — secours NOAA GFS" : "");
     console.log("DANGER détecté" +
       (risques.length > 0 ? " dans les " + Math.round(fenetreHeures) + " h : " + risques.map(r => r.label).join(", ") : "") +
       (dangersRoute.length > 0 ? " sur la route : " + dangersRoute.map(d => d.label + " [" + d.modele + "]").join(", ") : "") +
@@ -290,16 +312,17 @@ async function verifierAlertes() {
         return htmlRoutage(r.data, r.modele + (r.evitement ? " — évitement" : " — classique"));
       }).join("");
     }
-    html += "<p>Données : Open-Meteo, " + (meteo.updatedAt || "") + ".</p>";
+    html += "<p>Données : " + echapperHtml(texteSourceMeteo()) + ", " + echapperHtml(meteo.updatedAt || "") + ".</p>";
     notificationEnvoyee = await envoyerEmail(sujet, html);
   } else if (!active && notificationActive && !donneesIncertaines) {
     notificationTentee = true;
     console.log("Fin d'alerte : plus de danger prévu dans les " + Math.round(fenetreHeures) + " h.");
     notificationEnvoyee = await envoyerEmail(
-      "✅ Fin d'alerte météo — position " + coordonnees,
+      "✅ Fin d'alerte météo — position " + coordonnees + (SECOURS_ACTIF ? " — secours NOAA GFS" : ""),
       "<h2>✅ Fin d'alerte météo</h2><p>Plus aucun danger n'est prévu sur les routes ni dans les prochaines " +
       Math.round(fenetreHeures) + " h autour de la position (" + coordonnees + ").</p>" +
-      (routagesEvitement.length > 0 ? "<p>Un routage d'évitement sûr est disponible.</p>" : "")
+      (routagesEvitement.length > 0 ? "<p>Un routage d'évitement sûr est disponible.</p>" : "") +
+      "<p>Données : " + echapperHtml(texteSourceMeteo()) + ".</p>"
     );
   } else if (donneesIncertaines) {
     console.log("Données indéterminées : aucune notification de danger ou de fin basée sur des données périmées ou indisponibles.");
@@ -317,6 +340,9 @@ async function verifierAlertes() {
 
   const out = {
     updatedAt: new Date().toISOString(),
+    source_meteo: meteo.source || null,
+    modele_actif: meteo.modele_actif || null,
+    secours: meteo.secours || { actif: false },
     fenetreHeures: Math.round(fenetreHeures * 10) / 10,
     active: active,
     indetermine: donneesIncertaines,

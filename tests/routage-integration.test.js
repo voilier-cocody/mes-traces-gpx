@@ -5,7 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
-test("calcule une route complète avec des API simulées", (t) => {
+test("calcule une route ECMWF complète avec des API simulées et la grille marine dédiée", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "routage-smoke-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -19,9 +19,14 @@ test("calcule une route complète avec des API simulées", (t) => {
   const start = Date.now() - 2 * 3600000;
   const times = Array.from({ length: 72 }, (_, i) => new Date(start + i * 3600000).toISOString().slice(0, 16));
   const serie = (valeur) => Array.from({ length: times.length }, () => [valeur, valeur, valeur, valeur]);
-  fs.writeFileSync(path.join(root, "mer.json"), JSON.stringify({
+  const modele = "ecmwf_ifs025";
+  fs.writeFileSync(path.join(root, `mer-${modele}.json`), JSON.stringify({
     updatedAt: new Date().toISOString(),
     runId: "smoke-run",
+    source: "Open-Meteo marine ecmwf_wam025",
+    modeleMeteo: modele,
+    modeleMarin: "ecmwf_wam025",
+    mode_mer: "total",
     times,
     nx: 2,
     ny: 2,
@@ -29,10 +34,9 @@ test("calcule une route complète avec des API simulées", (t) => {
     la1: 50,
     dx: 10,
     dy: 10,
-    wind_wave_height: serie(1),
-    wind_wave_direction: serie(0),
-    swell_wave_height: serie(1),
-    swell_wave_direction: serie(0),
+    wave_height: serie(1.2),
+    wave_direction: serie(180),
+    wave_period: serie(8.4),
   }));
 
   const mock = path.join(root, "mock.cjs");
@@ -45,15 +49,11 @@ test("calcule une route complète avec des API simulées", (t) => {
         time: times,
         wind_speed_10m: times.map(() => 10),
         wind_direction_10m: times.map(() => 0),
-        wind_gusts_10m: times.map(() => 15),
-        wind_wave_height: times.map(() => 1),
-        wind_wave_direction: times.map(() => 0),
-        swell_wave_height: times.map(() => 1),
-        swell_wave_direction: times.map(() => 0)
+        wind_gusts_10m: times.map(() => 15)
       } };
     }
     global.fetch = async (url) => {
-      fs.appendFileSync(process.env.FETCH_LOG, 'appel\\n');
+      fs.appendFileSync(process.env.FETCH_LOG, url + '\\n');
       if (url.includes('marine-api.open-meteo.com')) throw new Error('Appel marine direct interdit');
       const count = new URL(url).searchParams.get('latitude').split(',').length;
       return { ok: true, status: 200, json: async () => Array.from({length: count}, response) };
@@ -66,16 +66,21 @@ test("calcule une route complète avec des API simulées", (t) => {
     env: {
       ...process.env,
       NODE_OPTIONS: `--require=${mock}`,
-      MODELE_METEO: "gfs_seamless",
+      METEO_SOURCE: "open-meteo",
+      MODELE_METEO: modele,
+      MODELE_MARIN: "ecmwf_wam025",
+      MODE_MER: "total",
       GITHUB_RUN_ID: "smoke-run",
       POSITION_MAX_AGE_MIN: "360",
       FETCH_LOG: path.join(root, "fetch.log"),
     },
   });
   assert.equal(result.status, 0, result.stderr || result.stdout);
-  assert.equal(fs.readFileSync(path.join(root, "fetch.log"), "utf8").trim().split("\\n").length, 1);
+  const urls = fs.readFileSync(path.join(root, "fetch.log"), "utf8").trim().split("\\n");
+  assert.equal(urls.length, 1);
+  assert.equal(new URL(urls[0]).searchParams.get("models"), "ecmwf_ifs025");
 
-  const out = JSON.parse(fs.readFileSync(path.join(root, "routage-gfs_seamless.json"), "utf8"));
+  const out = JSON.parse(fs.readFileSync(path.join(root, `routage-${modele}.json`), "utf8"));
   assert.equal(out.position_perimee, false);
   assert.equal(out.route_complete, true);
   assert.equal(out.runId, "smoke-run");
@@ -85,21 +90,32 @@ test("calcule une route complète avec des API simulées", (t) => {
   assert.ok(out.horizon_prevision.debut);
   assert.ok(out.horizon_prevision.fin);
   assert.equal(out.type_route, "classique");
+  assert.equal(out.mode_mer, "total");
+  assert.equal(out.previsionArrivee.mode_mer, "total");
+  assert.equal(out.previsionArrivee.wave_height_m, 1.2);
+  assert.equal(out.previsionArrivee.wave_period_s, 8.4);
+  assert.equal(out.previsionArrivee.swell_height_m, null);
+  assert.equal(out.previsionArrivee.swell_period_s, null);
 
-  const outEvitement = JSON.parse(fs.readFileSync(path.join(root, "routage-evitement-gfs_seamless.json"), "utf8"));
+  const outEvitement = JSON.parse(fs.readFileSync(path.join(root, `routage-evitement-${modele}.json`), "utf8"));
   assert.equal(outEvitement.active, true);
   assert.equal(outEvitement.type_route, "evitement");
   assert.equal(outEvitement.reutilise_routage_classique, true);
   assert.equal(outEvitement.eta, out.eta);
   assert.deepEqual(outEvitement.dangersRoute, []);
-  assert.ok(fs.existsSync(path.join(root, "routage", "routage-evitement-gfs_seamless.gpx")));
+  assert.ok(fs.existsSync(path.join(root, "routage", `routage-evitement-${modele}.gpx`)));
 
-  const gpx = fs.readFileSync(path.join(root, "routage", "routage-gfs_seamless.gpx"), "utf8");
+  const gpx = fs.readFileSync(path.join(root, "routage", `routage-${modele}.gpx`), "utf8");
   assert.match(gpx, /<rtx:run_id>smoke-run<\/rtx:run_id>/);
   assert.match(gpx, /<rtx:donnees_run_id>smoke-run<\/rtx:donnees_run_id>/);
   assert.match(gpx, /<rtx:horizon_debut>/);
   assert.match(gpx, /<rtx:rafales_nd>15<\/rtx:rafales_nd>/);
   assert.doesNotMatch(gpx, /<rtx:rafales_nd>14<\/rtx:rafales_nd>/);
+  assert.match(gpx, /<rtx:mode_mer>total<\/rtx:mode_mer>/);
+  assert.match(gpx, /<rtx:vagues_m>1.2<\/rtx:vagues_m>/);
+  assert.match(gpx, /<rtx:dir_vagues_deg>180<\/rtx:dir_vagues_deg>/);
+  assert.match(gpx, /<rtx:periode_vagues_s>8.4<\/rtx:periode_vagues_s>/);
+  assert.doesNotMatch(gpx, /houle_m|dir_houle_deg|periode_houle_s/);
 });
 
 test("publie un évitement inactif explicite sans faire échouer le classique", (t) => {

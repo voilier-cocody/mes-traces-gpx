@@ -582,7 +582,7 @@ test("applique les cellules terre NOAA au masque de routage", () => {
   assert.equal(lireGrilleMer(now, { ...data, noaa_land_cells_count: 0 }), null);
 });
 
-test("le workflow installe wgrib2 et ne lance que le fournisseur NOAA GFS", () => {
+test("le workflow installe wgrib2 et délègue le secours NOAA à l’organisateur", () => {
   const workflow = fs.readFileSync(path.join(__dirname, "../.github/workflows/meteo.yml"), "utf8");
   assert.match(workflow, /actions\/cache@v4/);
   assert.match(workflow, /NOAA-EMC\/wgrib2\.git/);
@@ -593,8 +593,7 @@ test("le workflow installe wgrib2 et ne lance que le fournisseur NOAA GFS", () =
   assert.match(workflow, /version="\$\("\$NOAA_WGRIB2" -version/);
   assert.match(workflow, /test "\$version" = "3\.8\.0"/);
   assert.doesNotMatch(workflow, /GITHUB_PATH|NCEPLIBS-g2c|OpenJPEG|wgrib2 -v(?:\s|$)/);
-  assert.match(workflow, /node \.github\/scripts\/noaa\.js/);
-  assert.match(workflow, /MODELES: gfs_seamless/);
-  assert.match(workflow, /METEO_SOURCE: noaa/);
-  assert.doesNotMatch(workflow, /node \.github\/scripts\/(meteo|mer|vent)\.js/);
+  assert.match(workflow, /node \.github\/scripts\/previsions\.js/);
+  assert.doesNotMatch(workflow, /node \.github\/scripts\/(noaa|meteo|mer|vent)\.js/);
+  assert.doesNotMatch(workflow, /MODELES: gfs_seamless|METEO_SOURCE: noaa/);
 });

@@ -18,7 +18,6 @@ jobs:
     if: ${{ github.event_name != 'schedule' || vars.AUTOMATE_METEO != 'false' }}
     runs-on: ubuntu-latest
     env:
-      METEO_SOURCE: noaa
       NOAA_FORECAST_HOURS: "96"
       NOAA_CYCLE_DELAY_H: "5"
     steps:
@@ -55,26 +54,16 @@ jobs:
           echo "$version"
           test "$version" = "3.8.0"
 
-      - name: Récupérer le cycle NOAA NOMADS et les grilles GFS
+      - name: Prévisions ECMWF Open-Meteo puis secours NOAA GFS
         id: meteo
         env:
           NOAA_WGRIB2: ${{ runner.temp }}/noaa-tools/bin/wgrib2
-        run: node .github/scripts/noaa.js
-
-      - name: Calculer le routage GFS vers le waypoint d'arrivée
-        id: routage
-        env:
-          MODELES: gfs_seamless
-        run: |
-          for m in $MODELES; do
-            echo "=== Routage $m ==="
-            MODELE_METEO=$m node .github/scripts/routage.js || exit 1
-          done
+        run: node .github/scripts/previsions.js
 
       - name: Vérifier les dangers météo (24 h) et alerter par e-mail si seuil dépassé
         if: always() && steps.meteo.outcome == 'success'
         env:
-          INCLURE_ROUTAGES: ${{ steps.routage.outcome == 'success' }}
+          INCLURE_ROUTAGES: ${{ steps.meteo.outcome == 'success' }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
         run: node .github/scripts/alertes.js
@@ -89,6 +78,8 @@ jobs:
           AUTO_MERGE: "true"
         run: |
           git add meteo.json alertes.json mer.json 2>/dev/null || true
+          git add meteo-*.json 2>/dev/null || true
+          git add mer-*.json 2>/dev/null || true
           git add vent-*.json 2>/dev/null || true
           git add routage-*.json 2>/dev/null || true
           git add routage/routage-*.gpx 2>/dev/null || true
