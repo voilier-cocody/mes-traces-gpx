@@ -6,6 +6,9 @@ const {
   construireGrilleMer,
   cacheMerValide,
   getGrilleMultiPoints,
+  getJson,
+  calculerDelaiRetryMarin,
+  doitReplierResolution,
 } = require("../.github/scripts/mer.js");
 const {
   grilleMerValide,
@@ -161,6 +164,41 @@ test("construit une grille ECMWF en vague totale avec une période optionnelle",
   assert.equal(construireGrilleMer(reponses, [43, 44], [5, 6], 1, null, "total"), null);
 });
 
+test("utilise les coordonnées demandées pour extrapoler les nulls terrestres snappés", () => {
+  function reponsesSnappees() {
+    const terre = Object.assign(reponseTotale(43.1, 5.1, 0), {
+      requestedLatitude: 43,
+      requestedLongitude: 5,
+    });
+    terre.hourly.wave_height = [null, null];
+    terre.hourly.wave_direction = [null, null];
+    terre.hourly.wave_period = [null, null];
+    return [
+      terre,
+      reponseTotale(43, 6, 2),
+      reponseTotale(44, 5, 3),
+      reponseTotale(44, 6, 4),
+    ];
+  }
+
+  const appelsMasque = [];
+  const masqueTerreDemandee = {
+    estSurTerre: (lat, lon) => {
+      appelsMasque.push([lat, lon]);
+      return lat === 43 && lon === 5;
+    },
+  };
+  const grille = construireGrilleMer(reponsesSnappees(), [43, 44], [5, 6], 1, masqueTerreDemandee, "total");
+  assert.ok(grille);
+  assert.deepEqual(appelsMasque[0], [43, 5]);
+  assert.equal(grille.land_cells_extrapolated, 1);
+  assert.ok(Number.isFinite(grille.wave_height[0][2]));
+  assert.ok(Number.isFinite(grille.wave_direction[0][2]));
+
+  const masqueTerreSnappee = { estSurTerre: (lat, lon) => lat === 43.1 && lon === 5.1 };
+  assert.equal(construireGrilleMer(reponsesSnappees(), [43, 44], [5, 6], 1, masqueTerreSnappee, "total"), null);
+});
+
 test("conserve les périodes optionnelles même lorsqu’elles sont partielles", () => {
   const reponses = [
     avecPeriodes(reponse(43, 5, 1)),
@@ -263,6 +301,42 @@ test("sélectionne ECMWF WAM et le fichier marine dédié sans changer le chemin
   assert.equal(url.searchParams.get("models"), "ecmwf_wam025");
   assert.equal(url.searchParams.get("hourly"), "wave_height,wave_direction,wave_period");
   assert.doesNotMatch(urlAppelee, /wind_wave|swell_wave/);
+});
+
+test("respecte Retry-After lors d’un 429 marine simulé", async (t) => {
+  assert.equal(calculerDelaiRetryMarin("2", 1), 2000);
+  assert.equal(calculerDelaiRetryMarin(null, 2), 20000);
+
+  const fetchOriginal = global.fetch;
+  const setTimeoutOriginal = global.setTimeout;
+  t.after(() => {
+    global.fetch = fetchOriginal;
+    global.setTimeout = setTimeoutOriginal;
+  });
+  const delais = [];
+  let appels = 0;
+  global.setTimeout = (fn, ms) => {
+    delais.push(ms);
+    fn();
+    return null;
+  };
+  global.fetch = async () => {
+    appels++;
+    if (appels === 1) {
+      return { ok: false, status: 429, headers: { get: () => "2" } };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true }) };
+  };
+
+  assert.deepEqual(await getJson("https://example.test/marine"), { ok: true });
+  assert.equal(appels, 2);
+  assert.deepEqual(delais, [2000]);
+});
+
+test("replie la résolution sur un 429 ou une grille incomplète, pas sur un 400", () => {
+  assert.equal(doitReplierResolution(new Error("Erreur API (429)")), true);
+  assert.equal(doitReplierResolution(new Error("Réponse marine incomplète ou incohérente")), true);
+  assert.equal(doitReplierResolution(new Error("Erreur API (400) : paramètre invalide")), false);
 });
 
 test("refuse un nombre de réponses marines incohérent", async (t) => {

@@ -161,7 +161,7 @@ function construireGrilleMer(reponses, lats, lons, pas, masque = null, mode = mo
     const i = indexLePlusProche(lons, longitudeDemandee);
     const idx = j * nx + i;
     const surTerre = masque && typeof masque.estSurTerre === "function" &&
-      masque.estSurTerre(r.latitude, r.longitude, 0);
+      masque.estSurTerre(latitudeDemandee, longitudeDemandee, 0);
     for (const v of variablesPresentes) {
       if (!Array.isArray(r.hourly[v])) continue;
       for (let h = 0; h < times.length; h++) {
@@ -210,6 +210,14 @@ function construireGrilleMer(reponses, lats, lons, pas, masque = null, mode = mo
   };
 }
 
+function calculerDelaiRetryMarin(retryAfter, tentative) {
+  const secondes = Number(retryAfter);
+  if (retryAfter !== null && retryAfter !== "" && Number.isFinite(secondes)) {
+    return Math.max(1000, secondes * 1000);
+  }
+  return tentative * 10000;
+}
+
 async function getJson(url, tentative = 1) {
   let response;
   try {
@@ -224,7 +232,10 @@ async function getJson(url, tentative = 1) {
     throw error;
   }
   if ((response.status === 429 || response.status >= 500) && tentative < 6) {
-    const attente = tentative * 10000;
+    const retryAfter = response.headers && typeof response.headers.get === "function"
+      ? response.headers.get("retry-after")
+      : null;
+    const attente = calculerDelaiRetryMarin(retryAfter, tentative);
     console.warn(`API ${response.status}, nouvelle tentative dans ${attente / 1000} s...`);
     await new Promise((r) => setTimeout(r, attente));
     return getJson(url, tentative + 1);
@@ -276,6 +287,11 @@ function cacheMerValide(data, brut, maintenantMs = Date.now(), mode = modeMer())
     maxLon >= brut.maxLon + MARGE_DEG - epsilon;
 }
 
+function doitReplierResolution(error) {
+  const message = error && typeof error.message === "string" ? error.message : "";
+  return /\b429\b/.test(message) || message.includes("Réponse marine incomplète ou incohérente");
+}
+
 async function main() {
   const zone = lireZoneRoutage();
   const cache = lireJson(merFile);
@@ -296,8 +312,8 @@ async function main() {
       if (!grille) throw new Error("Réponse marine incomplète ou incohérente");
       break;
     } catch (e) {
-      if (pas === PAS_HAUTE_RES && /\b429\b/.test(e.message)) {
-        console.warn(`429 en ${pas}° après retries : repli sur ${PAS_REPLI}°.`);
+      if (pas === PAS_HAUTE_RES && doitReplierResolution(e)) {
+        console.warn(`Échec marine à ${pas}° : repli sur ${PAS_REPLI}°.`);
         continue;
       }
       throw e;
@@ -335,6 +351,9 @@ module.exports = {
   construireGrilleMer,
   cacheMerValide,
   getGrilleMultiPoints,
+  getJson,
+  calculerDelaiRetryMarin,
+  doitReplierResolution,
   configurationMer,
   modeMer,
   PAS_HAUTE_RES,
