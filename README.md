@@ -49,7 +49,7 @@ et les bibliothèques Leaflet depuis un CDN : prévoir une connexion Internet.
 | Workflow | Déclenchement | Écrit |
 |---|---|---|
 | `ais.yml` | toutes les 6 h + manuel | `position.json` (position AIS du voilier via VesselAPI, MMSI 227620210) |
-| `meteo.yml` | toutes les 6 h + manuel | `meteo.json`, `mer.json`, `vent-gfs_seamless.json` (NOAA NOMADS), routages GFS classique/évitement, `alertes.json` + e-mail d'alerte (Resend) |
+| `meteo.yml` | toutes les 6 h + manuel | ECMWF Open-Meteo nominal ou secours NOAA GFS : `meteo.json`, grilles vent/mer du modèle actif, routages classique/évitement, `alertes.json` + e-mail d'alerte (Resend) |
 
 **Secrets requis** (Settings → Secrets and variables → Actions) :
 `VESSELAPI_KEY`, `RESEND_API_KEY`, `ALERT_EMAIL`.
@@ -70,9 +70,32 @@ et un PAT fine-grained disposant des permissions **Variables: Read and write** s
 aussi conserver **Actions: Read and write** pour le déclenchement manuel et **Contents: Read and write**
 pour les autres fonctions du front.
 
-### Source NOAA NOMADS
+### Sources météo et secours NOAA
 
-Le workflow utilise `noaa.js` et l’outil système `wgrib2`, sans dépendance npm. Il compile la
+Le workflow tente d’abord **ECMWF via Open-Meteo** : `ecmwf_ifs025` pour le vent et
+`ecmwf_wam025` pour la vague totale. `previsions.js` exécute toute la chaîne dans un répertoire
+temporaire isolé. Si une étape de données échoue, il abandonne ces fichiers partiels et
+exécute la chaîne NOAA GFS dans un second répertoire. Une absence de route sûre calculée avec
+ECMWF ne déclenche pas ce secours. Un routage ne mélange jamais les deux fournisseurs. Si les
+deux chaînes échouent, aucun nouveau fichier actif ni nouvelle alerte n’est publié.
+
+`meteo.json` décrit uniquement la source active avec `modele_actif`, `modeles_disponibles`,
+`source` et `secours`. Les produits Open-Meteo utilisent des fichiers dédiés
+(`vent-ecmwf_ifs025.json`, `mer-ecmwf_ifs025.json`, `meteo-ecmwf_ifs025.json` et routages
+ECMWF) ; le secours publie les fichiers NOAA GFS existants. Le front et les e-mails signalent
+explicitement un secours NOAA. L’attribution Open-Meteo et ECMWF reste requise.
+
+ECMWF WAM est utilisé en **vague totale uniquement** (`MODE_MER=total`) : la grille contient
+`mode_mer: "total"`, `wave_height`, `wave_direction` et, si disponible, `wave_period`. Les
+partitions vent/houle ne sont ni demandées ni fabriquées. Dans le GPX, les extensions existantes
+`vagues_m`, `dir_vagues_deg` et `periode_vagues_s` portent les valeurs totales, `mode_mer` vaut
+`total` et les extensions de houle sont omises. Le front affiche « Vague totale ». Le seuil de
+danger de 2 m s’applique une seule fois à cette hauteur totale ; les anciens fichiers sans
+`mode_mer` conservent le fonctionnement par partitions.
+
+### Secours NOAA NOMADS
+
+Le secours utilise `noaa.js` et l’outil système `wgrib2`, sans dépendance npm. Il compile la
 version épinglée `wgrib2 3.8.0`, puis met le binaire en cache GitHub Actions. Les
 cycles GFS et GFS-Wave sont `00/06/12/18 UTC`. Le cycle cible tient compte d’un délai de publication de 5 h par
 défaut (`NOAA_CYCLE_DELAY_H`). Le cache est indexé par `cycle_id`, `cycle_debut`, `forecast_hours`
@@ -102,10 +125,11 @@ invalide bloque également la publication. Les valeurs terrestres absentes peuve
 avec le masque combiné et comptées dans `land_cells_extrapolated`.
 
 Un cycle NOAA reste utilisable au maximum 12 h, et seulement si ses horaires couvrent l’instant
-courant. Au-delà, le workflow échoue explicitement. Les fichiers NOAA ne déclenchent **aucun
-repli Open-Meteo**, ni dans le routeur ni dans `gps-app`. Seule GFS est publiée dans
-`modeles_disponibles` ; la carte et les alertes ignorent les anciens fichiers ICON/ECMWF. Le
-prototype ne traverse pas le dateline et laisse `sea_surface_temperature_c` à `null`.
+courant. Au-delà, le workflow échoue explicitement. Lorsque NOAA est actif, ses fichiers ne
+déclenchent **aucun repli Open-Meteo**, ni dans le routeur ni dans `gps-app`. Seule la source
+active est publiée dans `modeles_disponibles` ; la carte et les alertes ignorent les anciens
+fichiers de l’autre fournisseur. Le prototype ne traverse pas le dateline et laisse
+`sea_surface_temperature_c` à `null`.
 
 Le routeur enregistre séparément `runId`, `vent_run_id`, `mer_run_id`, leurs dates et
 `donnees_en_cache` ; le GPX porte `donnees_run_id` pour que `gps-app` affiche la grille effectivement
@@ -113,15 +137,17 @@ utilisée. Les vagues et la houle sont interpolées aux coordonnées et à l’h
 point, y compris pour les dangers sur route et la prévision d’arrivée.
 
 Les périodes sont exprimées en secondes : NOAA fournit `WVPER:surface` pour les vagues de vent et
-`SWPER:1 in sequence` pour la première partition de houle ; le rollback Open-Meteo utilise
-`wind_wave_period` et `swell_wave_period`. Les grilles exposent ces deux derniers noms, `meteo.json`
-utilise `wave_period_s` et `swell_period_s`, et le GPX ajoute les extensions optionnelles
+`SWPER:1 in sequence` pour la première partition de houle ; Open-Meteo utilise
+`wind_wave_period` et `swell_wave_period` en mode partitions, ou `wave_period` en mode total.
+Les grilles exposent ces mêmes noms, `meteo.json` utilise `wave_period_s` et `swell_period_s`,
+et le GPX ajoute les extensions optionnelles
 `<rtx:periode_vagues_s>` et `<rtx:periode_houle_s>`. Les valeurs de période absentes restent `null`
 et les extensions correspondantes sont omises du GPX, sans invalider les hauteurs et directions ni
 empêcher la lecture des anciens caches et GPX. Les valeurs valides d’une série partielle sont conservées.
 
-Les scripts `meteo.js`, `vent.js` et `mer.js` sont conservés pour un rollback manuel Open-Meteo.
-Leur cache de 6 h et leurs replis API ne s’appliquent pas aux fichiers marqués NOAA.
+Les scripts `meteo.js`, `vent.js` et `mer.js` produisent la chaîne Open-Meteo nominale avec des
+caches dédiés au modèle. Leur cache de 6 h et leurs replis API ne s’appliquent pas aux fichiers
+marqués NOAA.
 
 La position de départ est considérée comme périmée après 6 h par défaut (variable
 `POSITION_MAX_AGE_MIN`). Les simulations s’arrêtent à la fin des prévisions : les champs
@@ -180,7 +206,9 @@ node --test tests/*.test.js
 ```
 
 Les tests `noaa.test.js` et `noaa-integration.test.js` simulent NOMADS et `wgrib2` : ils vérifient
-les cycles, les téléchargements, le cache et les conversions sans appel réel. Le workflow installe
+les cycles, les téléchargements, le cache et les conversions sans appel réel. Les tests
+`previsions.test.js` simulent le succès ECMWF, le secours NOAA, le double échec et les promotions
+incomplètes, sans exécuter les scripts météo réels. Le workflow installe
 le vrai binaire `wgrib2` pour la validation d’exécution sur GitHub Actions.
 
 ## Outils manuels (`outils/`)
