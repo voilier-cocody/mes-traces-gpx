@@ -1,9 +1,16 @@
 {
-  "updatedAt": "2026-12-27T13:16:32.239Z",
-  "fenetreHeures": 36,
+  "updatedAt": "2026-12-27T17:02:21.907Z",
+  "source_meteo": "NOAA NOMADS GFS + GFS-Wave",
+  "modele_actif": "gfs_seamless",
+  "secours": {
+    "actif": true,
+    "source_nominale": "Open-Meteo ecmwf_ifs025",
+    "raison": "mer.js : API 429, nouvelle tentative dans 20 s... API 429, nouvelle tentative dans 30 s... Erreur mer.js : Réponse marine incomplète ou incohérente"
+  },
+  "fenetreHeures": 32,
   "active": true,
   "indetermine": true,
-  "position_age_min": 81782,
+  "position_age_min": 82008,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [
@@ -29,11 +36,11 @@
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 40.9,
-      "heureMax": "2026-12-27T18:15",
-      "latitude": 42.699,
-      "longitude": 5.239,
-      "distance_mn": 43
+      "max": 36.8,
+      "heureMax": "2026-12-27T20:01",
+      "latitude": 43.064,
+      "longitude": 5.301,
+      "distance_mn": 26
     },
     {
       "modele": "gfs_seamless",
@@ -41,11 +48,11 @@
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 52,
-      "heureMax": "2026-12-27T18:15",
-      "latitude": 42.699,
-      "longitude": 5.239,
-      "distance_mn": 43
+      "max": 48.9,
+      "heureMax": "2026-12-27T19:01",
+      "latitude": 43.138,
+      "longitude": 5.125,
+      "distance_mn": 17
     },
     {
       "modele": "gfs_seamless",
@@ -53,23 +60,11 @@
       "code": "vagues",
       "label": "Mer très forte",
       "unite": "m",
-      "max": 3.9,
-      "heureMax": "2026-12-27T21:15",
-      "latitude": 42.268,
-      "longitude": 5.395,
-      "distance_mn": 70
-    },
-    {
-      "modele": "gfs_seamless",
-      "typeRoute": "classique",
-      "code": "houle",
-      "label": "Forte houle",
-      "unite": "m",
-      "max": 2.2,
-      "heureMax": "2026-12-28T12:15",
-      "latitude": 40.971,
-      "longitude": 7.019,
-      "distance_mn": 180
+      "max": 3.1,
+      "heureMax": "2026-12-27T21:01",
+      "latitude": 42.99,
+      "longitude": 5.476,
+      "distance_mn": 35
     }
   ],
   "echecsEvitement": [
@@ -84,8 +79,8 @@
       "modele": "gfs_seamless",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-29T01:15:51.022Z",
-      "duree_h": 36,
+      "eta": "2026-12-29T01:01:57.611Z",
+      "duree_h": 32,
       "erreur": null
     },
     {
