@@ -85,7 +85,7 @@ function indexLePlusProche(arr, v) {
   return best;
 }
 
-function comblerNullsTerre(series, autorises, nx, ny, variables = VARIABLES_PARTITIONS, completRequis = true) {
+function comblerNullsTerre(series, autorises, nx, ny, variables = VARIABLES_PARTITIONS, completRequis = true, diagnostics = null) {
   const nbCellules = nx * ny;
   const cellules = new Set();
   for (const v of variables) {
@@ -101,7 +101,13 @@ function comblerNullsTerre(series, autorises, nx, ny, variables = VARIABLES_PART
         }
       }
       if (file.length === 0) {
-        if (completRequis) return null;
+        if (completRequis) {
+          if (diagnostics) {
+            diagnostics.variable = v;
+            diagnostics.indexHoraire = h;
+          }
+          return null;
+        }
         continue;
       }
 
@@ -130,11 +136,22 @@ function comblerNullsTerre(series, autorises, nx, ny, variables = VARIABLES_PART
   return cellules.size;
 }
 
-function construireGrilleMer(reponses, lats, lons, pas, masque = null, mode = modeMer()) {
+function construireGrilleMer(reponses, lats, lons, pas, masque = null, mode = modeMer(), diagnostics = null) {
   const configuration = configurationMer(mode);
+  const reponsesIgnorees = [];
+  function echec(raison, details = {}) {
+    if (diagnostics) {
+      diagnostics.raison = raison;
+      Object.assign(diagnostics, details);
+      if (reponsesIgnorees.length > 0) diagnostics.reponsesIgnorees = reponsesIgnorees.slice(0, 5);
+    }
+    return null;
+  }
   const reference = reponses.find((r) => r && r.hourly && Array.isArray(r.hourly.time) &&
     configuration.variables.every((v) => Array.isArray(r.hourly[v])));
-  if (!reference || reference.hourly.time.length < 2) return null;
+  if (!reference || reference.hourly.time.length < 2) {
+    return echec("référence horaire absente ou invalide", { nombreReponses: reponses.length });
+  }
 
   const times = reference.hourly.time;
   const nx = lons.length, ny = lats.length;
@@ -150,11 +167,26 @@ function construireGrilleMer(reponses, lats, lons, pas, masque = null, mode = mo
     Array.from({ length: times.length }, () => new Array(nx * ny).fill(false)),
   ]));
 
-  for (const r of reponses) {
-    if (!r || !r.hourly || !Array.isArray(r.hourly.time) ||
-      r.hourly.time.length !== times.length ||
-      r.hourly.time.some((t, i) => t !== times[i]) ||
-      typeof r.latitude !== "number" || typeof r.longitude !== "number") continue;
+  for (let index = 0; index < reponses.length; index++) {
+    const r = reponses[index];
+    const motif = !r || !r.hourly || !Array.isArray(r.hourly.time)
+      ? "horaires absents"
+      : r.hourly.time.length !== times.length
+        ? "nombre d’horaires différent"
+        : r.hourly.time.some((t, i) => t !== times[i])
+          ? "horaires différents"
+          : typeof r.latitude !== "number" || typeof r.longitude !== "number"
+            ? "coordonnées absentes"
+            : null;
+    if (motif) {
+      reponsesIgnorees.push({
+        index,
+        latitude: r && typeof r.latitude === "number" ? r.latitude : null,
+        longitude: r && typeof r.longitude === "number" ? r.longitude : null,
+        motif,
+      });
+      continue;
+    }
     const latitudeDemandee = Number.isFinite(r.requestedLatitude) ? r.requestedLatitude : r.latitude;
     const longitudeDemandee = Number.isFinite(r.requestedLongitude) ? r.requestedLongitude : r.longitude;
     const j = ny - 1 - indexLePlusProche(lats, latitudeDemandee);
@@ -178,12 +210,24 @@ function construireGrilleMer(reponses, lats, lons, pas, masque = null, mode = mo
   const seriesDeBase = Object.fromEntries(configuration.variables.map((v) => [v, series[v]]));
   const autorisesDeBase = Object.fromEntries(configuration.variables.map((v) => [v, autorises[v]]));
   const cellulesTerreExtrapolées = comblerNullsTerre(
-    seriesDeBase, autorisesDeBase, nx, ny, configuration.variables
+    seriesDeBase, autorisesDeBase, nx, ny, configuration.variables, true, diagnostics
   );
-  if (cellulesTerreExtrapolées === null) return null;
+  if (cellulesTerreExtrapolées === null) return echec("comblement terrestre impossible");
   for (const v of configuration.variables) {
-    if (!series[v].every((ligne) => ligne.every((valeur) => typeof valeur === "number" && Number.isFinite(valeur)))) {
-      return null;
+    for (let h = 0; h < times.length; h++) {
+      for (let idx = 0; idx < nx * ny; idx++) {
+        const valeur = series[v][h][idx];
+        if (typeof valeur === "number" && Number.isFinite(valeur)) continue;
+        const j = Math.floor(idx / nx);
+        return echec("valeur core non finie", {
+          variable: v,
+          indexHoraire: h,
+          heure: times[h],
+          indexCellule: idx,
+          latitude: lats[ny - 1 - j],
+          longitude: lons[idx - j * nx],
+        });
+      }
     }
   }
   for (const v of configuration.periodes) {
@@ -308,8 +352,12 @@ async function main() {
     console.log(`Récupération grille marine ${lats.length}x${lons.length} à ${pas}° sur la zone A* + ${MARGE_DEG}° : ${lats.length * lons.length} points.`);
     try {
       const reponses = await getGrilleMultiPoints(lats, lons);
-      grille = construireGrilleMer(reponses, lats, lons, pas, masque);
-      if (!grille) throw new Error("Réponse marine incomplète ou incohérente");
+      const diagnostics = {};
+      grille = construireGrilleMer(reponses, lats, lons, pas, masque, modeMer(), diagnostics);
+      if (!grille) {
+        const detail = Object.keys(diagnostics).length > 0 ? ` — ${JSON.stringify(diagnostics)}` : "";
+        throw new Error(`Réponse marine incomplète ou incohérente${detail}`);
+      }
       break;
     } catch (e) {
       if (pas === PAS_HAUTE_RES && doitReplierResolution(e)) {

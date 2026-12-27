@@ -199,6 +199,49 @@ test("utilise les coordonnées demandées pour extrapoler les nulls terrestres s
   assert.equal(construireGrilleMer(reponsesSnappees(), [43, 44], [5, 6], 1, masqueTerreSnappee, "total"), null);
 });
 
+test("diagnostique la variable, l’horaire et la cellule d’une valeur non finie", () => {
+  const reponses = [
+    reponseTotale(43, 5, 1),
+    reponseTotale(43, 6, 2),
+    reponseTotale(44, 5, 3),
+    reponseTotale(44, 6, 4),
+  ];
+  reponses[0].hourly.wave_direction = [null, 10];
+  const diagnostics = {};
+  const grille = construireGrilleMer(
+    reponses, [43, 44], [5, 6], 1, { estSurTerre: () => false }, "total", diagnostics
+  );
+
+  assert.equal(grille, null);
+  assert.equal(diagnostics.raison, "valeur core non finie");
+  assert.equal(diagnostics.variable, "wave_direction");
+  assert.equal(diagnostics.indexHoraire, 0);
+  assert.equal(diagnostics.heure, "2026-01-01T00:00");
+  assert.equal(diagnostics.indexCellule, 2);
+  assert.equal(diagnostics.latitude, 43);
+  assert.equal(diagnostics.longitude, 5);
+});
+
+test("diagnostique les réponses ignorées lorsque leurs horaires diffèrent", () => {
+  const reponses = [
+    reponseTotale(43, 5, 1),
+    reponseTotale(43, 6, 2),
+    reponseTotale(44, 5, 3),
+    reponseTotale(44, 6, 4),
+  ];
+  reponses[1].hourly.time = ["2026-01-01T00:00", "2026-01-01T02:00"];
+  const diagnostics = {};
+  const grille = construireGrilleMer(reponses, [43, 44], [5, 6], 1, null, "total", diagnostics);
+
+  assert.equal(grille, null);
+  assert.equal(diagnostics.raison, "valeur core non finie");
+  assert.equal(diagnostics.latitude, 43);
+  assert.equal(diagnostics.longitude, 6);
+  assert.equal(diagnostics.reponsesIgnorees.length, 1);
+  assert.equal(diagnostics.reponsesIgnorees[0].index, 1);
+  assert.equal(diagnostics.reponsesIgnorees[0].motif, "horaires différents");
+});
+
 test("conserve les périodes optionnelles même lorsqu’elles sont partielles", () => {
   const reponses = [
     avecPeriodes(reponse(43, 5, 1)),
