@@ -199,6 +199,51 @@ test("utilise les coordonnées demandées pour extrapoler les nulls terrestres s
   assert.equal(construireGrilleMer(reponsesSnappees(), [43, 44], [5, 6], 1, masqueTerreSnappee, "total"), null);
 });
 
+test("extrapole uniquement les nulls persistants côtiers confirmés en mode total", () => {
+  function fabriquerReponses() {
+    const reponses = [];
+    for (const lat of [41.75, 42, 42.25]) {
+      for (const lon of [9.25, 9.5, 9.75]) {
+        const r = reponseTotale(lat, lon, 1);
+        r.requestedLatitude = lat;
+        r.requestedLongitude = lon;
+        reponses.push(r);
+      }
+    }
+    for (const index of [3, 4, 7]) {
+      for (const v of ["wave_height", "wave_direction", "wave_period"]) {
+        reponses[index].hourly[v] = [null, null];
+      }
+    }
+    reponses[3].latitude = 42;
+    reponses[3].longitude = 9.5;
+    reponses[7].latitude = 42;
+    reponses[7].longitude = 9.5;
+    return reponses;
+  }
+  const lats = [41.75, 42, 42.25];
+  const lons = [9.25, 9.5, 9.75];
+  const masque = {
+    estSurTerre: (lat, lon) => (lat === 42 && lon === 9.25) || (lat === 42.25 && lon === 9.5),
+  };
+
+  const grille = construireGrilleMer(fabriquerReponses(), lats, lons, 0.25, masque, "total");
+  assert.ok(grille);
+  assert.ok(Number.isFinite(grille.wave_height[0][4]));
+  assert.ok(Number.isFinite(grille.wave_direction[0][4]));
+  assert.equal(grille.coastal_cells_extrapolated, 1);
+  assert.deepEqual(grille.coastal_cells, [4]);
+
+  const intermittentes = fabriquerReponses();
+  intermittentes[4].hourly.wave_height = [null, 1];
+  intermittentes[4].hourly.wave_direction = [10, 10];
+  intermittentes[4].hourly.wave_period = [8, 8];
+  assert.equal(construireGrilleMer(intermittentes, lats, lons, 0.25, masque, "total"), null);
+
+  const absentes = fabriquerReponses().filter((_, index) => index !== 4);
+  assert.equal(construireGrilleMer(absentes, lats, lons, 0.25, masque, "total"), null);
+});
+
 test("diagnostique la variable, l’horaire et la cellule d’une valeur non finie", () => {
   const reponses = [
     reponseTotale(43, 5, 1),
