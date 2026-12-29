@@ -1,10 +1,10 @@
 {
-  "updatedAt": "2026-12-29T07:08:17.633Z",
-  "runId": "52469665368",
-  "vent_run_id": "52469665368",
-  "mer_run_id": "52469665368",
-  "vent_updated_at": "2026-12-29T07:06:03.112Z",
-  "mer_updated_at": "2026-12-29T07:07:35.977Z",
+  "updatedAt": "2026-12-29T19:58:25.279Z",
+  "runId": "52601626969",
+  "vent_run_id": "52601626969",
+  "mer_run_id": "52601626969",
+  "vent_updated_at": "2026-12-29T19:57:56.451Z",
+  "mer_updated_at": "2026-12-29T19:58:24.344Z",
   "donnees_en_cache": false,
   "active": true,
   "type_route": "evitement",
@@ -29,25 +29,25 @@
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "position_age_min": 84294,
+  "position_age_min": 85064,
   "position_perimee": true,
   "position_max_age_min": 360,
   "distance_mn": 171.9,
   "cap_deg": 106,
-  "cap_recommande_deg": 135,
-  "twa_recommande_deg": 164,
-  "eta": "2026-12-30T17:08:17.633Z",
+  "cap_recommande_deg": 225,
+  "twa_recommande_deg": 112,
+  "eta": "2026-12-31T12:58:25.279Z",
   "eta_dans_prevision": true,
-  "duree_h": 34,
-  "vitesse_moyenne_nd": 5.11,
+  "duree_h": 41,
+  "vitesse_moyenne_nd": 6.12,
   "dangersRoute": [],
   "previsionArrivee": {
-    "time": "2026-12-30T17:08",
-    "wind_speed_kn": 8.863192302542776,
-    "wind_direction": 217.88717158864245,
-    "wind_gusts_kn": 19.856286060019947,
-    "wave_height_m": 0.9957209087169371,
-    "wave_period_s": 4.1,
+    "time": "2026-12-31T12:58",
+    "wind_speed_kn": 14.662069080143779,
+    "wind_direction": 236.5694618593738,
+    "wind_gusts_kn": 29.86376467901999,
+    "wave_height_m": 1.818283807437045,
+    "wave_period_s": 5.2,
     "swell_height_m": null,
     "swell_period_s": null,
     "mode_mer": "total"
@@ -82,6 +82,6 @@
       "unite": "m"
     }
   ],
-  "alerte_sat": "RTG 0708Z HDG135 TWA164 5.1kt D172NM ETA 12-30 17:08Z AGE84294M",
-  "reutilise_routage_classique": true
+  "alerte_sat": "RTG 1958Z HDG225 TWA112 6.1kt D172NM ETA 12-31 12:58Z AGE85064M",
+  "reutilise_routage_classique": false
 }

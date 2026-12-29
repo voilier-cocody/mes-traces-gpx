@@ -1,34 +1,47 @@
 {
-  "updatedAt": "2026-12-29T07:08:28.912Z",
+  "updatedAt": "2026-12-29T19:58:52.230Z",
   "source_meteo": "Open-Meteo ecmwf_ifs025",
   "modele_actif": "ecmwf_ifs025",
   "secours": {
     "actif": false
   },
-  "fenetreHeures": 34,
-  "active": false,
+  "fenetreHeures": 41,
+  "active": true,
   "indetermine": true,
-  "position_age_min": 84294,
+  "position_age_min": 85065,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [],
-  "dangersRoute": [],
+  "dangersRoute": [
+    {
+      "modele": "ecmwf_ifs025",
+      "typeRoute": "classique",
+      "code": "rafales",
+      "label": "Rafales violentes",
+      "unite": "nd",
+      "max": 33.7,
+      "heureMax": "2026-12-31T03:58",
+      "latitude": 42.574,
+      "longitude": 8.714,
+      "distance_mn": 173
+    }
+  ],
   "echecsEvitement": [],
   "routages": [
     {
       "modele": "ecmwf_ifs025",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-30T17:08:17.633Z",
-      "duree_h": 34,
+      "eta": "2026-12-31T03:58:25.279Z",
+      "duree_h": 32,
       "erreur": null
     },
     {
       "modele": "ecmwf_ifs025",
       "type_route": "evitement",
       "active": true,
-      "eta": "2026-12-30T17:08:17.633Z",
-      "duree_h": 34,
+      "eta": "2026-12-31T12:58:25.279Z",
+      "duree_h": 41,
       "erreur": null
     }
   ],
