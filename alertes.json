@@ -1,74 +1,35 @@
 {
-  "updatedAt": "2026-12-28T22:28:55.544Z",
+  "updatedAt": "2026-12-29T07:08:28.912Z",
   "source_meteo": "Open-Meteo ecmwf_ifs025",
   "modele_actif": "ecmwf_ifs025",
   "secours": {
     "actif": false
   },
-  "fenetreHeures": 33,
-  "active": true,
+  "fenetreHeures": 34,
+  "active": false,
   "indetermine": true,
-  "position_age_min": 83775,
+  "position_age_min": 84294,
   "position_perimee": true,
   "notificationActive": true,
-  "risques": [
-    {
-      "code": "rafales",
-      "label": "Rafales violentes",
-      "max": 37.1,
-      "unite": "nd",
-      "heureMax": "2026-12-28T23:00"
-    }
-  ],
-  "dangersRoute": [
-    {
-      "modele": "ecmwf_ifs025",
-      "typeRoute": "classique",
-      "code": "rafales",
-      "label": "Rafales violentes",
-      "unite": "nd",
-      "max": 35.9,
-      "heureMax": "2026-12-28T22:28",
-      "latitude": 43.4,
-      "longitude": 5.032,
-      "distance_mn": 0
-    },
-    {
-      "modele": "ecmwf_ifs025",
-      "typeRoute": "classique",
-      "code": "vagues",
-      "label": "Mer très forte",
-      "unite": "m",
-      "max": 2.2,
-      "heureMax": "2026-12-29T02:28",
-      "latitude": 43.097,
-      "longitude": 5.448,
-      "distance_mn": 26
-    }
-  ],
-  "echecsEvitement": [
-    {
-      "modele": "ecmwf_ifs025",
-      "erreur": "aucune_route_sure",
-      "message": "Aucune route d'évitement ne respecte les seuils rouges dans l'horizon de prévision."
-    }
-  ],
+  "risques": [],
+  "dangersRoute": [],
+  "echecsEvitement": [],
   "routages": [
     {
       "modele": "ecmwf_ifs025",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-30T07:28:46.822Z",
-      "duree_h": 33,
+      "eta": "2026-12-30T17:08:17.633Z",
+      "duree_h": 34,
       "erreur": null
     },
     {
       "modele": "ecmwf_ifs025",
       "type_route": "evitement",
-      "active": false,
-      "eta": null,
-      "duree_h": null,
-      "erreur": "aucune_route_sure"
+      "active": true,
+      "eta": "2026-12-30T17:08:17.633Z",
+      "duree_h": 34,
+      "erreur": null
     }
   ],
   "position": {
