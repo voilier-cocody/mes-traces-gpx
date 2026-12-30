@@ -1,48 +1,80 @@
 {
-  "updatedAt": "2026-12-29T19:58:52.230Z",
-  "source_meteo": "Open-Meteo ecmwf_ifs025",
-  "modele_actif": "ecmwf_ifs025",
+  "updatedAt": "2026-12-30T06:32:13.665Z",
+  "source_meteo": "NOAA NOMADS GFS + GFS-Wave",
+  "modele_actif": "gfs_seamless",
   "secours": {
-    "actif": false
+    "actif": true,
+    "source_nominale": "Open-Meteo ecmwf_ifs025",
+    "raison": "vent.js : 429 sur la requête, attente 30000 ms avant essai 4/5 429 sur la requête, attente 30000 ms avant essai 5/5 Erreur vent.js : Erreur API (429) — {\"error\":true,\"reason\":\"Daily API request limit exceeded. Please try again tomorrow.\"} après 5 essais : https://api.open-meteo.com/v1/forecast?latitude=40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5,40.5&longitude=3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,9.5,10,10.5,11&hourly=wind_speed_10m,wind_direction_10m,wind_gu"
   },
-  "fenetreHeures": 41,
+  "fenetreHeures": 28.9,
   "active": true,
   "indetermine": true,
-  "position_age_min": 85065,
+  "position_age_min": 85698,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [],
   "dangersRoute": [
     {
-      "modele": "ecmwf_ifs025",
+      "modele": "gfs_seamless",
+      "typeRoute": "classique",
+      "code": "vagues",
+      "label": "Mer très forte",
+      "unite": "m",
+      "max": 2.3,
+      "heureMax": "2026-12-31T07:28",
+      "latitude": 42.666,
+      "longitude": 8.072,
+      "distance_mn": 149
+    },
+    {
+      "modele": "gfs_seamless",
+      "typeRoute": "classique",
+      "code": "vent_fort",
+      "label": "Vent fort",
+      "unite": "nd",
+      "max": 25.6,
+      "heureMax": "2026-12-31T07:28",
+      "latitude": 42.666,
+      "longitude": 8.072,
+      "distance_mn": 149
+    },
+    {
+      "modele": "gfs_seamless",
       "typeRoute": "classique",
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 33.7,
-      "heureMax": "2026-12-31T03:58",
-      "latitude": 42.574,
-      "longitude": 8.714,
-      "distance_mn": 173
+      "max": 31.9,
+      "heureMax": "2026-12-31T08:28",
+      "latitude": 42.644,
+      "longitude": 8.25,
+      "distance_mn": 157
     }
   ],
-  "echecsEvitement": [],
+  "echecsEvitement": [
+    {
+      "modele": "gfs_seamless",
+      "erreur": "aucune_route_sure",
+      "message": "Aucune route d'évitement ne respecte les seuils rouges dans l'horizon de prévision."
+    }
+  ],
   "routages": [
     {
-      "modele": "ecmwf_ifs025",
+      "modele": "gfs_seamless",
       "type_route": "classique",
       "active": true,
-      "eta": "2026-12-31T03:58:25.279Z",
-      "duree_h": 32,
+      "eta": "2026-12-31T11:28:50.910Z",
+      "duree_h": 29,
       "erreur": null
     },
     {
-      "modele": "ecmwf_ifs025",
+      "modele": "gfs_seamless",
       "type_route": "evitement",
-      "active": true,
-      "eta": "2026-12-31T12:58:25.279Z",
-      "duree_h": 41,
-      "erreur": null
+      "active": false,
+      "eta": null,
+      "duree_h": null,
+      "erreur": "aucune_route_sure"
     }
   ],
   "position": {
