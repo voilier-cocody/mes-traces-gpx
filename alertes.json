@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01T06:57:24.166Z",
+  "updatedAt": "2027-01-01T19:54:23.101Z",
   "source_meteo": "Open-Meteo ecmwf_ifs025",
   "modele_actif": "ecmwf_ifs025",
   "secours": {
@@ -8,14 +8,14 @@
   "fenetreHeures": 24,
   "active": true,
   "indetermine": true,
-  "position_age_min": 88603,
+  "position_age_min": 89380,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [
     {
       "code": "vagues",
       "label": "Mer très forte",
-      "max": 2.6,
+      "max": 2.58,
       "unite": "m",
       "heureMax": "2027-01-01T21:00"
     }
@@ -24,14 +24,26 @@
     {
       "modele": "ecmwf_ifs025",
       "typeRoute": "classique",
+      "code": "vagues",
+      "label": "Mer très forte",
+      "unite": "m",
+      "max": 3.7,
+      "heureMax": "2027-01-02T19:54",
+      "latitude": 42.571,
+      "longitude": 8.774,
+      "distance_mn": 177
+    },
+    {
+      "modele": "ecmwf_ifs025",
+      "typeRoute": "classique",
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 43.6,
-      "heureMax": "2027-01-01T18:56",
-      "latitude": 42.867,
-      "longitude": 6.553,
-      "distance_mn": 76
+      "max": 41.4,
+      "heureMax": "2027-01-02T15:54",
+      "latitude": 42.776,
+      "longitude": 8.11,
+      "distance_mn": 145
     },
     {
       "modele": "ecmwf_ifs025",
@@ -39,23 +51,11 @@
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 31,
-      "heureMax": "2027-01-01T20:56",
-      "latitude": 42.794,
-      "longitude": 6.92,
-      "distance_mn": 92
-    },
-    {
-      "modele": "ecmwf_ifs025",
-      "typeRoute": "classique",
-      "code": "vagues",
-      "label": "Mer très forte",
-      "unite": "m",
-      "max": 3.9,
-      "heureMax": "2027-01-01T23:56",
-      "latitude": 42.687,
-      "longitude": 7.462,
-      "distance_mn": 117
+      "max": 31.3,
+      "heureMax": "2027-01-02T16:54",
+      "latitude": 42.725,
+      "longitude": 8.277,
+      "distance_mn": 153
     }
   ],
   "echecsEvitement": [
@@ -70,7 +70,7 @@
       "modele": "ecmwf_ifs025",
       "type_route": "classique",
       "active": true,
-      "eta": "2027-01-02T06:56:57.415Z",
+      "eta": "2027-01-02T19:54:22.641Z",
       "duree_h": 24,
       "erreur": null
     },
