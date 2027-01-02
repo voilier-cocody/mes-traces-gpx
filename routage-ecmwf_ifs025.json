@@ -1,10 +1,10 @@
 {
-  "updatedAt": "2027-01-02T06:14:39.036Z",
-  "runId": "53258413673",
-  "vent_run_id": "53258413673",
-  "mer_run_id": "53258413673",
-  "vent_updated_at": "2027-01-02T06:11:53.512Z",
-  "mer_updated_at": "2027-01-02T06:13:26.798Z",
+  "updatedAt": "2027-01-02T13:44:34.272Z",
+  "runId": "53305491836",
+  "vent_run_id": "53305491836",
+  "mer_run_id": "53305491836",
+  "vent_updated_at": "2027-01-02T13:43:33.317Z",
+  "mer_updated_at": "2027-01-02T13:44:33.395Z",
   "donnees_en_cache": false,
   "active": true,
   "type_route": "classique",
@@ -29,59 +29,59 @@
     "latitude": 43.40022145200273,
     "longitude": 5.03229944569878
   },
-  "position_age_min": 90000,
+  "position_age_min": 90450,
   "position_perimee": true,
   "position_max_age_min": 360,
   "distance_mn": 171.9,
   "cap_deg": 106,
   "cap_recommande_deg": 135,
-  "twa_recommande_deg": 105,
-  "eta": "2027-01-03T08:14:39.036Z",
+  "twa_recommande_deg": 174,
+  "eta": "2027-01-03T17:44:34.272Z",
   "eta_dans_prevision": true,
-  "duree_h": 26,
-  "vitesse_moyenne_nd": 6.71,
+  "duree_h": 28,
+  "vitesse_moyenne_nd": 6.14,
   "dangersRoute": [
     {
       "code": "vagues",
       "label": "Mer très forte",
       "unite": "m",
-      "max": 4.2,
-      "heureMax": "2027-01-03T01:14",
-      "latitude": 42.68,
-      "longitude": 7.787,
-      "distance_mn": 132
+      "max": 3.7,
+      "heureMax": "2027-01-03T05:44",
+      "latitude": 42.735,
+      "longitude": 7.212,
+      "distance_mn": 107
     },
     {
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 47.3,
-      "heureMax": "2027-01-03T00:14",
-      "latitude": 42.696,
-      "longitude": 7.623,
-      "distance_mn": 125
+      "max": 42.8,
+      "heureMax": "2027-01-03T04:44",
+      "latitude": 42.751,
+      "longitude": 7.04,
+      "distance_mn": 99
     },
     {
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 33.2,
-      "heureMax": "2027-01-03T00:14",
-      "latitude": 42.696,
-      "longitude": 7.623,
-      "distance_mn": 125
+      "max": 30.3,
+      "heureMax": "2027-01-03T03:44",
+      "latitude": 42.767,
+      "longitude": 6.865,
+      "distance_mn": 92
     }
   ],
   "previsionArrivee": {
-    "time": "2027-01-03T08:14",
-    "wind_speed_kn": 2.1534489488303077,
-    "wind_direction": 204.76138371264346,
-    "wind_gusts_kn": 14.743701552730645,
-    "wave_height_m": 3.3880034172061024,
-    "wave_period_s": 8.3,
+    "time": "2027-01-03T17:44",
+    "wind_speed_kn": 2.246169361557268,
+    "wind_direction": 90.85317227469562,
+    "wind_gusts_kn": 9.550920479982965,
+    "wave_height_m": 2.397420212357094,
+    "wave_period_s": 8,
     "swell_height_m": null,
     "swell_period_s": null,
     "mode_mer": "total"
   },
-  "alerte_sat": "RTG 0614Z HDG135 TWA105 6.7kt D172NM ETA 01-03 08:14Z AGE90000M WARN:VAGU4.2"
+  "alerte_sat": "RTG 1344Z HDG135 TWA174 6.1kt D172NM ETA 01-03 17:44Z AGE90450M WARN:VAGU3.7"
 }
