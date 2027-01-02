@@ -1,23 +1,23 @@
 {
-  "updatedAt": "2027-01-01T19:54:23.101Z",
+  "updatedAt": "2027-01-02T06:14:41.266Z",
   "source_meteo": "Open-Meteo ecmwf_ifs025",
   "modele_actif": "ecmwf_ifs025",
   "secours": {
     "actif": false
   },
-  "fenetreHeures": 24,
+  "fenetreHeures": 26,
   "active": true,
   "indetermine": true,
-  "position_age_min": 89380,
+  "position_age_min": 90000,
   "position_perimee": true,
   "notificationActive": true,
   "risques": [
     {
       "code": "vagues",
       "label": "Mer très forte",
-      "max": 2.58,
+      "max": 2.34,
       "unite": "m",
-      "heureMax": "2027-01-01T21:00"
+      "heureMax": "2027-01-02T12:00"
     }
   ],
   "dangersRoute": [
@@ -27,11 +27,11 @@
       "code": "vagues",
       "label": "Mer très forte",
       "unite": "m",
-      "max": 3.7,
-      "heureMax": "2027-01-02T19:54",
-      "latitude": 42.571,
-      "longitude": 8.774,
-      "distance_mn": 177
+      "max": 4.2,
+      "heureMax": "2027-01-03T01:14",
+      "latitude": 42.68,
+      "longitude": 7.787,
+      "distance_mn": 132
     },
     {
       "modele": "ecmwf_ifs025",
@@ -39,11 +39,11 @@
       "code": "rafales",
       "label": "Rafales violentes",
       "unite": "nd",
-      "max": 41.4,
-      "heureMax": "2027-01-02T15:54",
-      "latitude": 42.776,
-      "longitude": 8.11,
-      "distance_mn": 145
+      "max": 47.3,
+      "heureMax": "2027-01-03T00:14",
+      "latitude": 42.696,
+      "longitude": 7.623,
+      "distance_mn": 125
     },
     {
       "modele": "ecmwf_ifs025",
@@ -51,11 +51,11 @@
       "code": "vent_fort",
       "label": "Vent fort",
       "unite": "nd",
-      "max": 31.3,
-      "heureMax": "2027-01-02T16:54",
-      "latitude": 42.725,
-      "longitude": 8.277,
-      "distance_mn": 153
+      "max": 33.2,
+      "heureMax": "2027-01-03T00:14",
+      "latitude": 42.696,
+      "longitude": 7.623,
+      "distance_mn": 125
     }
   ],
   "echecsEvitement": [
@@ -70,8 +70,8 @@
       "modele": "ecmwf_ifs025",
       "type_route": "classique",
       "active": true,
-      "eta": "2027-01-02T19:54:22.641Z",
-      "duree_h": 24,
+      "eta": "2027-01-03T08:14:39.036Z",
+      "duree_h": 26,
       "erreur": null
     },
     {
